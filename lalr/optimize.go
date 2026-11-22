@@ -216,7 +216,9 @@ func Optimize(t *DefaultEnc, terms, rules int, defaultReduce bool) *Displacement
 			lines = append(lines, line{pairs})
 			target = append(target, -1-nt)
 		} else {
-			ret.Goto[nt] = -syms // guaranteed to fall back to the default
+			// Goto lookups do not check for a missing line, so the offset must keep every probe
+			// (offset + state) below zero. Any larger offset could be the base of another line.
+			ret.Goto[nt] = -states
 		}
 	}
 
