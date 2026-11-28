@@ -200,5 +200,4 @@ func ToTmNode(n *Node) TmNode {
 		return nilInstance
 	}
 	panic(fmt.Errorf("ast: unknown node type %v", n.Type()))
-	return nil
 }

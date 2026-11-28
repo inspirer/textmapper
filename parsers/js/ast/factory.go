@@ -532,5 +532,4 @@ func ToJsNode(n *Node) JsNode {
 		return nilInstance
 	}
 	panic(fmt.Errorf("ast: unknown node type %v", n.Type()))
-	return nil
 }
