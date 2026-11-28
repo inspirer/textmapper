@@ -1,0 +1,43 @@
+diff --git a/BUILD b/BUILD
+index e120f11..d53a847 100644
+--- a/BUILD
++++ b/BUILD
+@@ -1,3 +1,4 @@
++load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+ load(":refresh_compile_commands.bzl", "refresh_compile_commands")
+ 
+ # See README.md for interface.
+diff --git a/MODULE.bazel b/MODULE.bazel
+index 23e060f..289be66 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -1,5 +1,8 @@
+ module(name = "hedron_compile_commands")
+ 
++bazel_dep(name = "rules_cc", version = "0.2.28")
++bazel_dep(name = "rules_python", version = "2.5.1")
++
+ p = use_extension("//:workspace_setup.bzl", "hedron_compile_commands_extension")
+ pt = use_extension("//:workspace_setup_transitive.bzl", "hedron_compile_commands_extension")
+ ptt = use_extension("//:workspace_setup_transitive_transitive.bzl", "hedron_compile_commands_extension")
+diff --git a/refresh_compile_commands.bzl b/refresh_compile_commands.bzl
+index 0210d42..6d13bd8 100644
+--- a/refresh_compile_commands.bzl
++++ b/refresh_compile_commands.bzl
+@@ -57,6 +57,7 @@ refresh_compile_commands(
+ # Implementation
+ 
+ load("@bazel_tools//tools/cpp:toolchain_utils.bzl", "find_cpp_toolchain")
++load("@rules_python//python:py_binary.bzl", "py_binary")
+ 
+ 
+ def refresh_compile_commands(
+@@ -92,7 +93,7 @@ def refresh_compile_commands(
+     _expand_template(name = script_name, labels_to_flags = targets, exclude_headers = exclude_headers, exclude_external_sources = exclude_external_sources, **kwargs)
+ 
+     # Combine them so the wrapper calls the main script
+-    native.py_binary(
++    py_binary(
+         name = name,
+         main = version_checker_script_name,
+         srcs = [version_checker_script_name, script_name],

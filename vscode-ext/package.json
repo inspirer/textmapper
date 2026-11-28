@@ -9,7 +9,7 @@
     "url": "https://github.com/inspirer/textmapper"
   },
   "engines": {
-    "vscode": "^1.92.0"
+    "vscode": "^1.146.0"
   },
   "categories": [
     "Programming Languages"
@@ -71,11 +71,11 @@
     "watch": "tsc -b -w"
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
-    "@types/node": "^22.1.0",
-    "@types/vscode": "^1.92.0",
-    "typescript": "^5.5.4"
+    "@types/node": "^26.6.11",
+    "@types/vscode": "^1.146.0",
+    "typescript": "^7.0.2"
   }
 }

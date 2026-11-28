@@ -488,10 +488,10 @@ func tokenOrigin(l *tm.Lexer) node {
 }
 
 type parser struct {
-	lexer tm.Lexer
-	curr  token.Type
-	err   error
-	out   *syntax.Model
+	lexer     tm.Lexer
+	curr      token.Type
+	err       error
+	out       *syntax.Model
 	namedSets map[string]int
 }
 

@@ -32,18 +32,7 @@ func startLS(ctx context.Context, files []string) error {
 	logger.Info("textmapper LS is starting ..")
 
 	server := ls.NewServer(logger)
-
-	conn := jsonrpc2.NewConn(jsonrpc2.NewStream(transport{logger}))
-	client := lsp.ClientDispatcher(conn, logger.Named("client"))
-	ctx = lsp.WithClient(ctx, client)
-
-	server.SetClient(client)
-
-	conn.Go(ctx,
-		lsp.Handlers(
-			lsp.ServerHandler(server, jsonrpc2.MethodNotFoundHandler),
-		),
-	)
+	_, conn, _ := lsp.NewServer(ctx, server, jsonrpc2.NewStream(transport{logger}))
 
 	logger.Info("listening ..")
 	<-conn.Done()

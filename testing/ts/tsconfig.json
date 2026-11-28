@@ -2,7 +2,8 @@
   "compilerOptions": {
     "target": "ES2018",
     "module": "CommonJS",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
+    "types": ["*"],
     "esModuleInterop": true,
     "sourceMap": true,
     "declaration": true,

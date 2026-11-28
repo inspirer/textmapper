@@ -1,27 +1,17 @@
 {
   "name": "testing",
   "private": true,
-  "packageManager": "pnpm@9.12.1",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "test": "jest"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [],
-    "packageExtensions": {
-      "rollup": {
-        "dependencies": {
-          "@rollup/rollup-darwin-arm64": "*"
-        }
-      }
-    }
-  },
   "devDependencies": {
-    "@types/jest": "29.5.14",
-    "@types/node": "20.9.0",
-    "jest": "29.7.0",
-    "jest-cli": "^29.7.0",
-    "jest-junit": "^16.0.0",
-    "ts-jest": "29.2.6",
-    "typescript": "5.6.2"
+    "@types/jest": "30.0.0",
+    "@types/node": "26.6.11",
+    "jest": "30.5.0",
+    "jest-cli": "30.5.0",
+    "jest-junit": "^17.0.0",
+    "ts-jest": "29.4.15",
+    "typescript": "6.0.3"
   }
 }

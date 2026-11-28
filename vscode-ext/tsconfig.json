@@ -5,6 +5,8 @@
       "lib": [
         "ES2022"
       ],
+      "types": ["node"],
+      "strict": true,
       "outDir": "out",
       "rootDir": ".",
       "sourceMap": true

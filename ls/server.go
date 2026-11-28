@@ -16,96 +16,98 @@ import (
 	"go.uber.org/zap"
 )
 
-// Server is a language server for Textmapper (see langserver.org).
+// Server is a language server for Textmapper (see langserver.org). Requests it does not implement
+// fail with "method not found", and notifications it does not handle are ignored.
 type Server struct {
 	root   string
-	client lsp.Client
 	logger *zap.Logger
 	docs   map[string]*document
 
-	unimpl
+	lsp.UnimplementedServer
 }
 
 type document struct {
 	content string
-	version uint32
+	version int32
 }
 
 func NewServer(logger *zap.Logger) *Server {
 	return &Server{logger: logger, docs: make(map[string]*document)}
 }
 
-func (s *Server) SetClient(client lsp.Client) {
-	s.client = client
-}
-
 func (s *Server) Initialize(ctx context.Context, params *lsp.InitializeParams) (*lsp.InitializeResult, error) {
-	if len := len(params.WorkspaceFolders); len != 1 {
-		return nil, fmt.Errorf("we support only 1 workspace folder, got %v", len)
+	folders, _ := params.WorkspaceFolders.Get()
+	if len(folders) != 1 {
+		return nil, fmt.Errorf("we support only 1 workspace folder, got %v", len(folders))
 	}
-	uri, err := uri.Parse(params.WorkspaceFolders[0].URI)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse uri %q: %v", params.WorkspaceFolders[0].URI, err)
-	}
-	s.root = uri.Filename()
+	s.root = folders[0].URI.FsPath()
 
+	openClose := true
+	change := lsp.TextDocumentSyncKindFull
 	ret := &lsp.InitializeResult{
-		ServerInfo: &lsp.ServerInfo{
+		ServerInfo: lsp.ServerInfo{
 			Name:    "tm-lsp",
-			Version: "0.1",
+			Version: lsp.NewOptional("0.1"),
 		},
 		Capabilities: lsp.ServerCapabilities{
 			TextDocumentSync: &lsp.TextDocumentSyncOptions{
-				OpenClose: true,
-				Change:    lsp.TextDocumentSyncKindFull,
+				OpenClose: &openClose,
+				Change:    &change,
 			},
-			DefinitionProvider: true,
+			DefinitionProvider: lsp.Boolean(true),
 		},
 	}
 	return ret, nil
 }
 
 func (s *Server) DidOpen(ctx context.Context, params *lsp.DidOpenTextDocumentParams) error {
+	filename := params.TextDocument.URI.FsPath()
 	s.logger.Info("opened",
-		zap.String("filename", params.TextDocument.URI.Filename()),
-		zap.Uint32("version", uint32(params.TextDocument.Version)),
+		zap.String("filename", filename),
+		zap.Int32("version", params.TextDocument.Version),
 		zap.String("lang", string(params.TextDocument.LanguageID)))
 
-	filename := params.TextDocument.URI.Filename()
 	content := params.TextDocument.Text
 	s.docs[filename] = &document{
-		version: uint32(params.TextDocument.Version),
+		version: params.TextDocument.Version,
 		content: content,
 	}
-	return s.typecheck(ctx, params.TextDocument.URI, uint32(params.TextDocument.Version), content)
+	return s.typecheck(ctx, params.TextDocument.URI, params.TextDocument.Version, content)
 }
 
 func (s *Server) DidSave(ctx context.Context, params *lsp.DidSaveTextDocumentParams) error {
-	s.logger.Info("saved", zap.String("filename", params.TextDocument.URI.Filename()))
+	s.logger.Info("saved", zap.String("filename", params.TextDocument.URI.FsPath()))
 	return nil
 }
 
 func (s *Server) DidChange(ctx context.Context, params *lsp.DidChangeTextDocumentParams) error {
-	filename := params.TextDocument.URI.Filename()
-	content := params.ContentChanges[0].Text
-	s.docs[filename] = &document{
-		version: uint32(params.TextDocument.Version),
-		content: content,
+	filename := params.TextDocument.URI.FsPath()
+	if len(params.ContentChanges) == 0 {
+		return nil
 	}
-	return s.typecheck(ctx, params.TextDocument.URI, uint32(params.TextDocument.Version), content)
+	// The documents are synced in full: the last change holds the new content.
+	change, ok := params.ContentChanges[len(params.ContentChanges)-1].(*lsp.TextDocumentContentChangeWholeDocument)
+	if !ok {
+		return fmt.Errorf("%s: expected the full content of the document", filename)
+	}
+	s.docs[filename] = &document{
+		version: params.TextDocument.Version,
+		content: change.Text,
+	}
+	return s.typecheck(ctx, params.TextDocument.URI, params.TextDocument.Version, change.Text)
 }
 
 func (s *Server) DidClose(ctx context.Context, params *lsp.DidCloseTextDocumentParams) error {
-	filename := params.TextDocument.URI.Filename()
+	filename := params.TextDocument.URI.FsPath()
 	delete(s.docs, filename)
-	s.logger.Info("closed", zap.String("filename", params.TextDocument.URI.Filename()))
+	s.logger.Info("closed", zap.String("filename", filename))
 	return nil
 }
 
-func (s *Server) typecheck(ctx context.Context, uri lsp.DocumentURI, version uint32, content string) error {
+func (s *Server) typecheck(ctx context.Context, uri uri.URI, version int32, content string) error {
 	var res []lsp.Diagnostic
 
-	_, err := compiler.Compile(ctx, uri.Filename(), content, compiler.Params{CheckOnly: true, Verbose: true})
+	_, err := compiler.Compile(ctx, uri.FsPath(), content, compiler.Params{CheckOnly: true, Verbose: true})
 	for _, p := range status.FromError(err) {
 		rng, _, _ := strings.Cut(content[p.Origin.Offset:p.Origin.EndOffset], "\n")
 		res = append(res, lsp.Diagnostic{
@@ -114,28 +116,32 @@ func (s *Server) typecheck(ctx context.Context, uri lsp.DocumentURI, version uin
 				End:   lsp.Position{Line: uint32(p.Origin.Line - 1), Character: uint32(p.Origin.Column - 1 + len(rng))},
 			},
 			Severity: lsp.DiagnosticSeverityError,
-			Message:  p.Msg,
-			Source:   "textmapper",
-			Code:     "compile",
+			Message:  lsp.String(p.Msg),
+			Source:   lsp.NewOptional("textmapper"),
+			Code:     lsp.String("compile"),
 		})
 	}
 
-	s.logger.Info("typecheck", zap.Uint32("version", version), zap.Int("count", len(res)))
+	s.logger.Info("typecheck", zap.Int32("version", version), zap.Int("count", len(res)))
 	if len(res) == 0 {
 		// nil and empty arrays are marshalled differently.
 		res = []lsp.Diagnostic{}
 	}
-	return s.client.PublishDiagnostics(ctx, &lsp.PublishDiagnosticsParams{
+	client, ok := lsp.ClientFromContext(ctx)
+	if !ok {
+		return fmt.Errorf("no client to publish diagnostics to")
+	}
+	return client.PublishDiagnostics(ctx, &lsp.PublishDiagnosticsParams{
 		URI:         uri,
-		Version:     version,
+		Version:     lsp.NewOptional(version),
 		Diagnostics: res,
 	})
 }
 
 func keepGoing(err tm.SyntaxError) bool { return true }
 
-func (s *Server) Definition(ctx context.Context, params *lsp.DefinitionParams) (result []lsp.Location, err error) {
-	filename := params.TextDocument.URI.Filename()
+func (s *Server) Definition(ctx context.Context, params *lsp.DefinitionParams) (lsp.DefinitionResult, error) {
+	filename := params.TextDocument.URI.FsPath()
 	doc := s.docs[filename]
 	if doc == nil {
 		return nil, fmt.Errorf("%s is not opened", filename)
@@ -177,7 +183,7 @@ func (s *Server) Definition(ctx context.Context, params *lsp.DefinitionParams) (
 		ret = []lsp.Location{}
 	}
 	s.logger.Info("definition", zap.String("filename", filename), zap.Int("cursor", cursor), zap.Int("count", len(ret)))
-	return ret, nil
+	return lsp.LocationSlice(ret), nil
 }
 
 type id struct {
@@ -207,7 +213,7 @@ func (id id) Kind() int {
 	return 0
 }
 
-func (id id) Location(uri lsp.DocumentURI) lsp.Location {
+func (id id) Location(uri uri.URI) lsp.Location {
 	line, col := id.Node.LineColumn()
 
 	// Note: this function does not handle Unicode correctly

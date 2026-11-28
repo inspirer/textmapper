@@ -6,12 +6,12 @@ import {
 	LanguageClientOptions,
 } from 'vscode-languageclient/node';
 
-let client: LanguageClient;
+let client: LanguageClient | undefined;
 
 export async function activate(context: ExtensionContext) {
 	const config = workspace.getConfiguration('textmapper');
 	const serverOptions: Executable = {
-		command: config.get("path"),
+		command: config.get<string>("path", "tmlsp"),
 		args: ["ls"],
 	};
 	const clientOptions: LanguageClientOptions = {
@@ -19,7 +19,7 @@ export async function activate(context: ExtensionContext) {
 		diagnosticCollectionName: "textmapper",
 	};
 
-	const client = new LanguageClient(
+	client = new LanguageClient(
 		'tm-lsp',
 		'Textmapper',
 		serverOptions,

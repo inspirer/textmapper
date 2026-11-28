@@ -79,7 +79,7 @@ func (p *optionsParser) parseFrom(file ast.File) {
 			opts.GenParser = p.parseExpr(opt.Value(), opts.GenParser).(bool)
 		case "optInstantiationSuffix":
 			opts.OptInstantiationSuffix = p.parseExpr(opt.Value(), opts.OptInstantiationSuffix).(string)
-	    case "aliasIncludesOptSuffix":
+		case "aliasIncludesOptSuffix":
 			opts.AliasIncludesOptSuffix = p.parseExpr(opt.Value(), opts.AliasIncludesOptSuffix).(bool)
 		case "cancellable":
 			p.validLangs(opt.Key(), "go")
