@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/inspirer/textmapper/parsers/js"
+	"github.com/inspirer/textmapper/parsers/rust"
 	"github.com/inspirer/textmapper/parsers/tm"
 )
 
@@ -18,6 +20,7 @@ var supportedExts = map[string]bool{
 	"js":  true,
 	"jsx": true,
 	"ts":  true,
+	"rs":  true,
 }
 
 type file struct {
@@ -71,6 +74,80 @@ func parseTM(ctx context.Context, f file) string {
 	return result
 }
 
+// parseRust parses a Rust file using the edition of the closest Cargo manifest.
+func parseRust(ctx context.Context, f file) string {
+	listener := func(nt rust.NodeType, offset, endoffset int) {}
+	s := new(rust.TokenStream)
+	p := new(rust.Parser)
+	s.Init(f.content, listener)
+	s.SetEdition(rustEdition(filepath.Dir(f.name)))
+	p.Init(rust.StopOnFirstError, listener)
+	if err := p.Parse(ctx, s); err != nil {
+		var suffix string
+		if err, ok := err.(rust.SyntaxError); ok {
+			line := 1 + strings.Count(f.content[:err.Offset], "\n")
+			suffix = fmt.Sprintf(":%v: syntax error on `%v`", line, f.content[err.Offset:err.Endoffset])
+		}
+		fmt.Printf("%v%v\n", f.name, suffix)
+		return "parse_err"
+	}
+	return "ok"
+}
+
+var (
+	editionRE          = regexp.MustCompile(`(?m)^\s*edition\s*=\s*"(\d{4})"`)
+	inheritedEditionRE = regexp.MustCompile(`(?m)^\s*edition(\.workspace\s*=\s*true|\s*=\s*\{\s*workspace\s*=\s*true)`)
+	manifestEditions   = map[string]rust.Edition{}
+)
+
+// rustEdition returns the edition declared by the closest Cargo.toml (following workspace
+// inheritance). Crates that do not declare one use the 2015 edition.
+func rustEdition(dir string) rust.Edition {
+	if e, ok := manifestEditions[dir]; ok {
+		return e
+	}
+	e := rust.Edition2015
+	if data, err := os.ReadFile(filepath.Join(dir, "Cargo.toml")); err == nil {
+		if inheritedEditionRE.Match(data) {
+			e = workspaceEdition(filepath.Dir(dir))
+		} else if m := editionRE.FindSubmatch(data); m != nil {
+			e = parseEdition(string(m[1]))
+		}
+	} else if parent := filepath.Dir(dir); parent != dir {
+		e = rustEdition(parent)
+	}
+	manifestEditions[dir] = e
+	return e
+}
+
+func workspaceEdition(dir string) rust.Edition {
+	for {
+		data, err := os.ReadFile(filepath.Join(dir, "Cargo.toml"))
+		if err == nil && strings.Contains(string(data), "[workspace") {
+			if m := editionRE.FindSubmatch(data); m != nil {
+				return parseEdition(string(m[1]))
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return rust.Edition2015
+		}
+		dir = parent
+	}
+}
+
+func parseEdition(s string) rust.Edition {
+	switch s {
+	case "2015":
+		return rust.Edition2015
+	case "2018":
+		return rust.Edition2018
+	case "2021":
+		return rust.Edition2021
+	}
+	return rust.Edition2024
+}
+
 func (f file) tryParse(ctx context.Context) string {
 	defer func() {
 		if r := recover(); r != nil {
@@ -87,6 +164,8 @@ func (f file) tryParse(ctx context.Context) string {
 		return parseJS(ctx, f, js.TypescriptJsx)
 	case "tm":
 		return parseTM(ctx, f)
+	case "rs":
+		return parseRust(ctx, f)
 	}
 
 	return "no_parser"
@@ -99,8 +178,8 @@ func preloadAll(root string) ([]file, error) {
 			return err
 		}
 		if !info.Mode().IsRegular() {
-			if info.Name() == ".git" {
-				fmt.Println("skipping .git")
+			if info.Name() == ".git" || info.Name() == "target" {
+				fmt.Printf("skipping %v\n", path)
 				return filepath.SkipDir
 			}
 			return nil
