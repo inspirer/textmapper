@@ -88,10 +88,10 @@ Token CreateTokenFromFlex(int32_t t) {
 [[maybe_unused]] constexpr int{{$stateType}}_t {{.Name}}State = {{index .States 0}};
 bool Parser::IsIn{{.Name}}State() const { return state_ == {{index .States 0}}; }
 {{ else -}}
-std::unordered_set<int{{$stateType}}_t> {{.Name}}States = {
+static const std::unordered_set<int{{$stateType}}_t> {{.Name}}States = {
 {{- int_array .States "\t" 79 -}}
 };
-bool Parser::IsIn{{.Name}}State() const { return {{.Name}}States.contains(state_); }
+bool Parser::IsIn{{.Name}}State() const { return {{.Name}}States.count(state_) != 0; }
 {{ end }}
 {{ end -}}
 {{ end -}}
@@ -769,9 +769,10 @@ absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
 {{ range $index, $rule := .Parser.Rules -}}
 {{ $fixWS := and $.Options.FixWhitespace ($.HasTrailingNulls $rule) -}}
 {{ $cast := needs_cast $ $rule -}}
-{{ if or (ne $rule.Action 0) $fixWS $cast -}}
+{{ $init := needs_init $ $rule -}}
+{{ if or (ne $rule.Action 0) $fixWS $cast $init -}}
 {{ $act := index $.Parser.Actions $rule.Action -}}
-{{ if or (ne $act.Code "") $act.Report $fixWS $cast -}}
+{{ if or (ne $act.Code "") $act.Report $fixWS $cast $init -}}
   case {{$index}}: // {{$.RuleString $rule}}
 {{ if $fixWS -}}
     fixTrailingWS(lhs, rhs)
@@ -802,6 +803,15 @@ absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
     }
   }(std::get<{{$cast.RHS}}>(rhs[0].value));
 }
+{{ else if $init -}}
+{{ if not $act.Report -}}
+    if (ruleLen > 0) {
+      lhs.value = std::move(rhs[0].value);
+    }
+{{ end -}}
+    if (!std::holds_alternative<{{$init}}>(lhs.value)) {
+      lhs.value.emplace<{{$init}}>();
+    }
 {{ end -}}
     break;
 {{ end -}}

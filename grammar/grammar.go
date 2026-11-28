@@ -318,7 +318,7 @@ type Options struct {
 	AbslIncludePrefix        string   // "absl" by default
 	DirIncludePrefix         string   // for generated headers
 	ParseParams              []string // parser fields initialized in the constructor
-	VariantStackEntry        bool     // whether to generate a std::variant stackEntry rather than a union. Default false.
+	VariantStackEntry        bool     // whether to generate a std::variant stackEntry rather than a union. Default true.
 	TrackReduces             bool     // whether to track reduced states since most recent shift for error message generation.
 	MaxRuleSizeForOrdinalRef int      // The number of rhs symbols after which ordinal references are disabled in semantic actions.
 }

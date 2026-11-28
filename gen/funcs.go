@@ -18,6 +18,7 @@ import (
 
 var funcMap = template.FuncMap{
 	"needs_cast":          needsCast,
+	"needs_init":          needsInit,
 	"has_custom_template": func(string) bool { return false }, // replaced per file in Generate
 	"hex":                 hex,
 	"bits":                bits,
@@ -89,6 +90,37 @@ func needsCast(g *grammar.Grammar, r grammar.Rule) *CastInfo {
 		return nil
 	}
 	return &CastInfo{LHS: lhsType, RHS: rhs0Type}
+}
+
+// needsInit returns the type of the LHS for rules without a semantic action that could leave a
+// value of another type in the std::variant, which makes the next std::get of the LHS type throw:
+// rules that report a range of their symbols as a node never take a value, and a terminal or an
+// untyped nonterminal in the first position has no value of a declared type to give. The template
+// value-initializes the LHS in these rules unless it already holds a value of its type.
+func needsInit(g *grammar.Grammar, r grammar.Rule) string {
+	if !g.Options.VariantStackEntry {
+		return ""
+	}
+	act := g.Parser.Actions[r.Action]
+	if act.Code != "" {
+		return ""
+	}
+	lhsType := g.Syms[r.LHS].Type
+	if lhsType == "" {
+		return ""
+	}
+	if len(act.Report) > 0 {
+		return lhsType
+	}
+	for _, sym := range r.RHS {
+		if !sym.IsStateMarker() {
+			if g.Syms[sym].Type == "" {
+				return lhsType
+			}
+			return "" // the default action takes or casts the value of this symbol
+		}
+	}
+	return lhsType
 }
 
 // allCasts returns the unique set of type casts used in default semantic actions.

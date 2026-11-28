@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/inspirer/textmapper/grammar"
+	"github.com/inspirer/textmapper/lalr"
 	"github.com/inspirer/textmapper/status"
 	"github.com/inspirer/textmapper/syntax"
 	"github.com/inspirer/textmapper/util/diff"
@@ -284,6 +285,47 @@ func TestCcParserAction(t *testing.T) {
 		}
 		if diff := diff.LineDiff(tc.want, got); diff != "" {
 			t.Errorf("parserAction(%v, %v) failed with diff:\n--- want\n+++ got\n%v", tc.input, tc.args, diff)
+		}
+	}
+}
+
+func TestNeedsInit(t *testing.T) {
+	// 'id' is a terminal, Expr and Name are int nonterminals, Flag is a bool one.
+	syms := []grammar.Symbol{
+		{Name: "EOI"}, {Name: "id"}, {Name: "Expr", Type: "int"}, {Name: "Untyped"},
+		{Name: "Name", Type: "int"}, {Name: "Flag", Type: "bool"},
+	}
+	const id, expr, untyped, name, flag, marker lalr.Sym = 1, 2, 3, 4, 5, -1
+	actions := []grammar.SemanticAction{
+		{},
+		{Code: "$$ = 1;"},
+		{Report: []grammar.Range{{Start: 0, End: 1}}},
+	}
+	tests := []struct {
+		desc    string
+		variant bool
+		rule    lalr.Rule
+		want    string
+	}{
+		{"terminal", true, lalr.Rule{LHS: expr, RHS: []lalr.Sym{id}}, "int"},
+		{"untyped nonterminal", true, lalr.Rule{LHS: expr, RHS: []lalr.Sym{untyped}}, "int"},
+		{"terminal after a state marker", true, lalr.Rule{LHS: expr, RHS: []lalr.Sym{marker, id}}, "int"},
+		{"no symbols", true, lalr.Rule{LHS: expr}, "int"},
+		{"reports a node", true, lalr.Rule{LHS: expr, RHS: []lalr.Sym{name}, Action: 2}, "int"},
+		{"same type", true, lalr.Rule{LHS: expr, RHS: []lalr.Sym{name, id}}, ""},
+		{"cast", true, lalr.Rule{LHS: expr, RHS: []lalr.Sym{flag}}, ""},
+		{"semantic action", true, lalr.Rule{LHS: expr, RHS: []lalr.Sym{id}, Action: 1}, ""},
+		{"untyped LHS", true, lalr.Rule{LHS: untyped, RHS: []lalr.Sym{id}}, ""},
+		{"union", false, lalr.Rule{LHS: expr, RHS: []lalr.Sym{id}}, ""},
+	}
+	for _, tc := range tests {
+		g := &grammar.Grammar{
+			Syms:    syms,
+			Options: &grammar.Options{VariantStackEntry: tc.variant},
+			Parser:  &grammar.Parser{Actions: actions},
+		}
+		if got := needsInit(g, grammar.Rule{Rule: tc.rule}); got != tc.want {
+			t.Errorf("needsInit(%v) = %q, want %q", tc.desc, got, tc.want)
 		}
 	}
 }
