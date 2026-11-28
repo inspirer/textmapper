@@ -20,18 +20,22 @@ func (s *TokenStream) next(stack []stackEntry, endState int16) symbol {
 	var sym symbol
 	switch {
 	case s.queued > 0:
+		// The parts of a split token are on the line of the token.
 		s.queued--
 		sym = s.queue[s.queued]
 	case s.ahead.symbol != noToken:
 		sym = s.ahead
 		s.ahead.symbol = noToken
+		s.lastLine = s.aheadLine
 	default:
 		sym = s.lex()
+		s.lastLine = s.lexer.tokenLine
 	}
 
 	if sym.symbol == int32(token.COLON2) {
 		if s.queued == 0 && s.ahead.symbol == noToken {
 			s.ahead = s.lex()
+			s.aheadLine = s.lexer.tokenLine
 		}
 		if s.queued == 0 {
 			if t := token.Type(s.ahead.symbol); t == token.L_ANGLE || t == token.SHL || t == token.L_PAREN {
@@ -53,6 +57,12 @@ func (s *TokenStream) next(stack []stackEntry, endState int16) symbol {
 	return s.split(sym, stack, endState)
 }
 
+// line returns the line of the last token handed out by next. The lexer may have read further
+// ahead.
+func (s *TokenStream) line() int {
+	return s.lastLine
+}
+
 // lex returns the next token of the lexer that is not a comment.
 func (s *TokenStream) lex() symbol {
 	for {
@@ -65,8 +75,15 @@ func (s *TokenStream) lex() symbol {
 	}
 }
 
-// split returns the first part of sym if the parser cannot accept sym as a whole, and queues
-// the rest.
+// split returns the first part of sym and queues the rest if sym is not what the parser
+// expects:
+//
+//   - `&&` that starts an operand is two borrows, even after an optional operand, where it
+//     could be an operator: `return &&x` returns a double borrow;
+//   - other tokens are split when the parser cannot accept them as a whole, except operators
+//     right after an operand, which are errors rather than two operators: in
+//     `if let x = y || z {}`, `||` cannot follow the scrutinee, and splitting it would turn
+//     its first half into a bitwise or.
 func (s *TokenStream) split(sym symbol, stack []stackEntry, endState int16) symbol {
 	var parts []symbol
 	switch token.Type(sym.symbol) {
@@ -86,7 +103,16 @@ func (s *TokenStream) split(sym symbol, stack []stackEntry, endState int16) symb
 	if parts == nil {
 		return sym
 	}
-	if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, sym.symbol, endState); ok {
+	accepts := func(tok token.Type) bool {
+		_, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(tok), endState)
+		return ok
+	}
+	switch tok := token.Type(sym.symbol); {
+	case tok == token.AMP2 && accepts(token.IDENT):
+		// Split.
+	case accepts(tok):
+		return sym
+	case tok != token.FLOAT_NUMBER && accepts(token.SLASH):
 		return sym
 	}
 	for i := len(parts) - 1; i > 0; i-- {

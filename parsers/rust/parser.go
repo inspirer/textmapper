@@ -54,7 +54,7 @@ const (
 )
 
 func (p *Parser) Parse(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 0, 4318, stream)
+	return p.parse(ctx, 0, 4495, stream)
 }
 
 type session struct {
@@ -241,7 +241,7 @@ func reduceAll(stack []stackEntry, state int16, symbol int32, endState int16) (i
 // gotoState, it must not be called for terminals, which keeps it small enough
 // for the compiler to inline it into the parsing loops.
 func gotoNT(state int16, symbol int32) int16 {
-	const numTokens = 143
+	const numTokens = 142
 	pos := tmGoto[symbol-numTokens] + int32(state)
 	if pos >= 0 && pos < tmTableLen && tmCheck[pos] == int16(state) {
 		return int16(tmTable[pos])
@@ -250,7 +250,7 @@ func gotoNT(state int16, symbol int32) int16 {
 }
 
 func gotoState(state int16, symbol int32) int16 {
-	const numTokens = 143
+	const numTokens = 142
 	if symbol >= numTokens {
 		return gotoNT(state, symbol)
 	}
@@ -276,21 +276,21 @@ func AtStartOfMacroRules(ctx context.Context, stream *TokenStream, next symbol, 
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfMacroRules, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 1, 4315, s)
+	return lookahead(ctx, stream, next, 1, 4492, s)
 }
 
 func AtStartOfVisibilityRestriction(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfVisibilityRestriction, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 2, 4316, s)
+	return lookahead(ctx, stream, next, 2, 4493, s)
 }
 
 func AtStartOfGenericParams(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfGenericParams, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 3, 4317, s)
+	return lookahead(ctx, stream, next, 3, 4494, s)
 }
 
 func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int16, s *session) (bool, error) {
@@ -368,271 +368,243 @@ func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int
 
 func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, stack []stackEntry, stream *TokenStream, s *session) (err error) {
 	switch rule {
-	case 75: // ExternCrate : OuterAttributes Visibility 'extern' 'crate' 'self' AsClause ';'
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 76: // ExternCrate : OuterAttributes Visibility 'extern' 'crate' 'self' ';'
-		p.reportRange(NameRef, stack[len(stack)-2:len(stack)-1])
-	case 79: // ExternCrate : OuterAttributes 'extern' 'crate' 'self' AsClause ';'
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 80: // ExternCrate : OuterAttributes 'extern' 'crate' 'self' ';'
-		p.reportRange(NameRef, stack[len(stack)-2:len(stack)-1])
-	case 83: // ExternCrate : Visibility 'extern' 'crate' 'self' AsClause ';'
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 84: // ExternCrate : Visibility 'extern' 'crate' 'self' ';'
-		p.reportRange(NameRef, stack[len(stack)-2:len(stack)-1])
-	case 87: // ExternCrate : 'extern' 'crate' 'self' AsClause ';'
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 88: // ExternCrate : 'extern' 'crate' 'self' ';'
-		p.reportRange(NameRef, stack[len(stack)-2:len(stack)-1])
-	case 494: // StructField : OuterAttributes Visibility MutRestriction 'unsafe' Name ':' Type '=' Expression
+	case 488: // StructField : OuterAttributes Visibility MutRestriction 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 496: // StructField : OuterAttributes Visibility MutRestriction Name ':' Type '=' Expression
+	case 490: // StructField : OuterAttributes Visibility MutRestriction Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 498: // StructField : OuterAttributes Visibility 'unsafe' Name ':' Type '=' Expression
+	case 492: // StructField : OuterAttributes Visibility 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 500: // StructField : OuterAttributes Visibility Name ':' Type '=' Expression
+	case 494: // StructField : OuterAttributes Visibility Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 502: // StructField : OuterAttributes MutRestriction 'unsafe' Name ':' Type '=' Expression
+	case 496: // StructField : OuterAttributes MutRestriction 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 504: // StructField : OuterAttributes MutRestriction Name ':' Type '=' Expression
+	case 498: // StructField : OuterAttributes MutRestriction Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 506: // StructField : OuterAttributes 'unsafe' Name ':' Type '=' Expression
+	case 500: // StructField : OuterAttributes 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 508: // StructField : OuterAttributes Name ':' Type '=' Expression
+	case 502: // StructField : OuterAttributes Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 510: // StructField : Visibility MutRestriction 'unsafe' Name ':' Type '=' Expression
+	case 504: // StructField : Visibility MutRestriction 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 512: // StructField : Visibility MutRestriction Name ':' Type '=' Expression
+	case 506: // StructField : Visibility MutRestriction Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 514: // StructField : Visibility 'unsafe' Name ':' Type '=' Expression
+	case 508: // StructField : Visibility 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 516: // StructField : Visibility Name ':' Type '=' Expression
+	case 510: // StructField : Visibility Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 518: // StructField : MutRestriction 'unsafe' Name ':' Type '=' Expression
+	case 512: // StructField : MutRestriction 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 520: // StructField : MutRestriction Name ':' Type '=' Expression
+	case 514: // StructField : MutRestriction Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 522: // StructField : 'unsafe' Name ':' Type '=' Expression
+	case 516: // StructField : 'unsafe' Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 524: // StructField : Name ':' Type '=' Expression
+	case 518: // StructField : Name ':' Type '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 565: // EnumVariant : OuterAttributes Visibility Name FieldList '=' Expression
+	case 559: // EnumVariant : OuterAttributes Visibility Name FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 567: // EnumVariant : OuterAttributes Visibility Name '=' Expression
+	case 561: // EnumVariant : OuterAttributes Visibility Name '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 569: // EnumVariant : OuterAttributes Visibility '_' FieldList '=' Expression
+	case 563: // EnumVariant : OuterAttributes Visibility '_' FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 571: // EnumVariant : OuterAttributes Visibility '_' '=' Expression
+	case 565: // EnumVariant : OuterAttributes Visibility '_' '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 573: // EnumVariant : OuterAttributes Name FieldList '=' Expression
+	case 567: // EnumVariant : OuterAttributes Name FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 575: // EnumVariant : OuterAttributes Name '=' Expression
+	case 569: // EnumVariant : OuterAttributes Name '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 577: // EnumVariant : OuterAttributes '_' FieldList '=' Expression
+	case 571: // EnumVariant : OuterAttributes '_' FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 579: // EnumVariant : OuterAttributes '_' '=' Expression
+	case 573: // EnumVariant : OuterAttributes '_' '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 581: // EnumVariant : Visibility Name FieldList '=' Expression
+	case 575: // EnumVariant : Visibility Name FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 583: // EnumVariant : Visibility Name '=' Expression
+	case 577: // EnumVariant : Visibility Name '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 585: // EnumVariant : Visibility '_' FieldList '=' Expression
+	case 579: // EnumVariant : Visibility '_' FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 587: // EnumVariant : Visibility '_' '=' Expression
+	case 581: // EnumVariant : Visibility '_' '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 589: // EnumVariant : Name FieldList '=' Expression
+	case 583: // EnumVariant : Name FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 591: // EnumVariant : Name '=' Expression
+	case 585: // EnumVariant : Name '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 593: // EnumVariant : '_' FieldList '=' Expression
+	case 587: // EnumVariant : '_' FieldList '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 595: // EnumVariant : '_' '=' Expression
+	case 589: // EnumVariant : '_' '=' Expression
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 693: // RestrictionPath : '(' 'crate' ')'
+	case 687: // RestrictionPath : '(' 'crate' ')'
 		p.reportRange(NameRef, stack[len(stack)-2:len(stack)-1])
 		p.reportRange(PathSegment, stack[len(stack)-2:len(stack)-1])
 		p.reportRange(Path, stack[len(stack)-2:len(stack)-1])
-	case 694: // RestrictionPath : '(' 'self' ')'
+	case 688: // RestrictionPath : '(' 'self' ')'
 		p.reportRange(NameRef, stack[len(stack)-2:len(stack)-1])
 		p.reportRange(PathSegment, stack[len(stack)-2:len(stack)-1])
 		p.reportRange(Path, stack[len(stack)-2:len(stack)-1])
-	case 695: // RestrictionPath : '(' 'super' ')'
+	case 689: // RestrictionPath : '(' 'super' ')'
 		p.reportRange(NameRef, stack[len(stack)-2:len(stack)-1])
 		p.reportRange(PathSegment, stack[len(stack)-2:len(stack)-1])
 		p.reportRange(Path, stack[len(stack)-2:len(stack)-1])
-	case 902: // ConstParamDefault : SimplePath
+	case 901: // ConstParamDefault : SimplePath
 		p.reportRange(PathExpr, stack[len(stack)-1:len(stack)-0])
-	case 935: // TraitBound : ForLifetimes BoundModifier_list TypePath %prec resolveShift
+	case 932: // TraitBound : ForLifetimes BoundConstness 'async' TypePath %prec resolveShift
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 936: // TraitBound : ForLifetimes TypePath %prec resolveShift
+	case 933: // TraitBound : ForLifetimes BoundConstness TypePath %prec resolveShift
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 937: // TraitBound : BoundModifier_list TypePath %prec resolveShift
+	case 934: // TraitBound : ForLifetimes 'async' TypePath %prec resolveShift
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 997: // ParenthesizedArgs$1 : ParenthesizedArgs$1 ',' Type
+	case 935: // TraitBound : ForLifetimes TypePath %prec resolveShift
+		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
+	case 936: // TraitBound : BoundConstness 'async' TypePath %prec resolveShift
+		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
+	case 937: // TraitBound : BoundConstness TypePath %prec resolveShift
+		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
+	case 938: // TraitBound : 'async' TypePath %prec resolveShift
+		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
+	case 940: // TraitBound : '?' TypePath %prec resolveShift
+		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
+	case 941: // TraitBound : '!' TypePath %prec resolveShift
+		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
+	case 998: // ParenthesizedArgs$1 : ParenthesizedArgs$1 ',' Type
 		p.reportRange(TypeArg, stack[len(stack)-1:len(stack)-0])
-	case 1010: // GenericArg : PathIdentSegment TypePathArgs '=' GenericArgsConst
+	case 1011: // GenericArg : PathIdentSegment TypePathArgs '=' GenericArgsConst
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 1012: // GenericArg : PathIdentSegment '=' GenericArgsConst
+	case 1013: // GenericArg : PathIdentSegment '=' GenericArgsConst
 		p.reportRange(ConstArg, stack[len(stack)-1:len(stack)-0])
-	case 1020: // QualifiedPathType : '<' Type 'as' TypePath '>'
+	case 1021: // QualifiedPathType : '<' Type 'as' TypePath '>'
 		p.reportRange(PathType, stack[len(stack)-2:len(stack)-1])
-	case 1026: // QualifiedPathStart : QualifiedPathType
+	case 1027: // QualifiedPathStart : QualifiedPathType
 		p.reportRange(PathSegment, stack[len(stack)-1:len(stack)-0])
-	case 1034: // TypeNoBounds : 'impl' TypeParamBound
+	case 1035: // TypeNoBounds : 'impl' TypeParamBound
 		p.reportRange(TypeBoundList, stack[len(stack)-1:len(stack)-0])
-	case 1035: // TypeNoBounds : 'dyn' TypeParamBound
+	case 1036: // TypeNoBounds : 'dyn' TypeParamBound
 		p.reportRange(TypeBoundList, stack[len(stack)-1:len(stack)-0])
-	case 1078: // ArrayType : '[' .recoveryScope Type ';' Expression ']'
+	case 1079: // ArrayType : '[' .recoveryScope Type ';' Expression ']'
 		p.reportRange(ConstArg, stack[len(stack)-2:len(stack)-1])
-	case 1097: // BareTraitFirstBound : TypePath
+	case 1098: // BareTraitFirstBound : TypePath
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1098: // BareTraitFirstBound : ForLifetimes TypePath
+	case 1099: // BareTraitFirstBound : ForLifetimes TypePath
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
 		p.reportRange(ForType, stack[len(stack)-2:len(stack)-0])
-	case 1100: // BareTraitFirstBound_NoFor : TypePath
+	case 1101: // BareTraitFirstBound_NoFor : TypePath
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1132: // MacroInvocationType : TypePath '!' DelimTokenTree
+	case 1133: // MacroInvocationType : TypePath '!' DelimTokenTree
 		p.reportRange(MacroCall, stack[len(stack)-3:len(stack)-0])
-	case 1217: // ReferencePattern : '&' 'mut' RangePatternBound '...' RangePatternBound
+	case 1218: // ReferencePattern : '&' 'mut' RangePatternBound '...' RangePatternBound
 		p.reportRange(RangePat, stack[len(stack)-3:len(stack)-0])
-	case 1218: // ReferencePattern : '&' RangePatternBound '...' RangePatternBound
+	case 1219: // ReferencePattern : '&' RangePatternBound '...' RangePatternBound
 		p.reportRange(RangePat, stack[len(stack)-3:len(stack)-0])
-	case 1231: // StructPatternField : OuterAttributes INT_NUMBER ':' Pattern
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 1232: // StructPatternField : INT_NUMBER ':' Pattern
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 1233: // StructPatternField : OuterAttributes 'ref' 'mut' BindingName
+	case 1232: // StructPatternField : OuterAttributes 'ref' 'mut' BindingName
 		p.reportRange(IdentPat, stack[len(stack)-3:len(stack)-0])
-	case 1234: // StructPatternField : OuterAttributes 'ref' BindingName
+	case 1233: // StructPatternField : OuterAttributes 'ref' BindingName
 		p.reportRange(IdentPat, stack[len(stack)-2:len(stack)-0])
-	case 1235: // StructPatternField : OuterAttributes 'mut' BindingName
+	case 1234: // StructPatternField : OuterAttributes 'mut' BindingName
 		p.reportRange(IdentPat, stack[len(stack)-2:len(stack)-0])
-	case 1236: // StructPatternField : OuterAttributes BindingName
+	case 1235: // StructPatternField : OuterAttributes BindingName
 		p.reportRange(IdentPat, stack[len(stack)-1:len(stack)-0])
-	case 1237: // StructPatternField : 'ref' 'mut' BindingName
+	case 1236: // StructPatternField : 'ref' 'mut' BindingName
 		p.reportRange(IdentPat, stack[len(stack)-3:len(stack)-0])
-	case 1238: // StructPatternField : 'ref' BindingName
+	case 1237: // StructPatternField : 'ref' BindingName
 		p.reportRange(IdentPat, stack[len(stack)-2:len(stack)-0])
-	case 1239: // StructPatternField : 'mut' BindingName
+	case 1238: // StructPatternField : 'mut' BindingName
 		p.reportRange(IdentPat, stack[len(stack)-2:len(stack)-0])
-	case 1240: // StructPatternField : BindingName
+	case 1239: // StructPatternField : BindingName
 		p.reportRange(IdentPat, stack[len(stack)-1:len(stack)-0])
-	case 1266: // PathPattern : PathInExpression '::' PathExprSegment
+	case 1265: // PathPattern : PathInExpression '::' PathExprSegment
 		p.reportRange(Path, stack[len(stack)-3:len(stack)-0])
-	case 1267: // PathPattern : PathPatternSegment
+	case 1266: // PathPattern : PathPatternSegment
 		p.reportRange(Path, stack[len(stack)-1:len(stack)-0])
-	case 1269: // PathPattern_NoSelf : PathInExpression '::' PathExprSegment
+	case 1268: // PathPattern_NoSelf : PathInExpression '::' PathExprSegment
 		p.reportRange(Path, stack[len(stack)-3:len(stack)-0])
-	case 1270: // PathPattern_NoSelf : PathPatternSegment_NoSelf
+	case 1269: // PathPattern_NoSelf : PathPatternSegment_NoSelf
 		p.reportRange(Path, stack[len(stack)-1:len(stack)-0])
-	case 1275: // PathPatternSegment : 'Self'
+	case 1274: // PathPatternSegment : 'Self'
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1276: // PathPatternSegment : 'super'
+	case 1275: // PathPatternSegment : 'super'
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1277: // PathPatternSegment : 'crate'
+	case 1276: // PathPatternSegment : 'crate'
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1278: // PathPatternSegment : 'self'
+	case 1277: // PathPatternSegment : 'self'
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1282: // PathPatternSegment_NoSelf : 'Self'
+	case 1281: // PathPatternSegment_NoSelf : 'Self'
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1283: // PathPatternSegment_NoSelf : 'super'
+	case 1282: // PathPatternSegment_NoSelf : 'super'
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1284: // PathPatternSegment_NoSelf : 'crate'
+	case 1283: // PathPatternSegment_NoSelf : 'crate'
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1285: // MacroInvocationPattern : PathInExpression '!' DelimTokenTree
+	case 1284: // MacroInvocationPattern : PathInExpression '!' DelimTokenTree
 		p.reportRange(MacroCall, stack[len(stack)-3:len(stack)-0])
-	case 1316: // StatementsNoSemicolon : ExpressionWithBlock StatementsNoSemicolon
-		p.reportRange(ExprStmt, stack[len(stack)-2:len(stack)-1])
-	case 1922: // TupleFieldExpression : DotReceiver_NoAttr '.' INT_NUMBER
+	case 2019: // TupleFieldExpression : DotReceiver_NoAttr '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1923: // TupleFieldExpression_NoBlockLike : DotReceiver_NoAttr_NoBlockLike '.' INT_NUMBER
+	case 2020: // TupleFieldExpression_NoBlockLike : DotReceiver_NoAttr_NoBlockLike '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1924: // TupleFieldExpression_NoStruct : DotReceiver_NoStruct_NoAttr '.' INT_NUMBER
+	case 2021: // TupleFieldExpression_NoBrace : DotReceiver_NoBrace_NoAttr '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1925: // TupleFieldExpression_NoStruct_NoBlockLike : DotReceiver_NoStruct_NoAttr_NoBlockLike '.' INT_NUMBER
+	case 2022: // TupleFieldExpression_NoStruct : DotReceiver_NoStruct_NoAttr '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1926: // TupleFieldExpression_NoStruct_NoBrace : DotReceiver_NoStruct_NoBrace_NoAttr '.' INT_NUMBER
+	case 2023: // TupleFieldExpression_NoStruct_NoBlockLike : DotReceiver_NoStruct_NoAttr_NoBlockLike '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1927: // TupleFieldExpression_StmtStart : DotReceiver_StmtStart_NoAttr '.' INT_NUMBER
+	case 2024: // TupleFieldExpression_NoStruct_NoBrace : DotReceiver_NoStruct_NoBrace_NoAttr '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1928: // TupleFieldExpression_StmtStart_InArm : DotReceiver_StmtStart_InArm_NoAttr '.' INT_NUMBER
+	case 2025: // TupleFieldExpression_StmtStart : DotReceiver_StmtStart_NoAttr '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1974: // AttributedPostfixExpression : OuterAttributes DotReceiver_NoAttr_NoBlockLike '.' INT_NUMBER
+	case 2026: // TupleFieldExpression_StmtStart_InArm : DotReceiver_StmtStart_InArm_NoAttr '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 1983: // AttributedPostfixExpression_NoStruct : OuterAttributes DotReceiver_NoStruct_NoAttr_NoBlockLike '.' INT_NUMBER
+	case 2077: // AttributedPostfixExpression : OuterAttributes DotReceiver_NoAttr_NoBlockLike '.' INT_NUMBER
 		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
-	case 2278: // StructExprField : OuterAttributes INT_NUMBER ':' Expression
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 2279: // StructExprField : INT_NUMBER ':' Expression
-		p.reportRange(NameRef, stack[len(stack)-3:len(stack)-2])
-	case 2280: // StructExprField : OuterAttributes NameRef
+	case 2086: // AttributedPostfixExpression_NoStruct : OuterAttributes DotReceiver_NoStruct_NoAttr_NoBlockLike '.' INT_NUMBER
+		p.reportRange(NameRef, stack[len(stack)-1:len(stack)-0])
+	case 2415: // StructExprField : OuterAttributes NameRef
 		p.reportRange(PathSegment, stack[len(stack)-1:len(stack)-0])
 		p.reportRange(Path, stack[len(stack)-1:len(stack)-0])
 		p.reportRange(PathExpr, stack[len(stack)-1:len(stack)-0])
-	case 2281: // StructExprField : NameRef
+	case 2416: // StructExprField : NameRef
 		p.reportRange(PathSegment, stack[len(stack)-1:len(stack)-0])
 		p.reportRange(Path, stack[len(stack)-1:len(stack)-0])
 		p.reportRange(PathExpr, stack[len(stack)-1:len(stack)-0])
-	case 2295: // MacroInvocationBraces : OuterAttributes PathInExpression '!' BracedTokenTree
+	case 2430: // MacroInvocationBraces : OuterAttributes PathInExpression '!' BracedTokenTree
 		p.reportRange(MacroCall, stack[len(stack)-3:len(stack)-0])
-	case 2296: // MacroInvocationBraces : PathInExpression '!' BracedTokenTree
+	case 2431: // MacroInvocationBraces : PathInExpression '!' BracedTokenTree
 		p.reportRange(MacroCall, stack[len(stack)-3:len(stack)-0])
-	case 2322: // IfChain : 'if' Expression_NoStruct_AllowLet Block 'else' IfChain
+	case 2457: // IfChain : 'if' Condition_NoStruct Block_NoInnerAttributes 'else' IfChain
 		p.reportRange(IfExpr, stack[len(stack)-1:len(stack)-0])
-	case 2492: // MacroDefinition : OuterAttributes Visibility 'macro' Name '(' TokenTreeItems ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-4:len(stack)-1])
-	case 2493: // MacroDefinition : OuterAttributes Visibility 'macro' Name '(' ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-3:len(stack)-1])
-	case 2495: // MacroDefinition : OuterAttributes 'macro' Name '(' TokenTreeItems ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-4:len(stack)-1])
-	case 2496: // MacroDefinition : OuterAttributes 'macro' Name '(' ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-3:len(stack)-1])
-	case 2498: // MacroDefinition : Visibility 'macro' Name '(' TokenTreeItems ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-4:len(stack)-1])
-	case 2499: // MacroDefinition : Visibility 'macro' Name '(' ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-3:len(stack)-1])
-	case 2501: // MacroDefinition : 'macro' Name '(' TokenTreeItems ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-4:len(stack)-1])
-	case 2502: // MacroDefinition : 'macro' Name '(' ')' BracedTokenTree
-		p.reportRange(TokenTree, stack[len(stack)-3:len(stack)-1])
-	case 2648:
+	case 2782:
 		var ok bool
 		if ok, err = AtStartOfVisibilityRestriction(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 193 /* lookahead_StartOfVisibilityRestriction */
 		} else {
-			lhs.sym.symbol = 201 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
+			lhs.sym.symbol = 202 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
 		}
 		return
-	case 2649:
+	case 2783:
 		var ok bool
 		if ok, err = AtStartOfGenericParams(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 200 /* lookahead_notStartOfVisibilityRestriction_StartOfGenericParams */
+			lhs.sym.symbol = 201 /* lookahead_notStartOfVisibilityRestriction_StartOfGenericParams */
 		} else {
-			lhs.sym.symbol = 201 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
+			lhs.sym.symbol = 202 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
 		}
 		return
-	case 2650:
+	case 2784:
 		var ok bool
 		if ok, err = AtStartOfVisibilityRestriction(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 193 /* lookahead_StartOfVisibilityRestriction */
 		} else {
-			lhs.sym.symbol = 218 /* lookahead_notStartOfVisibilityRestriction */
+			lhs.sym.symbol = 219 /* lookahead_notStartOfVisibilityRestriction */
 		}
 		return
-	case 2651:
+	case 2785:
 		var ok bool
 		if ok, err = AtStartOfMacroRules(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 604 /* lookahead_StartOfMacroRules */
+			lhs.sym.symbol = 640 /* lookahead_StartOfMacroRules */
 		} else {
-			lhs.sym.symbol = 144 /* lookahead_notStartOfMacroRules */
+			lhs.sym.symbol = 143 /* lookahead_notStartOfMacroRules */
 		}
 		return
-	case 2652:
+	case 2786:
 		var ok bool
 		if ok, err = AtStartOfGenericParams(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 586 /* lookahead_StartOfGenericParams */
+			lhs.sym.symbol = 622 /* lookahead_StartOfGenericParams */
 		} else {
-			lhs.sym.symbol = 578 /* lookahead_notStartOfGenericParams */
+			lhs.sym.symbol = 613 /* lookahead_notStartOfGenericParams */
 		}
 		return
 	}

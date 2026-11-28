@@ -7,9 +7,11 @@ type TokenStream struct {
 	lexer    Lexer
 	listener Listener // for ingesting tokens into the AST, nil during lookaheads
 
-	queue  [2]symbol // the remaining parts of a split token, in reverse order
-	queued int
-	ahead  symbol // the token after `::`, read to recognize TURBOFISH
+	queue     [2]symbol // the remaining parts of a split token, in reverse order
+	queued    int
+	ahead     symbol // the token after `::`, read to recognize TURBOFISH
+	aheadLine int    // the line of ahead
+	lastLine  int    // the line of the last token handed out
 }
 
 type symbol struct {
@@ -24,6 +26,7 @@ func (s *TokenStream) Init(content string, l Listener) {
 
 	s.queued = 0
 	s.ahead.symbol = noToken
+	s.lastLine = 1
 }
 
 func (s *TokenStream) Copy() TokenStream {
@@ -35,8 +38,4 @@ func (s *TokenStream) Copy() TokenStream {
 
 func (s *TokenStream) text(sym symbol) string {
 	return s.lexer.source[sym.offset:sym.endoffset]
-}
-
-func (s *TokenStream) line() int {
-	return s.lexer.tokenLine
 }

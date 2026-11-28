@@ -15,10 +15,14 @@ import (
 
 // skipBrokenCode skips tokens until one that can follow a syntax error, skipping bracketed groups
 // as a whole. It returns the end offset of the last skipped token, or 0 if nothing was skipped.
+// It stops early if ctx is cancelled.
 func (p *Parser) skipBrokenCode(ctx context.Context, stream *TokenStream, canRecover func(symbol int32) bool) int {
 	var e int
 	var closers []token.Type
-	for p.next.symbol != eoiToken && (len(closers) > 0 || !canRecover(p.next.symbol)) {
+	for n := 1; p.next.symbol != eoiToken && (len(closers) > 0 || !canRecover(p.next.symbol)); n++ {
+		if n%1024 == 0 && ctx.Err() != nil {
+			break
+		}
 		e = p.skipToken(stream, &closers)
 	}
 	return e
@@ -63,7 +67,8 @@ func (p *Parser) skipToken(stream *TokenStream, closers *[]token.Type) int {
 // at least one token, and the parser resumes at the first token that can follow it in the
 // innermost recovery scope. The recovery looks beyond the scope only at the end of the input,
 // when the brackets turn out to be unbalanced, and when the scope's closing bracket comes before
-// anything that could be reported inside it, as in `#[]`.
+// anything that could be reported inside it, as in `#[]`. If ctx is cancelled, the recovery
+// fails, and the parser returns the last syntax error.
 func (p *Parser) recoverFromError(ctx context.Context, stream *TokenStream, stack []stackEntry, endState int16) []stackEntry {
 	var recoverSyms [1 + token.NumTokens/8]uint8
 	var recoverPos []int
@@ -103,6 +108,9 @@ func (p *Parser) recoverFromError(ctx context.Context, stream *TokenStream, stac
 	for {
 		if endoffset := p.skipBrokenCode(ctx, stream, canRecover); endoffset > e {
 			e = endoffset
+		}
+		if ctx.Err() != nil {
+			return nil
 		}
 		if debugSyntax {
 			fmt.Printf("trying to recover on %v\n", symbolName(p.next.symbol))

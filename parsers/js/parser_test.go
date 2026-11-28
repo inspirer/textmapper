@@ -766,7 +766,7 @@ var parseTests = []struct {
 		}`,
 		`/*no expectations*/ class A {
 		  async
-		  §a() §{}
+		  a() {}
 		}`,
 	}},
 	{js.Javascript, js.AsyncFunc, []string{

@@ -39,6 +39,7 @@ var lexerTests = []struct {
 		`«r#1»23`,
 		`«br##x»yz`,
 		`«r#»`,
+		"//@ edition:2021\n«cr#x» «cr##y»",
 
 		// Raw identifiers and lifetimes that cannot be raw.
 		`«r#_» «r#crate» «r#self» «r#super» «r#Self» r#fn`,
@@ -99,6 +100,7 @@ var lexerTests = []struct {
 		"#!/usr/bin/env cargo\n«\n---\nx\n---\n»\nfn main() {}",
 		"«-----\nx\n---\n-----\n»",
 		"«---\n---  \n»",
+		"«--- Cargo.toml\r\n[package]\r\n---\r\n»fn main() {}",
 		"«---\n---»",
 	}},
 	{token.COMMENT, []string{
@@ -129,6 +131,8 @@ var lexerTests = []struct {
 		"//@ edition:2021\nasync await dyn try «gen»",
 		// Before 2021, unknown prefixes are identifiers followed by a literal or a `#`.
 		"//@ edition:2018\n«foo»\"bar\" «c»\"x\" «cr»#\"x\"# «k»#fn «b»#«x»",
+		// C strings do not exist before 2021, so `cr#` is never the start of a raw string there.
+		"//@ edition:2015\n«cr»#«x» «cr»##«y» «cr»#1 «cr»#",
 		"//@ edition:2018\n«k»#«gen»",
 	}},
 	{token.UNDERSCORE, []string{"«_» _a a_ «k#_»"}},
@@ -235,6 +239,8 @@ var lexerTests = []struct {
 	{token.STRING, []string{
 		`«"abc"» «""» «"\""» «"\\"» «"\n\r\t\0"» «"\x7f"» «"\u{10FFFF}"» «"'"»`,
 		"«\"multi\nline\"» «\"a\\\n   b\"» «\"a\\\r\n  b\"» «\"crlf\r\n\"»",
+		// A line continuation skips all whitespace that follows it, even a lone carriage return.
+		"«\"a\\\n\rb\"» «\"a\\\n  \r  b\"»",
 		`«"abc"suffix» «"🦀"»`,
 		`«r"abc"» «r"\n"» «r#"a"b"#» «r##"a"#b"##» «r#"x"#suffix» «r"x"r»«"y"»`,
 		"«r\"multi\nline\"» «r##\"\"##» «r#\"\"#»#",
@@ -344,7 +350,6 @@ func TestLexer(t *testing.T) {
 		token.ERROR:        true,
 		token.TURBOFISH:    true,
 		token.RESOLVESHIFT: true,
-		token.LETSCRUTINEE: true,
 	}
 	for _, tc := range lexerTests {
 		seen[tc.tok] = true
@@ -449,7 +454,22 @@ var sequenceTests = []struct {
 	{"---\nx\n", `MINUS MINUS MINUS IDENT`},
 	{"---\nx\n----\n", `MINUS MINUS MINUS IDENT MINUS MINUS MINUS MINUS`},
 	{"---\nx\n--- x\n", `MINUS MINUS MINUS IDENT MINUS MINUS MINUS IDENT`},
-	{"---\n---\n---\n---", `MINUS MINUS MINUS MINUS MINUS MINUS MINUS MINUS MINUS MINUS MINUS MINUS`},
+	{"---\n---\n---\n---", `FRONTMATTER MINUS MINUS MINUS MINUS MINUS MINUS`},
+	{"---\n---\n-", `FRONTMATTER MINUS`},
+
+	// The info string is an identifier, which can contain `-` and `.`, between spaces and tabs.
+	{"--- cargo-x.toml\t\n---\n", `FRONTMATTER`},
+	{"---_\n---\n", `FRONTMATTER`},
+	{"---1x\n---\n", `MINUS MINUS MINUS INT_NUMBER MINUS MINUS MINUS`},
+	{"--- a b\n---\n", `MINUS MINUS MINUS IDENT IDENT MINUS MINUS MINUS`},
+
+	// A frontmatter block is fenced by at most 255 dashes.
+	{strings.Repeat("-", 255) + "\n" + strings.Repeat("-", 255), `FRONTMATTER`},
+	{strings.Repeat("-", 256) + "\n" + strings.Repeat("-", 256), strings.TrimSpace(strings.Repeat("MINUS ", 512))},
+
+	// A carriage return in the block must be followed by a line feed.
+	{"---\r\na\r\n---\r\n", `FRONTMATTER`},
+	{"---\na\rb\n---\n", `MINUS MINUS MINUS IDENT IDENT MINUS MINUS MINUS`},
 }
 
 func TestTokenSequences(t *testing.T) {
@@ -487,6 +507,7 @@ var tokenNames = map[token.Type]string{
 	token.DOT2EQ: "DOT2EQ", token.COLON: "COLON", token.COLON2: "COLON2", token.EQ: "EQ",
 	token.BANG: "BANG", token.NEQ: "NEQ", token.THIN_ARROW: "THIN_ARROW", token.LTEQ: "LTEQ",
 	token.GTEQ: "GTEQ", token.AMP2: "AMP2", token.SHR: "SHR", token.SHREQ: "SHREQ",
+	token.FRONTMATTER: "FRONTMATTER", token.INT_NUMBER: "INT_NUMBER",
 }
 
 const benchmarkCode = `

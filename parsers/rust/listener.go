@@ -26,7 +26,7 @@ const (
 	BreakExpr     // (AnyAttr)* Lifetime? Expr?
 	CallExpr      // (AnyAttr)* Expr ArgList
 	CastExpr      // Expr Type
-	ClosureExpr   // (AnyAttr)* ForBinder? ParamList RetType? body=(BlockExpr | Expr)
+	ClosureExpr   // (AnyAttr)* ForBinder? ParamList RetType? body=Expr
 	Const         // (AnyAttr)* Visibility? Name? GenericParamList? Type body=Expr? WhereClause?
 	ConstArg      // Expr
 	ConstParam    // (AnyAttr)* Name Type defaultVal=ConstArg?
@@ -35,7 +35,7 @@ const (
 	DynTraitType     // TypeBoundList?
 	Enum             // (AnyAttr)* Visibility? Name GenericParamList? WhereClause? VariantList
 	ExprStmt         // Expr
-	ExternBlock      // (AnyAttr)* Abi ExternItemList
+	ExternBlock      // (AnyAttr)* Visibility? Abi ExternItemList
 	ExternCrate      // (AnyAttr)* Visibility? NameRef Rename?
 	ExternItemList   // (AnyAttr)* (ExternItem)*
 	FieldExpr        // (AnyAttr)* Expr NameRef
@@ -120,7 +120,7 @@ const (
 	SliceType  // SyntaxProblem? Type?
 	SourceFile // (AnyAttr)* (Item)*
 	Static     // (AnyAttr)* Visibility? Name Type body=Expr?
-	StmtList   // (AnyAttr)* (Expr)* (Stmt)*
+	StmtList   // (AnyAttr)* (Stmt)* tailExpr=Expr?
 	Struct     // (AnyAttr)* Visibility? Name GenericParamList? TupleFieldList? WhereClause? RecordFieldList?
 	SyntaxProblem
 	TokenTree           // (TokenTree)*

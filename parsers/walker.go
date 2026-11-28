@@ -95,23 +95,29 @@ func parseRust(ctx context.Context, f file) string {
 }
 
 var (
-	editionRE          = regexp.MustCompile(`(?m)^\s*edition\s*=\s*"(\d{4})"`)
-	inheritedEditionRE = regexp.MustCompile(`(?m)^\s*edition(\.workspace\s*=\s*true|\s*=\s*\{\s*workspace\s*=\s*true)`)
-	manifestEditions   = map[string]rust.Edition{}
+	sectionRE          = regexp.MustCompile(`^\[\s*([^\]]*?)\s*\]`)
+	editionRE          = regexp.MustCompile(`^edition\s*=\s*["'](\d{4})["']`)
+	inheritedEditionRE = regexp.MustCompile(`^edition(\.workspace\s*=\s*true|\s*=\s*\{\s*workspace\s*=\s*true)`)
+	manifestEditions   = map[string]rust.Edition{} // by absolute directory
 )
 
-// rustEdition returns the edition declared by the closest Cargo.toml (following workspace
-// inheritance). Crates that do not declare one use the 2015 edition.
+// rustEdition returns the edition of the package that contains dir, declared in the closest
+// Cargo.toml or inherited from its workspace. Packages that declare none use the 2015 edition.
 func rustEdition(dir string) rust.Edition {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
 	if e, ok := manifestEditions[dir]; ok {
 		return e
 	}
 	e := rust.Edition2015
 	if data, err := os.ReadFile(filepath.Join(dir, "Cargo.toml")); err == nil {
-		if inheritedEditionRE.Match(data) {
+		switch v := manifestEdition(string(data), "package"); v {
+		case "workspace":
 			e = workspaceEdition(filepath.Dir(dir))
-		} else if m := editionRE.FindSubmatch(data); m != nil {
-			e = parseEdition(string(m[1]))
+		case "":
+		default:
+			e = parseEdition(v)
 		}
 	} else if parent := filepath.Dir(dir); parent != dir {
 		e = rustEdition(parent)
@@ -120,12 +126,13 @@ func rustEdition(dir string) rust.Edition {
 	return e
 }
 
+// workspaceEdition returns the edition that the closest workspace above dir declares for its
+// packages.
 func workspaceEdition(dir string) rust.Edition {
 	for {
-		data, err := os.ReadFile(filepath.Join(dir, "Cargo.toml"))
-		if err == nil && strings.Contains(string(data), "[workspace") {
-			if m := editionRE.FindSubmatch(data); m != nil {
-				return parseEdition(string(m[1]))
+		if data, err := os.ReadFile(filepath.Join(dir, "Cargo.toml")); err == nil {
+			if v := manifestEdition(string(data), "workspace.package"); v != "" && v != "workspace" {
+				return parseEdition(v)
 			}
 		}
 		parent := filepath.Dir(dir)
@@ -134,6 +141,29 @@ func workspaceEdition(dir string) rust.Edition {
 		}
 		dir = parent
 	}
+}
+
+// manifestEdition returns the edition in a section of a Cargo manifest: a year, "workspace" if
+// the edition is inherited from the workspace, or "" if the section declares none.
+func manifestEdition(manifest, section string) string {
+	var current string
+	for _, line := range strings.Split(manifest, "\n") {
+		line = strings.TrimSpace(line)
+		if m := sectionRE.FindStringSubmatch(line); m != nil {
+			current = m[1]
+			continue
+		}
+		if current != section {
+			continue
+		}
+		if m := editionRE.FindStringSubmatch(line); m != nil {
+			return m[1]
+		}
+		if inheritedEditionRE.MatchString(line) {
+			return "workspace"
+		}
+	}
+	return ""
 }
 
 func parseEdition(s string) rust.Edition {

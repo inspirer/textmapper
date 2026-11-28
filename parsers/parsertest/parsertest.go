@@ -95,6 +95,9 @@ func (pt *ParserTest) Done(t *testing.T, err error) {
 			t.Errorf("Test %s: not reported: `%s`", pt.name, n.highlight(pt.source))
 		}
 	}
+	for _, offset := range pt.expErrors {
+		t.Errorf("Test %s: missing error at %d in `%s_%s`", pt.name, offset, pt.source[:offset], pt.source[offset:])
+	}
 }
 
 func splitInput(t *testing.T, name, input string) (out string, exp map[node]int, errors []int) {

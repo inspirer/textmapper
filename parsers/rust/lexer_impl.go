@@ -220,18 +220,19 @@ func hasBareCR(s string) bool {
 	return false
 }
 
-// frontmatter validates a frontmatter block once the opening fence has been matched (with
-// the blank lines in front of it). The fence must start a line, be closed by a line with
-// the same number of dashes followed by optional horizontal whitespace, and must not be
-// followed by a second fence. If any of this fails, the text is tokenized as regular Rust:
-// the blank lines become whitespace and the dashes become minus signs.
+// frontmatter validates a frontmatter block once the blank lines in front of it and its opening
+// line have been matched. The opening fence must start a line and have at most 255 dashes, the
+// block must be closed by a line with the same number of dashes followed by optional horizontal
+// whitespace, and every carriage return in between must be followed by a line feed. If any of
+// this fails, the text is tokenized as regular Rust: the blank lines become whitespace and the
+// dashes become minus signs.
 func (l *Lexer) frontmatter(space *bool) token.Type {
 	src := l.source
 	start := l.tokenOffset
-	fence := strings.LastIndexByte(src[start:l.offset], '\n') + 1 + start // first dash
-	n := l.offset - fence
+	fence := start + strings.IndexByte(src[start:l.offset], '-')
+	n := strings.IndexFunc(src[fence:], func(r rune) bool { return r != '-' })
 
-	end, ok := frontmatterEnd(src, fence, n)
+	end, ok := frontmatterEnd(src, fence, n, l.offset)
 	if ok && (fence != start || l.atFileStart() || src[start-1] == '\n') {
 		l.rewind(end)
 		return token.FRONTMATTER
@@ -246,19 +247,21 @@ func (l *Lexer) frontmatter(space *bool) token.Type {
 	return token.MINUS
 }
 
-// frontmatterEnd returns the end of a frontmatter block opened by n dashes at offset fence.
-func frontmatterEnd(src string, fence, n int) (int, bool) {
-	dashes := src[fence : fence+n]
-	info := fence + n
-	nl := strings.IndexByte(src[info:], '\n')
-	if nl < 0 {
+// frontmatterEnd returns the end of a frontmatter block opened by n dashes at offset fence,
+// with the opening line ending at offset body.
+func frontmatterEnd(src string, fence, n, body int) (int, bool) {
+	if n > 255 {
 		return 0, false
 	}
-	i := strings.Index(src[info:], "\n"+dashes)
+	i := strings.Index(src[body-1:], "\n"+src[fence:fence+n])
 	if i < 0 {
 		return 0, false
 	}
-	closeEnd := info + i + 1 + n
+	closeStart := body + i
+	if hasBareCR(src[body:closeStart]) {
+		return 0, false
+	}
+	closeEnd := closeStart + n
 	end := len(src)
 	if nl := strings.IndexByte(src[closeEnd:], '\n'); nl >= 0 {
 		end = closeEnd + nl + 1
@@ -272,20 +275,6 @@ func frontmatterEnd(src string, fence, n int) (int, bool) {
 		if !isHorizontalWhitespace(rest[i]) {
 			return 0, false
 		}
-	}
-
-	// Only one frontmatter block is allowed.
-	next := src[end:]
-	if ws := strings.IndexFunc(next, func(r rune) bool { return !isWhitespace(r) }); ws != 0 {
-		if ws < 0 {
-			ws = len(next)
-		}
-		if nl := strings.LastIndexByte(next[:ws], '\n'); nl >= 0 {
-			next = next[nl+1:]
-		}
-	}
-	if strings.HasPrefix(next, "-") {
-		return 0, false
 	}
 	return end, true
 }
@@ -429,6 +418,17 @@ func (l *Lexer) rawString(tok token.Type) token.Type {
 		}
 	}
 	return tok
+}
+
+// malformedRawString handles the opening delimiter of a raw string that is not followed by a
+// quote. Before 2021, C strings do not exist, so `cr#x` is the identifier `cr` followed by `#`
+// and `x`.
+func (l *Lexer) malformedRawString() token.Type {
+	if l.source[l.tokenOffset] == 'c' && l.Edition < Edition2021 {
+		l.rewind(l.tokenOffset + 2)
+		return token.IDENT
+	}
+	return token.INVALID_TOKEN
 }
 
 // escapeMode selects the rules for escapes and characters in a quoted literal.

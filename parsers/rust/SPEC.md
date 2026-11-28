@@ -99,7 +99,8 @@ same for all editions, and the lexer takes the edition as a parameter (2024 by d
 
 The input is UTF-8 text. A byte order mark at the very beginning is skipped. Line breaks can
 be LF or CR LF; a carriage return that does not start a CR LF pair is an error inside string
-literals and doc comments, and whitespace elsewhere.
+literals (except in the whitespace that a line continuation skips) and doc comments, and
+whitespace elsewhere.
 
 ### 2.2 The shebang line and the frontmatter
 
@@ -116,9 +117,11 @@ the text is the start of `#![...]`. The `SHEBANG` token includes the line break 
 ```
 
 After the shebang (or at the start of the file), single-file Cargo scripts can have a
-*frontmatter* block: a line of three or more dashes, an optional info string, any content, and
-a closing line with the same number of dashes. The `FRONTMATTER` token covers the blank lines in
-front of the block, the block itself and the line break after the closing fence:
+*frontmatter* block: a line of three to 255 dashes, an optional info string, any content, and
+a closing line with the same number of dashes. The info string is an identifier that can also
+contain `-` and `.` (`Cargo.toml`), with optional spaces and tabs around it. The `FRONTMATTER`
+token covers the blank lines in front of the block, the block itself and the line break after
+the closing fence:
 
 ```rust
 #!/usr/bin/env cargo
@@ -130,9 +133,11 @@ fn main() {}
 ```
 
 The block is not a frontmatter if anything about it is off: the opening fence does not start a
-line, the closing fence is missing, has more dashes or is followed by anything but spaces and
-tabs, or a second block follows. Then the text is tokenized as ordinary Rust, which typically
-produces a syntax error at the dashes.
+line, has too many dashes or is followed by something other than an info string, the content
+has a carriage return that does not end a line, or the closing fence is missing, has more
+dashes or is followed by anything but spaces and tabs. Then the text is tokenized as ordinary
+Rust, which typically produces a syntax error at the dashes. Only the first block of a file can
+be a frontmatter: dashes after it are minus signs.
 
 ### 2.3 Whitespace and comments
 
@@ -222,13 +227,15 @@ malformed character literal. In general:
 | `INT_NUMBER` | `0`, `1_000`, `0xff`, `0o777`, `0b1010`, `1u8` | | |
 | `FLOAT_NUMBER` | `1.`, `1.5`, `1e10`, `2.5E-3f64` | | |
 
-Before the 2021 edition, `c"text"` is the identifier `c` followed by a string literal.
+Before the 2021 edition, `c"text"` is the identifier `c` followed by a string literal, and
+`cr` in front of `#` is an identifier too: `cr#"x"#` is `cr`, `#`, a string and `#`, and `cr#x`
+is `cr`, `#` and `x`.
 
 **Escapes.** Character, byte and string literals use the escapes `\n`, `\r`, `\t`, `\\`,
 `\0`, `\'`, `\"`, `\x` with two hexadecimal digits, and `\u{...}` with one to six hexadecimal
 digits (underscores allowed after the first digit) naming a Unicode scalar value. In strings,
-a backslash at the end of a line skips the line break and the whitespace that follows. The
-literal kinds differ in what they allow:
+a backslash at the end of a line skips the line break and the whitespace that follows,
+including line breaks and lone carriage returns. The literal kinds differ in what they allow:
 
 | | `\x` range | `\u{...}` | Non-ASCII text | NUL |
 |---|---|---|---|---|
@@ -299,7 +306,13 @@ stream splits a token when the parser cannot accept it as a whole:
 | `FLOAT_NUMBER` | `INT_NUMBER` `DOT` `INT_NUMBER` | `x.0.1` (nested tuple fields) |
 
 The parser itself never contains `>>` where `>` would do. Whether a token is acceptable is
-decided by the LALR state before the token is consumed, simulating all pending reductions.
+decided by the LALR state before the token is consumed, simulating all pending reductions. Two
+more rules follow rustc, which splits a token only where it expects its first character:
+
+- An operator right after an operand is never split, even if the parser cannot accept it: in
+  `if let x = y || z {}`, the `||` is an error, not a bitwise or followed by a closure.
+- `&&` that can start an operand is always split, even where it could also be an operator
+  after an optional operand: `return &&x` returns a double borrow.
 Splits never happen inside token trees (the arguments of macro invocations), which keep the
 greedy tokens: `m!(a >> b)` contains a single `SHR`.
 
@@ -354,7 +367,13 @@ labels: `BinExpr` has `lhs` and `rhs`, `IfExpr` has `condition`, `thenBranch` an
 replace broken elements (section 11), so that their order survives: `ArgList` has
 `args=(Expr | SyntaxProblem)*`. Where the parts of a node are optional and of the same type,
 they form one list instead: the operands of a `RangeExpr` or a `RangePat`, the two types of an
-`Impl`.
+`Impl`, the parameters and the body of a `MacroDef`.
+
+**Order and the typed tree.** Nodes are reported in post-order: children before their parent,
+siblings from left to right, so the end offsets of reported nodes never decrease. The package
+`ast` builds a tree from them, with a Go type for every node and an accessor for every field
+(`StmtList.TailExpr()`, `BinExpr.Lhs()`); `ast.ParseEdition` parses content of a given
+edition.
 
 A few conventions run through the whole tree:
 
@@ -382,7 +401,7 @@ A few conventions run through the whole tree:
 - **One node per kind of literal.** `Literal` wraps any literal token and `true`/`false`; the
   token says which kind of literal it is.
 - **Statements.** A block's last expression is not wrapped in a statement: `{ a; b }` is a
-  `StmtList` with an `ExprStmt` for `a;` and a bare expression for `b`.
+  `StmtList` with an `ExprStmt` for `a;` and a bare expression for `b` (its `tailExpr`).
 
 A tree never contains comments or whitespace. Regular comments are skipped by the token stream,
 doc comments become `DocComment` nodes in attribute positions.
@@ -525,8 +544,8 @@ TraitAlias -> Trait :
 
 Implementation -> Impl :
     OuterAttribute* Visibility? 'const'? 'impl' GenericParams? Type WhereClause? AssociatedItems
-  | OuterAttribute* Visibility? 'default'? 'const'? 'unsafe'? 'impl' GenericParams? '!'? Type
-    'for' Type WhereClause? AssociatedItems ;
+  | OuterAttribute* Visibility? 'default'? 'const'? 'unsafe'? 'impl' GenericParams? '!'?
+    (TypePath -> PathType) 'for' Type WhereClause? AssociatedItems ;
 
 AssociatedItems -> AssocItemList :  '{' InnerAttribute* AssociatedItem* '}' ;
 AssociatedItem :
@@ -534,6 +553,8 @@ AssociatedItem :
 ```
 
 Only trait implementations can be `unsafe`, `default` or negative (`impl !Send for T {}`).
+The trait is a path: `impl &T for S {}`, `impl dyn Tr for S {}` and `impl <T as A>::B for S {}`
+are errors.
 `impl<T>` starts generic parameters unless the angle bracket starts a qualified path:
 `impl <T as Trait>::Assoc {}` implements a qualified type. The decision is made with a
 syntactic lookahead at what follows `<`: `>`, `#`, `const`, or a lifetime or an identifier
@@ -547,13 +568,14 @@ error.
 
 ```
 ExternBlock -> ExternBlock :
-    OuterAttribute* 'unsafe'? Abi '{' InnerAttribute* ExternalItem* '}' -> ExternItemList ;
+    OuterAttribute* Visibility? 'unsafe'? Abi '{' InnerAttribute* ExternalItem* '}' -> ExternItemList ;
 ExternalItem :
     MacroInvocationSemi | StaticItem | Function | TypeAlias ;
 ```
 
 Items in an extern block can be marked `safe` or `unsafe`; since the 2024 edition the block
-itself must be `unsafe extern`, which is checked after parsing.
+itself must be `unsafe extern`, which is checked after parsing. Like other items, an extern
+block can have a visibility (`pub extern "C" {}`), which is rejected after parsing.
 
 ## 5. Attributes
 
@@ -577,7 +599,8 @@ wrap the content in `unsafe(...)`, which does not nest. The token tree is not pa
 parser does.
 
 Inner attributes are allowed at the start of a file, a module, a block, an `impl`, a trait and
-an extern block, before any item or statement. Outer attributes may precede items,
+an extern block, before any item or statement, but not in the blocks of `if`, `else` and
+let-else (the flag `NoInnerAttributes`). Outer attributes may precede items,
 statements, expressions, fields, enum variants, match arms, parameters, generic parameters,
 struct expression fields and pattern fields. An outer attribute (or doc comment) that does not
 precede anything, like one at the end of a block, is an error.
@@ -620,17 +643,23 @@ LifetimeBounds -> TypeBoundList :   (Lifetime -> TypeBound) ('+' (Lifetime -> Ty
 TypeParamBounds -> TypeBoundList :  TypeParamBound ('+' TypeParamBound)* '+'? ;
 TypeParamBound -> TypeBound :
     Lifetime
-  | ForLifetimes? BoundModifier* TypePath
-  | '(' ForLifetimes? BoundModifier* TypePath ')'
+  | TraitBound
+  | '(' TraitBound ')'
   | 'use' '<' (UseBoundGenericArg (',' UseBoundGenericArg)* ','?)? '>' -> UseBoundGenericArgs ;
-BoundModifier :  '~' 'const' | '[' 'const' ']' | 'const' | 'async' | '?' ;
+TraitBound :
+    ForLifetimes? BoundConstness? 'async'? TypePath
+  | ('?' | '!') TypePath ;
+BoundConstness :  'const' | '~' 'const' | '[' 'const' ']' ;
 ForLifetimes -> ForBinder :  'for' GenericParams ;
 ```
 
 Attributes on generic parameters are allowed. The bounds after `:` can be missing, and a
-bound list may end with `+`. `?Sized` is the only `?` bound
-that is checked after parsing; at the parser level, any trait bound can take `?`. The `~const`
-and `[const]` modifiers (conditionally const) and `async` bounds are unstable. A where clause
+bound list may end with `+`. `?Sized` is the only `?` bound that is checked after parsing; at
+the parser level, any trait bound can take `?`. The modifiers of a trait bound come in a fixed
+order, and a negative bound (`?` or `!`) takes no other modifier: `T: for<'a> const async Tr`
+is valid syntax, while `T: async const Tr`, `T: const ?Tr` and `T: for<'a> ?Sized` are errors.
+The `~const` and `[const]` modifiers (conditionally const), `async` bounds and `!` bounds are
+unstable. A where clause
 predicate can bound a lifetime (`'a: 'b`) or a type, possibly behind a `for<'a>` binder. The
 binder belongs to the predicate, and the type after it can have a binder of its own:
 `where for<'a> for<'b> fn(&'a T, &'b T): Copy`. A lifetime followed by `+` starts a type, so
@@ -810,11 +839,11 @@ RangePatternBound :
 As everywhere, a single identifier is an identifier pattern: in `A..=B`, both bounds are
 `IdentPat` nodes.
 
-The half-open form `a..` is only valid where nothing can follow it, so inside a slice pattern
-it needs parentheses: `[(a..), b]`. The obsolete `a...b` is still parsed and reported as an
-error after parsing. A reference pattern cannot directly contain a range: `&0..5` is an
-error and must be written `&(0..5)`. The obsolete `&0...5` is the exception: it is a
-reference to a range.
+Inside a slice pattern, the half-open form `a..` is unstable unless it is parenthesized
+(`[(a..), b]`), which rustc checks after parsing. The obsolete `a...b` is still parsed and
+reported as an error after parsing. A reference pattern cannot directly contain a range:
+`&0..5` is an error and must be written `&(0..5)`. The obsolete `&0...5` is the exception: it
+is a reference to a range.
 
 `box p` patterns and constant block patterns (`const { 1 }`) were removed from rustc's parser
 and are not supported; the same goes for the unstable deref patterns (`k#deref(p)`),
@@ -824,10 +853,8 @@ never patterns (`!`) and guard patterns (`(p if c)`) for now.
 
 ```
 Block -> BlockExpr :  StmtList ;
-StmtList -> StmtList :  '{' InnerAttribute* Statements? '}' ;
-
-Statements :
-    (';' | Statement)* (Expression<+StmtStart> | ExpressionWithBlock)? ;
+StmtList -> StmtList :
+    '{' InnerAttribute* (';' | Statement)* tailExpr=(Expression<+StmtStart> | ExpressionWithBlock)? '}' ;
 
 Statement :
     StatementItem | LetStatement | ExpressionStatement | SyntaxError ;
@@ -840,9 +867,11 @@ ExpressionStatement -> ExprStmt :
   | ExpressionWithBlock ';'? ;
 ```
 
-The last expression of a block is the block's value and not a statement, even if it is
-block-like: in `{ a; if b {} }`, the `if` is a bare expression, while in `{ if b {} a }` it is
-an `ExprStmt`. A semicolon right after a block-like expression belongs to its statement.
+The last expression of a block is the block's value (`tailExpr`) and not a statement, even if
+it is block-like: in `{ a; if b {} }`, the `if` is a bare expression, while in `{ if b {} a }`
+it is an `ExprStmt`. A semicolon right after a block-like expression belongs to its statement.
+The parser decides this when it sees the token after the expression: a block-like expression
+statement without a semicolon yields to `}` and `;` (it has the lowest precedence).
 
 Statements are where Rust's grammar is least obvious. A block-like expression at the start of
 a statement ends the statement without a semicolon, and the parser must not continue it with
@@ -867,7 +896,9 @@ the usual operators apply.
 
 The grammar models this with a lookahead flag, `StmtStart`, that is passed down only through
 the leftmost symbol of each rule. With the flag set, a block-like expression can only be an
-operand when a `.` or `?` follows it.
+operand when a `.` or `?` follows it. Prefix operators and ranges that start a statement pass
+the flag on to their operand and end, which can be a block-like expression only as a whole:
+`&{} - 1;` subtracts from a borrow of a block, while `&{}(1);` and `x..{} - 1;` are errors.
 
 The same rule applies to match arm bodies: `x => {} - 1` ends the arm after `{}`, and the
 following `- 1 => ...` starts the next arm with a negative literal pattern. Macro invocations
@@ -935,7 +966,13 @@ Some consequences:
   binary operators.
 - The operands of ranges are optional, and a range binds weaker than everything but
   assignment: `a || b..c` is `(a || b)..c`, `..a + b` is `..(a + b)`. Neither side of a range
-  can be another unparenthesized range.
+  can be another unparenthesized range, except that the end can start with `..`: `a.. ..b`.
+- Ranges and assignments are never the left operand of an operator: `a.. + b`, `.. as u8` and
+  `a..b = c` are errors. So after an open range, `&&` and `||` start its end: `1.. && x` is
+  `1..(&&x)` and `1.. || x` ends with a closure. Inside an operand, a range that starts with
+  `..` is an ordinary operand: `a == ..b` compares with a range.
+- A prefix operator applies to a range that starts with `..`, and the range takes the
+  operators to its right: `-..5 + 1` is `-(..(5 + 1))`, `&..x` is `&(..x)`.
 - A jump expression with an operand absorbs everything to its right: `a + return 1 + 2` is
   `a + (return (1 + 2))`. Without an operand, it is an atom: `return + 1` is
   `(return) + 1`, because `+` cannot start an expression.
@@ -954,7 +991,9 @@ propagates into operands of all operators and into closure bodies, and is cleare
 parentheses, brackets, braces and argument lists. It also stops a range before `{` and keeps
 `break` from taking a `{...}` operand: `for i in 0.. {}` and `while x { break {} }` mean what
 they look like. For that, the end of a range and the operand of `break` get the lookahead flag
-`NoBrace`, which forbids a block as the leftmost operand.
+`NoBrace`, which forbids a block as the leftmost operand. Once the operand of `break` has
+started, it is an ordinary expression: `if break S {} {}` breaks with the struct literal
+`S {}`.
 
 ```rust
 if x == S { a: 1 } {}      // error: the struct literal ends the condition early
@@ -962,13 +1001,20 @@ if x == (S { a: 1 }) {}    // fine
 match S { a: 1 } { _ => {} }  // error
 ```
 
-**`AllowLet`** permits `let` expressions. It is set for `if` and `while` conditions and for
-match guards, and propagates through the operands of all binary operators, but not into
-parentheses, brackets or calls. A `let` expression's scrutinee binds tighter than `&&` and
-`||`, so `if let Some(x) = a && b {}` is `(let Some(x) = a) && b`. rustc's parser goes further
-and rejects a `let` that is not part of an `&&` chain (`a || let x = y`); this parser accepts
-it. In `if` and `while` conditions, let chains are only valid since the 2024 edition, which
-rustc checks after parsing; match guards accept them in every edition.
+**Let chains.** `let` expressions are only valid in the condition of `if` and `while` and in
+match guards, as the whole condition or as operands of `&&` at its top (`Condition` and
+`LetChain`). They cannot be operands of any other operator, of parentheses or of calls, and no
+other operator can apply to them: `if a || let x = y {}`, `if (let x = y) {}` and
+`if let x = 1..2 {}` are errors. A `let` expression's scrutinee binds tighter than `&&` and
+`||`, which cannot appear at its top (the lookahead flag `NoLazyBoolean`), and so do the other
+operands of a let chain: `if let Some(x) = a && b {}` is `(let Some(x) = a) && b`, and
+`if let x = y || z {}` and `if let x = y && a || b {}` are errors. In `if` and
+`while` conditions, let chains are only valid since the 2024 edition, which rustc checks after
+parsing; match guards accept them in every edition.
+
+**`NoRange`** is the lookahead flag that keeps a range that starts with `..` from being the
+left operand of an operator. Infix ranges and assignments are kept from it by the structure of
+the grammar: they are full `Expression`s, while operators take `OperatorExpression`s.
 
 **`StmtStart`** is the lookahead flag of section 11 that keeps block-like expressions from
 being continued at the start of a statement or a match arm body.
@@ -1045,18 +1091,21 @@ in 2015 it is a field.
 
 ```
 IfExpression -> IfExpr :
-    'if' Expression<+NoStruct, +AllowLet> BlockExpression ('else' (BlockExpression | IfExpression))? ;
+    'if' Condition<+NoStruct> BlockExpression ('else' (BlockExpression | IfExpression))? ;
+Condition :  Expression | LetChain ;
+LetChain :   LetExpression | (OperatorExpression | LetChain) '&&' LetExpression
+           | LetChain '&&' OperatorExpression<+NoLazyBoolean> ;
 LetExpression -> LetExpr :
-    'let' Pattern '=' Expression<prec above &&> ;
+    'let' Pattern '=' OperatorExpression<+NoLazyBoolean> ;
 
 MatchExpression -> MatchExpr :
     'match' Expression<+NoStruct> '{' InnerAttribute* MatchArm* '}' -> MatchArmList ;
 MatchArm -> MatchArm :
     OuterAttribute* Pattern MatchArmGuard? '=>' (ExpressionWithBlock ','? | Expression<+StmtStart> ',') ;
-MatchArmGuard -> MatchGuard :  'if' Expression<+AllowLet> ;
+MatchArmGuard -> MatchGuard :  'if' Condition ;
 
 LoopExpression -> LoopExpr :     LoopLabel? 'loop' BlockExpression ;
-WhileExpression -> WhileExpr :   LoopLabel? 'while' Expression<+NoStruct, +AllowLet> BlockExpression ;
+WhileExpression -> WhileExpr :   LoopLabel? 'while' Condition<+NoStruct> BlockExpression ;
 ForExpression -> ForExpr :       LoopLabel? 'for' Pattern 'in' Expression<+NoStruct> BlockExpression ;
 LabeledBlock -> BlockExpr :      LoopLabel BlockExpression ;
 LoopLabel -> Label :             LIFETIME_IDENT ':' ;
@@ -1158,8 +1207,12 @@ This parser deviates from rustc and rust-analyzer in a few places, on purpose:
   there; rust-analyzer reports an error token, like this lexer.
 - **Edition checks that rustc performs after lexing** (let chains before 2024, `dyn` as a
   trait object in 2015) are not performed by the parser.
-- **`let` anywhere in a condition.** rustc's parser rejects a `let` that is not part of an
-  `&&` chain (`if a || let x = y {}`); this parser accepts it.
+- **Assignments after a range.** rustc's parser stops an operand at a range, but not the
+  operator that the operand belongs to, so it reads `a = b..c = d` as `(a = b..c) = d` and
+  rejects it only later. Here, an assignment is never the left operand of another assignment,
+  and this is a syntax error. Likewise, rustc applies an operator after a range that starts
+  with `..` to the whole expression on its left (`a == .. + b` is `(a == ..) + b`); this
+  parser applies it to the range, as rust-analyzer does.
 - **Attributes on block-like receivers** stay with the block-like expression:
   `#[a] match x {}.f()` attaches them to the match. rust-analyzer attaches them to the method
   call, as it does for all other receivers.
@@ -1179,6 +1232,16 @@ This parser deviates from rustc and rust-analyzer in a few places, on purpose:
 - **Let-else initializers.** rustc rejects an initializer that ends with `}`, as in
   `let x = {} else { return };`, and one that is a lazy boolean expression, as in
   `let x = a && b else { return };`. This parser accepts both.
+- **`impl Trait for .. {}`**, the obsolete syntax of auto trait implementations, is a syntax
+  error. rustc's parser still accepts it and rejects it later.
+- **A labeled loop as the value of `break`.** In `break 'a: loop {}`, the value of an unlabeled
+  `break` is a labeled loop. rustc's parser reads it the same way but requires parentheses
+  around the loop; rust-analyzer rejects it. Rejecting it here would take a lookahead flag
+  through every expression that can start with a label.
+- **Bare trait objects that start with `(` or `?`**, as in `Box<(Tr) + Send>` and
+  `Box<?Sized + Tr>`, are syntax errors, as in rust-analyzer. rustc's parser accepts them, but
+  bare trait objects are an error since the 2021 edition, and `?` is never valid in a trait
+  object.
 - **Closures that end with an open range.** rustc reads `|| 1.. .f()` as a method call on the
   closure, because the range ends before `.`. Here, a closure with an expression body is never a
   receiver, so this is a syntax error.
@@ -1186,10 +1249,12 @@ This parser deviates from rustc and rust-analyzer in a few places, on purpose:
   of `T`; this parser reads a shift, because the token stream only splits `<<` that the parser
   cannot accept as a whole. As a result, `x as Box<<T as Tr>::A>` is a syntax error.
 
-Some syntax that rustc's parser accepts is not supported yet: anonymous parameters and unstable
-syntax: delegation (`reuse`), pinned references
-(`&pin mut T`), unsafe binders, negative bounds, deref, never and guard patterns, built-in
-syntax with other forced keywords (`k#type_ascribe`), and postfix `match`.
+Some syntax that rustc's parser accepts is not supported yet. Anonymous parameters
+(`trait T { fn f(u8); }`, valid in trait methods in the 2015 edition) would need a lookahead
+over a whole pattern at every parameter of a trait method, because a parameter that starts
+like a type can still be a pattern followed by `:`. The rest is unstable syntax: delegation
+(`reuse`), pinned references (`&pin mut T`), unsafe binders, deref, never and guard patterns,
+built-in syntax with other forced keywords (`k#type_ascribe`), and postfix `match`.
 
 ---
 
@@ -3785,8 +3850,10 @@ parse_expr_unsafe_binder_cast = ('k#wrap_binder' | 'k#unwrap_binder') '(' parse_
 parse_floating_field_access = parse_expr+    // a dotted field path parsed as Field/Lit/Path exprs and flattened (floats split), expr.rs:926
 ```
 **Edge cases**
-- `break` in a condition never takes a `{`-operand: `loop { if break {} }` = `if (break) {}`;
-  `loop { if break S {} {} }` = `break S` + body + empty block. Elsewhere `break {} - 1` has value `{} - 1`.
+- `break` in a condition never takes a `{`-operand: `loop { if break {} }` = `if (break) {}`.
+  Once the value has started, it is parsed without restrictions: `loop { if break S {} {} }` breaks
+  with the struct literal `S {}`, and the second `{}` is the body. Elsewhere `break {} - 1` has value
+  `{} - 1`. verified.
 - `break 'a: loop {}` → error "parentheses are required" (value still parsed); `break 'b 'a: loop {}` is fine;
   `break 'b loop {}` is fine but linted (`BREAK_WITH_LABEL_AND_LOOP`). tests/ui/parser/lifetime_starts_expressions.rs; verified.
 - RECOVERY: `break a 1`, `continue a` (identifier used as label). `continue 1`, `become;`, `return 'a` →

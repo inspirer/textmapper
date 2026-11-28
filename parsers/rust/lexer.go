@@ -488,7 +488,7 @@ recovered:
 		{
 			tok = l.shebang()
 		}
-	case 4: // FRONTMATTER: /({ws}*\n)?-{3,}/
+	case 4: // FRONTMATTER: /({ws}*\n)?-{3,}[ \t]*({idStart}({idContinue}|-|\.)*)?[ \t]*\r?\n/
 		{
 			tok = l.frontmatter(&space)
 		}
@@ -548,11 +548,15 @@ recovered:
 		{
 			tok = l.rawString(tok)
 		}
-	case 88: // INT_NUMBER: /({dec}|0[bo][0-9_]*|0x[0-9a-fA-F_]*)\.(\.|{idStart})/
+	case 86: // invalid_token: /[bc]?r#+(.|\n)?/
+		{
+			tok = l.malformedRawString()
+		}
+	case 89: // INT_NUMBER: /({dec}|0[bo][0-9_]*|0x[0-9a-fA-F_]*)\.(\.|{idStart})/
 		{
 			tok = l.intBeforeDot()
 		}
-	case 140: // invalid_token: /#["#]/
+	case 141: // invalid_token: /#["#]/
 		{
 			tok = l.reservedPound()
 		}

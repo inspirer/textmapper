@@ -260,6 +260,23 @@ type E = dyn Fn() «-> &m!()»;`,
 		// The qualified path after `impl` can start with a lifetime bound or another qualified path.
 		`«impl <'a + Trait>::AssocTy {}» «impl <<Type>::AssocTy>::AssocTy {}»`,
 		`«impl union { pub fn union<'union>() -> &'union union { &union } }»`,
+
+		// A doc comment is not among the tokens after `impl<` that start generic parameters, so
+		// the angle bracket starts a qualified path, where a doc comment is an error.
+		`/*no expectations*/ impl<§/** doc */ T> Foo<T> {}`,
+
+		// In 2015, `dyn` followed by `for` is a keyword: `impl dyn for Foo {}` is a trait
+		// object whose binder lacks `<`, not an implementation of a trait named `dyn`.
+		`/*no expectations*/ //@ edition:2015
+impl dyn for §Foo {}`,
+
+		// The trait of a trait implementation is a path, not any type.
+		`«impl ::Tr for S {}» «impl Fn(u8) -> u8 for S {}» «impl Tr for impl X {}»`,
+		`/*no expectations*/ impl &T §for S {}`,
+		`/*no expectations*/ impl (T) §for S {}`,
+		`/*no expectations*/ impl Tr + Send §for S {}`,
+		`/*no expectations*/ impl dyn Tr §for S {}`,
+		`/*no expectations*/ impl <T as A>::B §for S {}`,
 	}},
 	{rust.ImplRestriction, []string{
 		`pub «impl(crate)» trait T {}`,
@@ -276,6 +293,9 @@ struct T(pub(crate) «mut(super)» u8, «mut(in a::b)» (u8, u8), *mut u8);`,
 		`«unsafe extern "C" { fn f(); }»`,
 		`«#[link(name = "c")]
 extern { static X: u8; }»`,
+
+		// Extern blocks take a visibility like other items; it is rejected after parsing.
+		`«pub extern "C" {}» «pub(crate) unsafe extern "C" {}»`,
 	}},
 	{rust.ExternItemList, []string{
 		`extern "C" «{ #![attr] fn f(); m!(); static X: u8; type T; }»`,
@@ -510,6 +530,17 @@ trait D = «E + F»;`,
 		// `Self` can be captured.
 		`fn f() -> impl «Sized» + «use<'b, T, Self>» {}`,
 		`fn foo<T: «for<'a> [const] async Trait»>() {}`,
+
+		// Modifiers come in a fixed order: a binder, the constness, then `async`. A `?` or `!`
+		// makes a bound negative and takes neither of them.
+		`fn f<T: «const async Tr» + «!Tr2» + «?Tr3»>() {}`,
+		`fn f<T: «?std::marker::Sized» + «!a::B»>() {}`,
+		`/*no expectations*/ fn f<T: ? §? Sized>() {}`,
+		`/*no expectations*/ fn f<T: ?§const Tr>() {}`,
+		`/*no expectations*/ fn f<T: async §const Tr>() {}`,
+		`/*no expectations*/ fn f<T: for<'a> §?Sized>() {}`,
+		`/*no expectations*/ fn f<T: const §?Tr>() {}`,
+		`/*no expectations*/ fn f<T: async §?Tr>() {}`,
 	}},
 	{rust.ForBinder, []string{
 		`fn f<T>() where «for<'a>» T: Tr<'a> {}`,
@@ -839,6 +870,9 @@ fn g() «{ #![attr] let x = 1; x }»`,
 	}},
 	{rust.LetElse, []string{
 		`fn f() { let Some(x) = y «else { return }»; let Ok(z) = w «else { panic!() }»; }`,
+
+		// The else block cannot have inner attributes.
+		`fn f() { let Some(x) = y «else { #§![a] }»; }`,
 	}},
 	{rust.ExprStmt, []string{
 		`fn f() { «x;» «y = 1;» «g();» «if a {}» «match b {}» «{}» «loop {}» z }`,
@@ -928,7 +962,8 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`use {a ,§«, b»}; type T = [«() §92»]; fn g() {}`,
 
 		// Items and statements that start with a keyword they cannot start with.
-		`fn f() { «pub» §92; g(); } «unsafe §{ }» «const C §= 0;» fn g() {}`,
+		// Errors right after a recovery are not reported, but still recovered from.
+		`fn f() { «pub» §92; g(); } «unsafe §{ }» «const C = 0;» fn g() {}`,
 
 		// Code in the middle of an edit: an unfinished operand ends at the next separator.
 		`fn f() { «let x = foo.»§; «foo::»; «let y:» §; «z as» ; g(); }`,
@@ -1027,6 +1062,12 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { «if a {}» «if b {} else {}» «if c {} else «if d {} else {}»» }`,
 		`fn f() { let x = «if a { 1 } else { 2 }»; }`,
 
+		// The blocks of `if` and `else` cannot have inner attributes, unlike other blocks.
+		`fn f() { «if a { #§![a] }» }`,
+		`fn f() { «if a {} else { #§![a] }» }`,
+		`fn f() { «if a {} else «if b { #§![a] }»» }`,
+		`/*no expectations*/ fn f() { loop { #![a] } while a { #![a] } unsafe { #![a] } 'l: { #![a] } || { #![a] }; }`,
+
 		// A condition cannot contain a struct expression outside of parentheses.
 		`fn f() { «if x == S {}» {} }`,
 
@@ -1084,6 +1125,10 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// Loops are operands like any other inside parentheses.
 		`fn f() { foo(«loop {}»); Some(«loop { break; }»); }`,
+
+		// After `break`, a lifetime is the label of the break unless `:` follows: then it starts
+		// a labeled loop that is the value of an unlabeled break.
+		`fn f() { «loop { break 'a «'b: loop {}»; break «'c: loop {}»; }» }`,
 	}},
 	{rust.WhileExpr, []string{
 		`fn f() { «while a {}» «'b: while let Some(x) = y {}» «while c && let Some(d) = e {}» }`,
@@ -1161,6 +1206,9 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		// In the head of `for` and `match`, `break` takes no block either.
 		`fn f() { for i in «break» {} match «break» {} }`,
 
+		// But a value that has started is an ordinary expression, so it can be a struct literal.
+		`fn f() { loop { if «break S {}» {} match «break S {}» {} if «break» {} {} } }`,
+
 		// After a label, `break` takes an operand, which can start with another label.
 		`fn f() { 'b: loop { «break 'b 'c: loop {}»; «break 'b loop {}»; } }`,
 		`fn f() { loop { «#[a] break»; «#[b] break 'c»; } }`,
@@ -1192,18 +1240,41 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// The scrutinee binds tighter than `&&`, but not tighter than a comparison.
 		`fn f() { if «let A = a == b» && «let B = c» {} }`,
+		`fn f() { if a && b && «let C = c» {} while «let Some(x) = it.next()» {} }`,
+
+		// A `let` is an operand of `&&` at the top of a condition and nothing else: `||`, ranges,
+		// assignments and other operators cannot apply to it, and it cannot be their operand.
+		// (After a misplaced `let`, the parser resumes with a let statement.)
+		`/*no expectations*/ fn f() { if let x = 1 §..2 {} }`,
+		`/*no expectations*/ fn f() { if let x = a §= b {} }`,
+		`/*no expectations*/ fn f() { if let x = §let y = z {} §}`,
+		`/*no expectations*/ fn f() { if 1 + §let x = y {} §}`,
+		`/*no expectations*/ fn f() { if a == §let x = y {} §}`,
+		`/*no expectations*/ fn f() { if a = §let x = y {} §}`,
+		`/*no expectations*/ fn f() { match a { _ if 1 + §let x = y => {} } }`,
+		`/*no expectations*/ fn f() { if a || §let x = y {} §}`,
+		`/*no expectations*/ fn f() { if let x = y §|| z {} }`,
+		`fn f() { if «let x = y» && a §|| b {} }`,
+		`/*no expectations*/ fn f() { if a || b && §let x = y {} §}`,
 	}},
 	{rust.PrefixExpr, []string{
 		`fn f() { «-a»; «!b»; «*c»; «- «-d»»; «-e.f()»; «!g?»; }`,
-		`fn f() { «#[attr] -x»; }`,
+		`fn f() { «#[attr] -x»; «#[attr] *y»; «#[attr] !z»; }`,
 
 		// Prefix operators bind weaker than postfix ones and tighter than everything else.
 		`fn f() { «-a» * b; «!c.d?»; «*e» = f; «-1.max(2)»; «*&i»; &«*j»; }`,
 		`fn f() { «*«*&1»»; «!«!true»»; «-«-1»»; }`,
+		`/*no expectations*/ fn f() { -{}§[0]; }`,
+		`/*no expectations*/ fn f() { - -{}§(1); }`,
 		`fn f() { 1 + «*&2» + 3; «*&1» as u64; «*x(1)»; «-1»..2; }`,
+
+		// A prefix operator applies to a range that starts with `..`, which takes the operators to
+		// its right: `-..5 + 1` is `-(..(5 + 1))`, while `-.. + 1` adds 1 to `-(..)`.
+		`fn f() { «-..5»; «!..5»; «*..5»; «-..» + 1; «-..5 + 1»; «-..» = 3; }`,
 	}},
 	{rust.RefExpr, []string{
 		`fn f() { «&a»; «&mut b»; «&raw const c»; «&raw mut d»; «&«&e»»; «&mut «&f»»; }`,
+		`fn f() { «#[a] &b»; «#[a] &mut c»; «#[a] &raw const d»; «#[a] &raw mut e»; }`,
 
 		// `raw` is a weak keyword.
 		`fn f() { let raw = 1; «&raw»; }`,
@@ -1222,6 +1293,17 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// `&&` splits into borrows wherever it cannot be an operator.
 		`fn f() { let _: & & usize = «&«&1»»; let _: &&&usize = «& «& «& 1»»»; let _ = «& «&«&1»»»; }`,
+
+		// An optional operand starts with `&&` too, so these return and break double borrows.
+		`fn f() { return «&«&x»»; loop { break «&«&y»»; } 'a: loop { break 'a «&«&z»»; } }`,
+
+		// At the start of a statement or a match arm body, a block-like operand of a prefix
+		// operator ends the operand, unless `.` or `?` follows; the prefix expression itself can
+		// be continued.
+		`fn f() { «&{}» - 1; «&{}.f()(1)»; «&{}?»; x = «&{}(1)»; }`,
+		`/*no expectations*/ fn f() { &{}§(1); }`,
+		`/*no expectations*/ fn f() { &mut {}§[0]; }`,
+		`/*no expectations*/ fn f() { match x { _ => &{}§(1), } }`,
 	}},
 	{rust.BinExpr, []string{
 		`fn f() { «a + «b * c»»; ««d - e» - f»; «««g == h» && i» || j»; «k = «l = m»»; «n += 1»; «o >>= 2»; ««p << q» >> r»; }`,
@@ -1298,6 +1380,28 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// Attributes can precede a range that starts with `..`.
 		`fn f() { «#[a] ..x»; }`,
+
+		// A range is never the left operand of an operator or a cast.
+		`/*no expectations*/ fn f() { 1.. §+ 2; }`,
+		`/*no expectations*/ fn f() { 1.. §as u8; }`,
+		`fn f() { «..» §as u8; }`,
+		`/*no expectations*/ fn f() { 1.. §== 2; }`,
+		`fn f() { «..» §+ 1; }`,
+		`fn f() { «a..b» §= c; }`,
+		`fn f() { «..x» §= y; }`,
+		`fn f() { «a..b» §+= c; }`,
+
+		// So `&&` and `||` after an open range start its end: `1.. && x` is `1..(&(&x))`.
+		`fn f() { «1.. && true»; a = «1.. && b»; «1.. || true»; }`,
+
+		// Inside an operand, a range that starts with `..` is an ordinary operand.
+		`fn f() { a == «..b»; a == «..» + b; a + «.. «..b»»; }`,
+
+		// At the start of a statement, a block-like end of a range ends the range, unless `.` or
+		// `?` follows.
+		`fn f() { «x..{}»; «..{}.f()»; y = «x..{} - 1»; }`,
+		`fn f() { «x..{}» §- 1; }`,
+		`/*no expectations*/ fn f() { ..{}§(1); }`,
 
 		// A cast binds tighter than a range.
 		`fn f() { «0 as usize ..»; «1 + 2 as usize ..»; }`,
@@ -1423,4 +1527,153 @@ func TestParser(t *testing.T) {
 			t.Errorf("%v is not tested", n)
 		}
 	}
+}
+
+// TestSyntaxErrorLine checks the line reported for a syntax error, also where the token stream
+// has read past the broken token (after `::`, to tell a turbofish from a path separator).
+func TestSyntaxErrorLine(t *testing.T) {
+	tests := []struct {
+		input string
+		line  int
+	}{
+		{"fn f() {\n\n  x y\n}", 3},
+		{"struct ::\n\n\n;", 1},
+		{"fn f() {\n    let x = 1 ::\n\n\n    bar;\n}", 2},
+		{"fn f() { a::\n<b>\n; ::\nc d }", 4},
+	}
+	var s rust.TokenStream
+	var p rust.Parser
+	for _, tc := range tests {
+		s.Init(tc.input, func(rust.NodeType, int, int) {})
+		p.Init(rust.StopOnFirstError, func(rust.NodeType, int, int) {})
+		err := p.Parse(context.Background(), &s)
+		se, ok := err.(rust.SyntaxError)
+		if !ok {
+			t.Errorf("Parse(%q) = %v, want a syntax error", tc.input, err)
+			continue
+		}
+		if se.Line != tc.line {
+			t.Errorf("Parse(%q) reports line %d, want %d", tc.input, se.Line, tc.line)
+		}
+	}
+}
+
+// TestNodeOrder checks that nodes are reported in post-order, children before their parent and
+// siblings from left to right: the end offsets of the reported nodes never decrease.
+func TestNodeOrder(t *testing.T) {
+	var s rust.TokenStream
+	var p rust.Parser
+	ctx := context.Background()
+	for _, tc := range parseTests {
+		for _, input := range tc.inputs {
+			edition, err := lexerEdition(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			test := parsertest.New(t, tc.nt.String(), input)
+			src := test.Source()
+			var last rust.NodeType
+			var lastEnd int
+			listener := func(nt rust.NodeType, offset, endoffset int) {
+				if endoffset < lastEnd {
+					t.Errorf("%v at %d..%d is reported after %v ending at %d in `%s`", nt, offset, endoffset, last, lastEnd, src)
+				}
+				last, lastEnd = nt, endoffset
+			}
+			s.Init(src, listener)
+			s.SetEdition(edition)
+			p.Init(func(rust.SyntaxError) bool { return true }, listener)
+			p.Parse(ctx, &s)
+		}
+	}
+}
+
+const parserBenchmarkCode = `
+//! A small cache with expiring entries.
+
+use std::collections::HashMap;
+use std::hash::Hash;
+use std::time::{Duration, Instant};
+
+/// An entry and the moment it expires.
+#[derive(Debug, Clone)]
+struct Entry<V> {
+    value: V,
+    expires: Instant,
+}
+
+pub struct Cache<K, V> {
+    entries: HashMap<K, Entry<V>>,
+    ttl: Duration,
+}
+
+impl<K: Eq + Hash + Clone, V: Clone> Cache<K, V> {
+    pub fn new(ttl: Duration) -> Self {
+        Self { entries: HashMap::new(), ttl }
+    }
+
+    pub fn get(&mut self, key: &K) -> Option<V> {
+        match self.entries.get(key) {
+            Some(e) if e.expires > Instant::now() => Some(e.value.clone()),
+            Some(_) => {
+                self.entries.remove(key);
+                None
+            }
+            None => None,
+        }
+    }
+
+    pub fn insert(&mut self, key: K, value: V) -> Option<V> {
+        let expires = Instant::now() + self.ttl;
+        self.entries.insert(key, Entry { value, expires }).map(|e| e.value)
+    }
+
+    pub fn retain<F>(&mut self, mut f: F)
+    where
+        F: FnMut(&K, &V) -> bool,
+    {
+        let now = Instant::now();
+        self.entries.retain(|k, e| e.expires > now && f(k, &e.value));
+    }
+}
+
+pub trait Weigh {
+    fn weight(&self) -> usize { 1 }
+}
+
+impl<V: AsRef<[u8]>> Weigh for Entry<V> {
+    fn weight(&self) -> usize {
+        self.value.as_ref().len().max(1)
+    }
+}
+
+fn total<'a, I>(items: I) -> usize
+where
+    I: IntoIterator<Item = &'a dyn Weigh>,
+{
+    let mut sum = 0;
+    for (i, item) in items.into_iter().enumerate() {
+        if let Some(w) = item.weight().checked_mul(i + 1) {
+            sum += w;
+        } else {
+            return usize::MAX;
+        }
+    }
+    sum
+}
+`
+
+func BenchmarkParser(b *testing.B) {
+	var s rust.TokenStream
+	var p rust.Parser
+	listener := func(rust.NodeType, int, int) {}
+	ctx := context.Background()
+	p.Init(rust.StopOnFirstError, listener)
+	for i := 0; i < b.N; i++ {
+		s.Init(parserBenchmarkCode, listener)
+		if err := p.Parse(ctx, &s); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.SetBytes(int64(len(parserBenchmarkCode)))
 }

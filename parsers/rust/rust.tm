@@ -10,12 +10,13 @@ lang = "rust"
 package = "github.com/inspirer/textmapper/parsers/rust"
 eventBased = true
 eventFields = true
+eventAST = true
 fileNode = "SourceFile"
 cancellable = true
 optimizeTables = true
 tokenStream = true
 fixWhitespace = true
-customImpl = ["streamNext", "streamReportIgnored", "skipBrokenCode", "recoverFromError"]
+customImpl = ["streamNext", "streamLine", "streamReportIgnored", "skipBrokenCode", "recoverFromError"]
 
 :: lexer
 
@@ -37,7 +38,6 @@ TURBOFISH:
 
 # Pseudo-tokens for precedence resolution in the grammar.
 resolveShift:
-letScrutinee:
 
 # Whitespace is Pattern_White_Space. Only two of these characters are not ASCII control
 # characters or spaces: the left-to-right and right-to-left marks.
@@ -52,8 +52,11 @@ WHITESPACE: /{ws}+/  (space)
 
   # A frontmatter block (as used by single-file Cargo scripts) follows the shebang, if any,
   # and blank lines. It is fenced by lines of three or more dashes; the token covers the blank
-  # lines before it and the line break after the closing fence.
-  FRONTMATTER: /({ws}*\n)?-{3,}/          { tok = l.frontmatter(&space) }
+  # lines before it and the line break after the closing fence. The opening fence can be
+  # followed by an info string, an identifier that can also contain `-` and `.`. The rule
+  # matches the blank lines and the opening line, and frontmatter finds the rest.
+  FRONTMATTER: /({ws}*\n)?-{3,}[ \t]*({idStart}({idContinue}|-|\.)*)?[ \t]*\r?\n/
+                                          { tok = l.frontmatter(&space) }
 }
 
 # Comments. Doc comments are real tokens: they turn into attributes and may only appear where
@@ -219,12 +222,12 @@ invalid_token: /[bc]?"{strChar}*\\?/
 # beyond regular expressions: the rules match the opening delimiter and rawString finds the
 # end. A malformed opening delimiter (`r#` followed by neither a quote nor an identifier)
 # consumes one more character; its low priority lets raw identifiers and well-formed
-# openings of the same length win.
+# openings of the same length win. Before 2021, `cr` is an identifier in front of `#`.
 
 STRING: /r#*"/                                   { tok = l.rawString(tok) }
 BYTE_STRING: /br#*"/                             { tok = l.rawString(tok) }
 C_STRING: /cr#*"/                                { tok = l.rawString(tok) }
-invalid_token: /[bc]?r#+(.|\n)?/  -1
+invalid_token: /[bc]?r#+(.|\n)?/  -1            { tok = l.malformedRawString() }
 
 # Numbers.
 #
@@ -341,93 +344,84 @@ idContinueNonAscii = /[\u{aa}\u{b5}\u{b7}\u{ba}\u{c0}-\u{d6}\u{d8}-\u{f6}\u{f8}-
 
 %input SourceFile;
 
-# NoStruct forbids struct expressions (and blocks after `..` or `break`), so that `x {` in the
-# condition of an `if` starts the body. Parentheses, brackets and braces clear it.
+# Flags shape expressions, types and patterns for the place where they appear. A regular flag
+# applies to all parts of a phrase; a lookahead flag only to its leftmost part, so that it does
+# not reach operands after the first one.
+
+# NoStruct forbids struct expressions, so that `x {` in the condition of an `if` starts the body.
+# Parentheses, brackets and braces clear it.
 %flag NoStruct = false;
 
-# AllowLet permits `let` expressions: in the conditions of `if` and `while` and in match
-# guards, including the operands of `&&` and `||` there.
-%flag AllowLet = false;
-
-# StmtStart is set for expressions that start a statement or the body of a match arm. A
-# block-like expression in this position ends the expression, unless `.` or `?` follows.
-# InArm marks the body of a match arm, where braced macro invocations are not block-like.
+# StmtStart marks an expression that starts a statement or the body of a match arm, where a
+# block-like expression ends the expression unless `.` or `?` follows. InArm marks the body of
+# a match arm, where braced macro invocations are not block-like.
 %lookahead flag StmtStart = false;
 %lookahead flag InArm = false;
 
-# NoBrace forbids a block as the leftmost operand (the end of a range in a condition).
+# NoBrace forbids a block as the leftmost operand: in a condition, the end of a range and the
+# value of `break` cannot start with `{`.
 %lookahead flag NoBrace = false;
 
-# NoFor forbids a `for<...>` binder at the start of a type.
-%lookahead flag NoFor = false;
-
-# NoRest forbids a pattern that is a single rest pattern (`..`).
-%flag NoRest = false;
-
-# NoMut forbids an identifier pattern starting with `mut`, NoSelf a pattern that is just `self`
-# (in function parameters, where it is the self parameter).
-%lookahead flag NoMut = false;
-%lookahead flag NoSelf = false;
+# NoRange forbids a range that starts with `..` as the leftmost operand, NoLazyBoolean `&&` and
+# `||` at the top of an expression.
+%lookahead flag NoRange = false;
+%lookahead flag NoLazyBoolean = false;
 
 # NoAttr forbids outer attributes in front of the receiver of a postfix operator, so that they
 # belong to the outermost operand. NoBlockLike forbids a block-like leftmost operand.
 %lookahead flag NoAttr = false;
 %lookahead flag NoBlockLike = false;
 
-# Operator precedence, from the weakest to the strongest. Rules that should not stop an
-# operand from extending to the right (jumps, closures, open-ended ranges) use resolveShift.
-%left resolveShift;
-%right '=' '+=' '-=' '*=' '/=' '%=' '&=' '|=' '^=' '<<=' '>>=';
-%nonassoc '..' '..=';
-%left '||';
-%left '&&';
-%nonassoc letScrutinee;
-%nonassoc '==' '!=' '<' '>' '<=' '>=';
-%left '|';
-%left '^';
-%left '&';
-%left '<<' '>>';
-%left '+' '-';
-%left '*' '/' '%';
-%left 'as';
+# NoInnerAttributes forbids inner attributes in a block (of `if`, `else` and let-else).
+%flag NoInnerAttributes = false;
 
-# Tokens that can start an operand. In front of them, an optional operand (of `return`,
-# `break`, a range...) is present.
-%nonassoc IDENT LIFETIME_IDENT CHAR BYTE STRING BYTE_STRING C_STRING INT_NUMBER FLOAT_NUMBER
-    'true' 'false' 'self' 'Self' 'super' 'crate' '::' TURBOFISH '_' '(' '[' '{' '!' '#' 'else'
-    'if' 'match' 'loop' 'while' 'for' 'unsafe' 'const' 'async' 'move' 'static' 'return' 'break'
-    'continue' 'yield' 'become' 'do' 'try' 'gen' 'let' 'auto' 'bikeshed' 'default' 'pin' 'raw'
-    'reuse' 'safe' 'union' 'yeet';
+# NoFor forbids a `for<...>` binder at the start of a type.
+%lookahead flag NoFor = false;
+
+# NoRest forbids a pattern that is a single rest pattern (`..`). NoMut forbids an identifier
+# pattern that starts with `mut`, NoSelf a pattern that is just `self` (in function parameters,
+# where it is the self parameter).
+%flag NoRest = false;
+%lookahead flag NoMut = false;
+%lookahead flag NoSelf = false;
+
+# Rules that must not stop an operand, a type or a path from extending to the right use
+# resolveShift, the lowest precedence. The operators follow in the section on expressions.
+%left resolveShift;
+
+# A block-like expression statement without a semicolon yields to the end of the statement or
+# the block (see ExpressionStatement).
+%nonassoc ';' '}';
 
 # Names.
 
-Identifier :
+Identifier:
     IDENT | 'auto' | 'bikeshed' | 'default' | 'pin' | 'raw' | 'reuse' | 'safe' | 'union' | 'yeet'
   | 'macro_rules' (?= !StartOfMacroRules)
 ;
 
-Name -> Name :
+Name -> Name:
     Identifier ;
 
-NameRef -> NameRef :
+NameRef -> NameRef:
     Identifier ;
 
-Lifetime -> Lifetime :
+Lifetime -> Lifetime:
     LIFETIME_IDENT ;
 
 # Items.
 
-SourceFile -> SourceFile :
+SourceFile -> SourceFile:
     SHEBANG? FRONTMATTER? InnerAttributes? Items? ;
 
-Items :
+Items:
     Item
   | Items Item
 ;
 
-%interface Item, Stmt;
+%interface Item;
 
-Item -> Item /* interface */ :
+Item -> Item /* interface */:
     StatementItem
   | MacroInvocationSemi
   | SyntaxError
@@ -435,7 +429,7 @@ Item -> Item /* interface */ :
 
 # A macro invocation at the start of a statement is an expression, so statements take all
 # items but macro invocations.
-StatementItem -> Item /* interface */ :
+StatementItem -> Item /* interface */:
     ConstantItem
   | Enumeration
   | ExternBlock
@@ -456,29 +450,32 @@ StatementItem -> Item /* interface */ :
 
 # Syntax errors are recovered from in place of an item, a statement or an element of a
 # bracketed list.
-SyntaxError -> SyntaxProblem :
+SyntaxError -> SyntaxProblem:
     error ;
 
-Module -> Module :
+Module -> Module:
     OuterAttributes? Visibility? 'unsafe'? 'mod' Name ';'
   | OuterAttributes? Visibility? 'unsafe'? 'mod' Name ItemList
 ;
 
-ItemList -> ItemList :
+ItemList -> ItemList:
     '{' .recoveryScope InnerAttributes? Items? '}' ;
 
-ExternCrate -> ExternCrate :
-    OuterAttributes? Visibility? 'extern' 'crate' (NameRef | 'self' -> NameRef) AsClause? ';' ;
+ExternCrate -> ExternCrate:
+    OuterAttributes? Visibility? 'extern' 'crate' CrateRef AsClause? ';' ;
 
-AsClause -> Rename :
+CrateRef -> NameRef:
+    Identifier | 'self' ;
+
+AsClause -> Rename:
     'as' Name
   | 'as' '_'
 ;
 
-UseDeclaration -> Use :
+UseDeclaration -> Use:
     OuterAttributes? Visibility? 'use' UseTree ';' ;
 
-UseTree -> UseTree :
+UseTree -> UseTree:
     '*'
   | '::' '*'
   | SimplePath '::' '*'
@@ -488,141 +485,149 @@ UseTree -> UseTree :
   | SimplePath AsClause?
 ;
 
-UseTreeList -> UseTreeList :
+UseTreeList -> UseTreeList:
     '{' .recoveryScope (((trees=UseTree | trees=SyntaxError) separator ',')+ ','?)? '}' ;
 
-Function -> Fn :
+Function -> Fn:
     OuterAttributes? Visibility? FunctionHead Name GenericParams? FunctionParameters
         FunctionReturnType? WhereClause? (body=Block | ';') ;
 
 # The qualifiers of a function, as a rule that ends with `fn`: inline, every combination of
 # qualifiers would get a copy of the states for the rest of the function.
-FunctionHead :
+FunctionHead:
     ('default' | 'final')? 'const'? 'async'? 'gen'? ('safe' | 'unsafe')? Abi? 'fn' ;
 
-Abi -> Abi :
+Abi -> Abi:
     'extern' STRING? ;
 
-FunctionParameters -> ParamList :
+FunctionParameters -> ParamList:
     '(' .recoveryScope ')'
   | '(' .recoveryScope SelfParam ','? ')'
-  | '(' .recoveryScope (SelfParam ',')? ((params=FunctionParam | params=SyntaxError) separator ',')+ ','? ')'
+  | '(' .recoveryScope (SelfParam ',')?
+        ((params=FunctionParam | params=SyntaxError) separator ',')+ ','? ')'
 ;
 
-SelfParam -> SelfParam :
+SelfParam -> SelfParam:
     OuterAttributes? '&' Lifetime? 'mut'? SelfName
   | OuterAttributes? 'mut'? SelfName
   | OuterAttributes? 'mut'? SelfName ':' Type
 ;
 
-SelfName -> Name :
+SelfName -> Name:
     'self' ;
 
-FunctionParam -> Param :
+FunctionParam -> Param:
     OuterAttributes? PatternNoTopAlt<+NoSelf> ':' Type
   | OuterAttributes? PatternNoTopAlt<+NoSelf> ':' '...'
   | OuterAttributes? '...'
 ;
 
-FunctionReturnType -> RetType :
+FunctionReturnType -> RetType:
     '->' Type ;
 
 # Items with optional qualifiers in front of their keyword keep the rest in a rule of its own.
 # Inline, every combination of qualifiers would get a copy of the parser states for the rest, in
 # every place where items appear.
-TypeAlias -> TypeAlias :
+TypeAlias -> TypeAlias:
     OuterAttributes? Visibility? 'default'? 'type' TypeAliasRest ;
 
-TypeAliasRest :
+TypeAliasRest:
     Name GenericParams? (':' TypeParamBounds?)? WhereClause? ('=' Type WhereClause?)? ';' ;
 
-ConstantItem -> Const :
+ConstantItem -> Const:
     OuterAttributes? Visibility? 'default'? 'const' ConstantItemRest ;
 
-ConstantItemRest :
+ConstantItemRest:
     (Name | '_') GenericParams? ':' Type ('=' body=Expression)? WhereClause? ';' ;
 
-StaticItem -> Static :
+StaticItem -> Static:
     OuterAttributes? Visibility? ('safe' | 'unsafe')? 'static' StaticItemRest ;
 
-StaticItemRest :
+StaticItemRest:
     'mut'? Name ':' Type ('=' body=Expression)? ';' ;
 
-Struct -> Struct :
+Struct -> Struct:
     OuterAttributes? Visibility? 'struct' Name GenericParams? WhereClause? StructFields
   | OuterAttributes? Visibility? 'struct' Name GenericParams? WhereClause? ';'
   | OuterAttributes? Visibility? 'struct' Name GenericParams? TupleFields WhereClause? ';'
 ;
 
-StructFields -> RecordFieldList :
+StructFields -> RecordFieldList:
     '{' .recoveryScope (((fields=StructField | fields=SyntaxError) separator ',')+ ','?)? '}' ;
 
-StructField -> RecordField :
-    OuterAttributes? Visibility? MutRestriction? 'unsafe'? Name ':' Type ('=' defaultVal=(Expression -> ConstArg))? ;
+StructField -> RecordField:
+    OuterAttributes? Visibility? MutRestriction? 'unsafe'? Name ':' Type
+        ('=' defaultVal=(Expression -> ConstArg))? ;
 
-TupleFields -> TupleFieldList :
+TupleFields -> TupleFieldList:
     '(' .recoveryScope (((fields=TupleField | fields=SyntaxError) separator ',')+ ','?)? ')' ;
 
-TupleField -> TupleField :
+TupleField -> TupleField:
     OuterAttributes? Visibility? MutRestriction? Type ;
 
 # `mut(crate) x: u8` can only be mutated in the given module.
-MutRestriction -> MutRestriction :
+MutRestriction -> MutRestriction:
     'mut' RestrictionPath ;
 
-Enumeration -> Enum :
+Enumeration -> Enum:
     OuterAttributes? Visibility? 'enum' Name GenericParams? WhereClause? EnumVariants ;
 
-EnumVariants -> VariantList :
-    '{' .recoveryScope (((variants=EnumVariant | variants=SyntaxError) separator ',')+ ','?)? '}' ;
+EnumVariants -> VariantList:
+    '{' .recoveryScope
+        (((variants=EnumVariant | variants=SyntaxError) separator ',')+ ','?)? '}' ;
 
 # An enum variant can be unnamed: `_ = 1` reserves a discriminant.
-EnumVariant -> Variant :
+EnumVariant -> Variant:
     OuterAttributes? Visibility? (Name | '_') FieldList? ('=' (Expression -> ConstArg))? ;
 
 %interface FieldList;
 
-FieldList -> FieldList /* interface */ :
+FieldList -> FieldList /* interface */:
     StructFields
   | TupleFields
 ;
 
-Union -> Union :
+Union -> Union:
     OuterAttributes? Visibility? 'union' Name GenericParams? WhereClause? StructFields ;
 
-Trait -> Trait :
+Trait -> Trait:
     OuterAttributes? Visibility? ImplRestriction? 'const'? 'unsafe'? 'auto'? 'trait' TraitRest ;
 
-TraitRest :
+TraitRest:
     Name GenericParams? (':' TypeParamBounds?)? WhereClause? AssociatedItems ;
 
 # `impl(crate) trait T {}` can only be implemented in the given module.
-ImplRestriction -> ImplRestriction :
+ImplRestriction -> ImplRestriction:
     'impl' (?= StartOfVisibilityRestriction) RestrictionPath ;
 
-RestrictionPath -> VisibilityInner :
+RestrictionPath -> VisibilityInner:
     '(' (((('crate' | 'self' | 'super') -> NameRef) -> PathSegment) -> Path) ')'
   | '(' 'in' SimplePath ')'
 ;
 
-TraitAlias -> Trait :
-    OuterAttributes? Visibility? 'const'? 'trait' Name GenericParams? '=' TypeParamBounds? WhereClause? ';' ;
+TraitAlias -> Trait:
+    OuterAttributes? Visibility? 'const'? 'trait' Name GenericParams? '=' TypeParamBounds?
+        WhereClause? ';' ;
 
 # Only trait implementations can be `unsafe` or `default`.
-Implementation -> Impl :
+Implementation -> Impl:
     OuterAttributes? Visibility? 'const'? ImplHead InherentImplRest
   | OuterAttributes? Visibility? 'default'? 'const'? 'unsafe'? ImplHead TraitImplRest
 ;
 
-InherentImplRest :
+InherentImplRest:
     Type WhereClause? AssociatedItems ;
 
-TraitImplRest :
-    '!'? Type 'for' Type WhereClause? AssociatedItems ;
+# The trait of a trait implementation is a path: `impl &T for S {}` is an error.
+TraitImplRest:
+    '!'? ImplementedTrait 'for' Type WhereClause? AssociatedItems ;
+
+ImplementedTrait -> Type /* interface */:
+    TypePath -> PathType ;
 
 # The `<` after `impl` starts either generic parameters or a qualified path, as in
 # `impl <T as Trait>::X {}`; a few tokens after it decide.
-ImplHead :
+ImplHead:
     'impl' (?= !StartOfVisibilityRestriction & StartOfGenericParams) GenericParams
   | 'impl' (?= !StartOfVisibilityRestriction & !StartOfGenericParams)
 ;
@@ -630,17 +635,17 @@ ImplHead :
 # Generic parameters start with `<>`, `<#`, `<const`, or a lifetime or an identifier followed
 # by `>`, `,`, `:` or `=`. Anything else starts a qualified path, so `impl <T>::X {}` has
 # generic parameters, although `<T>::X` could be a qualified path.
-StartOfGenericParams :
+StartOfGenericParams:
     '<' ('>' | '#' | 'const')
   | '<' (Lifetime | Identifier) ('>' | ',' | ':' | '=')
 ;
 
-AssociatedItems -> AssocItemList :
+AssociatedItems -> AssocItemList:
     '{' .recoveryScope InnerAttributes? AssociatedItem+? '}' ;
 
 %interface AssocItem;
 
-AssociatedItem -> AssocItem /* interface */ :
+AssociatedItem -> AssocItem /* interface */:
     MacroInvocationSemi
   | TypeAlias
   | ConstantItem
@@ -648,15 +653,15 @@ AssociatedItem -> AssocItem /* interface */ :
   | SyntaxError
 ;
 
-ExternBlock -> ExternBlock :
-    OuterAttributes? 'unsafe'? Abi ExternalItems ;
+ExternBlock -> ExternBlock:
+    OuterAttributes? Visibility? 'unsafe'? Abi ExternalItems ;
 
-ExternalItems -> ExternItemList :
+ExternalItems -> ExternItemList:
     '{' .recoveryScope InnerAttributes? ExternalItem+? '}' ;
 
 %interface ExternItem;
 
-ExternalItem -> ExternItem /* interface */ :
+ExternalItem -> ExternItem /* interface */:
     MacroInvocationSemi
   | StaticItem
   | Function
@@ -670,172 +675,175 @@ ExternalItem -> ExternItem /* interface */ :
 
 # A list rather than a recursive rule: the nodes that start with attributes keep the order of
 # their fields.
-OuterAttributes :
+OuterAttributes:
     OuterAttribute+ ;
 
-InnerAttributes :
+InnerAttributes:
     InnerAttribute
   | InnerAttributes InnerAttribute
 ;
 
-InnerAttribute -> AnyAttr /* interface */ :
-    '#' '!' '[' .recoveryScope (Attr | SyntaxError) ']' -> Attr
-  | INNER_DOC_COMMENT -> DocComment
+InnerAttribute -> AnyAttr /* interface */:
+    '#' '!' '[' .recoveryScope (Attr | SyntaxError) ']'   -> Attr
+  | INNER_DOC_COMMENT                                     -> DocComment
 ;
 
-OuterAttribute -> AnyAttr /* interface */ :
-    '#' '[' .recoveryScope (Attr | SyntaxError) ']' -> Attr
-  | OUTER_DOC_COMMENT -> DocComment
+OuterAttribute -> AnyAttr /* interface */:
+    '#' '[' .recoveryScope (Attr | SyntaxError) ']'   -> Attr
+  | OUTER_DOC_COMMENT                                 -> DocComment
 ;
 
-Attr -> Meta /* interface */ :
+Attr -> Meta /* interface */:
     Meta
-  | 'unsafe' '(' Meta ')' -> UnsafeMeta
+  | 'unsafe' '(' Meta ')'   -> UnsafeMeta
 ;
 
-Meta -> Meta /* interface */ :
-    SimplePath -> PathMeta
-  | SimplePath DelimTokenTree -> TokenTreeMeta
-  | SimplePath '=' Expression -> KeyValueMeta
+Meta -> Meta /* interface */:
+    SimplePath                   -> PathMeta
+  | SimplePath DelimTokenTree    -> TokenTreeMeta
+  | SimplePath '=' Expression    -> KeyValueMeta
 ;
 
 # Visibility.
 
-Visibility -> Visibility :
+Visibility -> Visibility:
     'pub' (?= !StartOfVisibilityRestriction)
   | 'pub' (?= StartOfVisibilityRestriction) RestrictionPath
 ;
 
 # In a tuple field, `pub (crate::X)` is the visibility `pub` followed by a parenthesized type.
-StartOfVisibilityRestriction :
+StartOfVisibilityRestriction:
     '(' ('crate' | 'self' | 'super') ')'
   | '(' 'in'
 ;
 
 # Generics.
 
-GenericParams -> GenericParamList :
+GenericParams -> GenericParamList:
     '<' ((GenericParam separator ',')+ ','?)? '>' ;
 
 %interface GenericParam;
 
-GenericParam -> GenericParam /* interface */ :
+GenericParam -> GenericParam /* interface */:
     LifetimeParam
   | TypeParam
   | ConstParam
 ;
 
-LifetimeParam -> LifetimeParam :
+LifetimeParam -> LifetimeParam:
     OuterAttributes? Lifetime (':' LifetimeBounds?)? ;
 
-TypeParam -> TypeParam :
+TypeParam -> TypeParam:
     OuterAttributes? Name (':' TypeParamBounds?)? ('=' defaultType=Type)? ;
 
-ConstParam -> ConstParam :
+ConstParam -> ConstParam:
     OuterAttributes? 'const' Name ':' Type ('=' defaultVal=ConstParamDefault)? ;
 
-ConstParamDefault -> ConstArg :
+ConstParamDefault -> ConstArg:
     GenericArgsConst
   | ((SimplePath -> PathExpr) -> Expr)
 ;
 
-WhereClause -> WhereClause :
+WhereClause -> WhereClause:
     'where' ((WhereClauseItem separator ',')+ ','?)? ;
 
 # In `where for<'a> T: Trait<'a>`, the binder belongs to the predicate, not to the type. A type
 # after the binder can have a binder of its own: `where for<'a> for<'b> fn(&'a u8, &'b u8): X`.
-WhereClauseItem -> WherePred :
+WhereClauseItem -> WherePred:
     OuterAttributes? Lifetime ':' LifetimeBounds?
   | OuterAttributes? Type<+NoFor> ':' TypeParamBounds?
   | OuterAttributes? ForLifetimes Type ':' TypeParamBounds?
 ;
 
-LifetimeBounds -> TypeBoundList :
+LifetimeBounds -> TypeBoundList:
     (LifetimeBound separator '+')+ '+'? ;
 
-LifetimeBound -> TypeBound :
+LifetimeBound -> TypeBound:
     Lifetime ;
 
-TypeParamBounds -> TypeBoundList :
+TypeParamBounds -> TypeBoundList:
     (TypeParamBound separator '+')+ '+'? ;
 
-
-TypeParamBound -> TypeBound :
+TypeParamBound -> TypeBound:
     Lifetime
   | TraitBound
   | '(' TraitBound ')'
   | 'use' UseBoundGenericArgs
 ;
 
-TraitBound :
-    ForLifetimes? BoundModifier+? (TypePath -> PathType)   %prec resolveShift ;
+# A trait bound can have a binder, a constness and `async`, in this order, or be negative with
+# `?` or `!`, which takes none of them.
+TraitBound:
+    ForLifetimes? BoundConstness? 'async'? (TypePath -> PathType)   %prec resolveShift
+  | ('?' | '!') (TypePath -> PathType)   %prec resolveShift
+;
 
-BoundModifier :
-    '~' 'const' | '[' 'const' ']' | 'const' | 'async' | '?' ;
+BoundConstness:
+    'const' | '~' 'const' | '[' 'const' ']' ;
 
-UseBoundGenericArgs -> UseBoundGenericArgs :
+UseBoundGenericArgs -> UseBoundGenericArgs:
     '<' ((UseBoundGenericArg separator ',')+ ','?)? '>' ;
 
 %interface UseBoundGenericArg;
 
-UseBoundGenericArg -> UseBoundGenericArg /* interface */ :
+UseBoundGenericArg -> UseBoundGenericArg /* interface */:
     Lifetime
   | NameRef
-  | 'Self' -> NameRef
+  | 'Self'   -> NameRef
 ;
 
-ForLifetimes -> ForBinder :
+ForLifetimes -> ForBinder:
     'for' GenericParams ;
 
 # Paths.
 
-SimplePath -> Path :
+SimplePath -> Path:
     SimplePathFirstSegment
   | SimplePath '::' SimplePathSegment
 ;
 
-SimplePathFirstSegment -> PathSegment :
+SimplePathFirstSegment -> PathSegment:
     '::'? PathIdentSegment ;
 
-SimplePathSegment -> PathSegment :
+SimplePathSegment -> PathSegment:
     PathIdentSegment ;
 
-PathIdentSegment -> NameRef :
+PathIdentSegment -> NameRef:
     Identifier | 'self' | 'super' | 'crate' | 'Self' ;
 
 # A path in an expression or a pattern.
-ExpressionPath :
+ExpressionPath:
     PathInExpression
   | QualifiedPathInExpression
 ;
 
-PathInExpression -> Path :
+PathInExpression -> Path:
     PathExprFirstSegment
   | PathInExpression '::' PathExprSegment
 ;
 
-PathExprFirstSegment -> PathSegment :
+PathExprFirstSegment -> PathSegment:
     '::'? PathIdentSegment GenericArgsTurbofish? ;
 
-PathExprSegment -> PathSegment :
+PathExprSegment -> PathSegment:
     PathIdentSegment GenericArgsTurbofish? ;
 
-GenericArgsTurbofish -> GenericArgList :
+GenericArgsTurbofish -> GenericArgList:
     TURBOFISH '<' ((GenericArg separator ',')+ ','?)? '>' ;
 
-TypePath -> Path :
+TypePath -> Path:
     TypePathFirstSegment
   | TypePath '::' TypePathSegment
 ;
 
 # A segment takes the arguments that follow it: in `x as T<u8>`, `<` starts generic arguments.
-TypePathFirstSegment -> PathSegment :
+TypePathFirstSegment -> PathSegment:
     '::'? PathIdentSegment TypePathArgs?   %prec resolveShift ;
 
-TypePathSegment -> PathSegment :
+TypePathSegment -> PathSegment:
     PathIdentSegment TypePathArgs?   %prec resolveShift ;
 
-TypePathArgs :
+TypePathArgs:
     GenericArgs
   | GenericArgsTurbofish
   | ParenthesizedArgs FunctionReturnTypeNoBounds?
@@ -843,69 +851,70 @@ TypePathArgs :
 ;
 
 # Parenthesized arguments are the sugar of the `Fn` traits: `Fn(u8) -> u8`.
-ParenthesizedArgs -> ParenthesizedArgList :
-    TURBOFISH? '(' .recoveryScope (((args=(Type -> TypeArg) | args=SyntaxError) separator ',')+ ','?)? ')' ;
+ParenthesizedArgs -> ParenthesizedArgList:
+    TURBOFISH? '(' .recoveryScope
+        (((args=(Type -> TypeArg) | args=SyntaxError) separator ',')+ ','?)? ')' ;
 
 # Return type notation (`method(..)`) refers to the return type of a method.
-ReturnTypeSyntax -> ReturnTypeSyntax :
+ReturnTypeSyntax -> ReturnTypeSyntax:
     TURBOFISH? '(' '..' ')' ;
 
-GenericArgs -> GenericArgList :
+GenericArgs -> GenericArgList:
     '<' ((GenericArg separator ',')+ ','?)? '>' ;
 
 %interface GenericArg;
 
-GenericArg -> GenericArg /* interface */ :
-    Lifetime -> LifetimeArg
-  | Type -> TypeArg
-  | GenericArgsConst -> ConstArg
-  | PathIdentSegment TypePathArgs? '=' (Type | GenericArgsConst -> ConstArg) -> AssocTypeArg
-  | PathIdentSegment TypePathArgs? ':' TypeParamBounds? -> AssocTypeArg
+GenericArg -> GenericArg /* interface */:
+    Lifetime                                                                  -> LifetimeArg
+  | Type                                                                      -> TypeArg
+  | GenericArgsConst                                                          -> ConstArg
+  | PathIdentSegment TypePathArgs? '=' (Type | GenericArgsConst -> ConstArg)  -> AssocTypeArg
+  | PathIdentSegment TypePathArgs? ':' TypeParamBounds?                       -> AssocTypeArg
 ;
 
-GenericArgsConst -> Expr /* interface */ :
+GenericArgsConst -> Expr /* interface */:
     Block
   | Literal
-  | '-' (Literal -> Expr) -> PrefixExpr
+  | '-' (Literal -> Expr)   -> PrefixExpr
 ;
 
-QualifiedPathType -> TypeAnchor :
+QualifiedPathType -> TypeAnchor:
     '<' selfTy=Type ('as' trait=(TypePath -> PathType))? '>' ;
 
-QualifiedPathInExpression -> Path :
+QualifiedPathInExpression -> Path:
     QualifiedPathStart '::' PathExprSegment
   | QualifiedPathInExpression '::' PathExprSegment
 ;
 
-QualifiedPathInType -> Path :
+QualifiedPathInType -> Path:
     QualifiedPathStart '::' TypePathSegment
   | QualifiedPathInType '::' TypePathSegment
 ;
 
-QualifiedPathStart -> Path :
+QualifiedPathStart -> Path:
     (QualifiedPathType -> PathSegment) ;
 
 # Types.
 
 %interface Type;
 
-Type -> Type /* interface */ :
+Type -> Type /* interface */:
     TypeNoBoundsCore
   | ImplTraitType
   | TraitObjectType
 ;
 
-TypeNoBounds -> Type /* interface */ :
+TypeNoBounds -> Type /* interface */:
     TypeNoBoundsCore
   | ('impl' (TypeParamBound -> TypeBoundList) -> ImplTraitType)
   | ('dyn' (TypeParamBound -> TypeBoundList) -> DynTraitType)
 ;
 
 # A type path extends as far as possible: in `Fn() -> T::X` the return type is `T::X`.
-TypeNoBoundsCore -> Type /* interface */ :
+TypeNoBoundsCore -> Type /* interface */:
     ParenthesizedType
-  | TypePath %prec resolveShift -> PathType
-  | QualifiedPathInType %prec resolveShift -> PathType
+  | TypePath              %prec resolveShift   -> PathType
+  | QualifiedPathInType   %prec resolveShift   -> PathType
   | TupleType
   | NeverType
   | RawPointerType
@@ -918,103 +927,103 @@ TypeNoBoundsCore -> Type /* interface */ :
   | MacroInvocationType
 ;
 
-ParenthesizedType -> ParenType :
+ParenthesizedType -> ParenType:
     '(' .recoveryScope (Type | SyntaxError) ')' ;
 
-TupleType -> TupleType :
+TupleType -> TupleType:
     '(' .recoveryScope ')'
-  | '(' .recoveryScope ((fields=Type | fields=SyntaxError) ',')+ (fields=Type | fields=SyntaxError)? ')'
+  | '(' .recoveryScope ((fields=Type | fields=SyntaxError) ',')+
+        (fields=Type | fields=SyntaxError)? ')'
 ;
 
-NeverType -> NeverType :
+NeverType -> NeverType:
     '!' ;
 
-RawPointerType -> PtrType :
+RawPointerType -> PtrType:
     '*' 'mut' TypeNoBounds
   | '*' 'const' TypeNoBounds
 ;
 
-ReferenceType -> RefType :
+ReferenceType -> RefType:
     '&' Lifetime? 'mut'? TypeNoBounds ;
 
-ArrayType -> ArrayType :
+ArrayType -> ArrayType:
     '[' .recoveryScope Type ';' (Expression -> ConstArg) ']' ;
 
-SliceType -> SliceType :
+SliceType -> SliceType:
     '[' .recoveryScope (Type | SyntaxError) ']' ;
 
-InferredType -> InferType :
+InferredType -> InferType:
     '_' ;
 
-ForType -> ForType :
+ForType -> ForType:
     ForLifetimes TypeNoBounds ;
 
-# `impl` and `dyn` without bounds are rejected after parsing. They end only where no bound can
-# start: in `impl dyn for<'a> Fn()`, `for` starts a bound.
-ImplTraitType -> ImplTraitType :
+# `impl` and `dyn` without bounds are rejected after parsing.
+ImplTraitType -> ImplTraitType:
     'impl' TypeParamBounds
-  | 'impl'   %prec resolveShift
+  | 'impl'
 ;
 
-TraitObjectType -> DynTraitType :
+TraitObjectType -> DynTraitType:
     'dyn' TypeParamBounds
-  | 'dyn'   %prec resolveShift
+  | 'dyn'
   | BareTraitBounds
 ;
 
 # A path type, possibly behind a `for<...>` binder, or a lifetime followed by `+` is a trait
 # object written without `dyn`.
-BareTraitBounds -> TypeBoundList :
+BareTraitBounds -> TypeBoundList:
     BareTraitFirstBound '+' ((TypeParamBound separator '+')+ '+'?)? ;
 
-BareTraitFirstBound -> TypeBound :
+BareTraitFirstBound -> TypeBound:
     (TypePath -> PathType)
   | [!NoFor] (ForLifetimes ((TypePath -> PathType) -> Type) -> ForType)
   | Lifetime
 ;
 
 # `safe fn()` is rejected after parsing.
-BareFunctionType -> FnPtrType :
+BareFunctionType -> FnPtrType:
     ('safe' | 'unsafe')? Abi? 'fn' MaybeNamedFunctionParameters FunctionReturnTypeNoBounds? ;
 
-FunctionReturnTypeNoBounds -> RetType :
+FunctionReturnTypeNoBounds -> RetType:
     '->' TypeNoBounds ;
 
-MaybeNamedFunctionParameters -> ParamList :
+MaybeNamedFunctionParameters -> ParamList:
     '(' .recoveryScope (((params=MaybeNamedParam | params=SyntaxError) separator ',')+ ','?)? ')' ;
 
-MaybeNamedParam -> Param :
+MaybeNamedParam -> Param:
     OuterAttributes? (ParamName ':')? (Type | '...') ;
 
 # The name of a parameter in a function pointer type is reported as a pattern.
-ParamName -> Pat /* interface */ :
-    Name -> IdentPat
-  | '_' -> WildcardPat
+ParamName -> Pat /* interface */:
+    Name   -> IdentPat
+  | '_'    -> WildcardPat
 ;
 
-MacroInvocationType -> MacroType :
+MacroInvocationType -> MacroType:
     (TypePath '!' DelimTokenTree -> MacroCall) ;
 
 # Patterns.
 
 %interface Pat;
 
-Pattern<NoRest> -> Pat /* interface */ :
+Pattern<NoRest> -> Pat /* interface */:
     PatternNoTopAlt
   | OrPattern
 ;
 
-OrPattern -> OrPat :
+OrPattern -> OrPat:
     PatternNoTopAlt ('|' PatternNoTopAlt)+
   | '|' (PatternNoTopAlt separator '|')+
 ;
 
-PatternNoTopAlt<NoRest> -> Pat /* interface */ :
+PatternNoTopAlt<NoRest> -> Pat /* interface */:
     PatternWithoutRange
   | RangePattern
 ;
 
-PatternWithoutRange<NoRest> -> Pat /* interface */ :
+PatternWithoutRange<NoRest> -> Pat /* interface */:
     LiteralPattern
   | IdentifierPattern
   | WildcardPattern
@@ -1029,12 +1038,12 @@ PatternWithoutRange<NoRest> -> Pat /* interface */ :
   | MacroInvocationPattern
 ;
 
-LiteralPattern -> LiteralPat :
+LiteralPattern -> LiteralPat:
     Literal
   | '-' Literal
 ;
 
-IdentifierPattern -> IdentPat :
+IdentifierPattern -> IdentPat:
     'ref' 'mut'? BindingName ('@' PatternNoTopAlt)?
   | [!NoMut] 'mut' BindingName ('@' PatternNoTopAlt)?
   | BindingName ('@' PatternNoTopAlt)?
@@ -1042,79 +1051,80 @@ IdentifierPattern -> IdentPat :
 
 # Bindings have a rule of their own. As plain names, they would share LALR states with the
 # parameter names of function pointer types, where an identifier followed by `,` is a type.
-BindingName -> Name :
+BindingName -> Name:
     Identifier ;
 
-WildcardPattern -> WildcardPat :
+WildcardPattern -> WildcardPat:
     '_' ;
 
-RestPattern -> RestPat :
+RestPattern -> RestPat:
     '..' ;
 
 # In `&mut x`, `mut` belongs to the reference pattern. A range needs parentheses after `&`,
 # except for the obsolete `&0...9`.
-ReferencePattern -> RefPat :
+ReferencePattern -> RefPat:
     '&' PatternWithoutRange<+NoMut>
   | '&' 'mut' PatternWithoutRange
   | '&' 'mut'? ((RangePatternBound '...' RangePatternBound -> RangePat) -> Pat)
 ;
 
-StructPattern -> RecordPat :
+StructPattern -> RecordPat:
     ExpressionPath StructPatternElements ;
 
-StructPatternElements -> RecordPatFieldList :
+StructPatternElements -> RecordPatFieldList:
     '{' .recoveryScope '}'
   | '{' .recoveryScope StructPatternFieldList ','? '}'
   | '{' .recoveryScope StructPatternFieldList ',' RestPattern '}'
   | '{' .recoveryScope RestPattern '}'
 ;
 
-StructPatternFieldList :
+StructPatternFieldList:
     (fields=StructPatternField | fields=SyntaxError)
   | StructPatternFieldList ',' (fields=StructPatternField | fields=SyntaxError)
 ;
 
-StructPatternField -> RecordPatField :
-    OuterAttributes? NameRef ':' Pattern
-  | OuterAttributes? (INT_NUMBER -> NameRef) ':' Pattern
+StructPatternField -> RecordPatField:
+    OuterAttributes? FieldName ':' Pattern
   | OuterAttributes? (('ref'? 'mut'? BindingName -> IdentPat) -> Pat)
 ;
 
-TupleStructPattern -> TupleStructPat :
-    ExpressionPath '(' .recoveryScope (((fields=Pattern | fields=SyntaxError) separator ',')+ ','?)? ')' ;
+TupleStructPattern -> TupleStructPat:
+    ExpressionPath '(' .recoveryScope
+        (((fields=Pattern | fields=SyntaxError) separator ',')+ ','?)? ')' ;
 
 # `(..)` is a tuple pattern with a rest element, not a parenthesized pattern.
-TuplePattern -> TuplePat :
+TuplePattern -> TuplePat:
     '(' .recoveryScope ')'
   | '(' .recoveryScope fields=(RestPattern -> Pat) ')'
-  | '(' .recoveryScope ((fields=Pattern | fields=SyntaxError) ',')+ (fields=Pattern | fields=SyntaxError)? ')'
+  | '(' .recoveryScope ((fields=Pattern | fields=SyntaxError) ',')+
+        (fields=Pattern | fields=SyntaxError)? ')'
 ;
 
-GroupedPattern -> ParenPat :
+GroupedPattern -> ParenPat:
     '(' .recoveryScope (Pattern<+NoRest> | SyntaxError) ')' ;
 
-SlicePattern -> SlicePat :
+SlicePattern -> SlicePat:
     '[' .recoveryScope (((pats=Pattern | pats=SyntaxError) separator ',')+ ','?)? ']' ;
 
 # A single identifier is an identifier pattern, so a path pattern needs more than that:
 # several segments, generic arguments, a leading `::`, or a keyword like `Self`.
-PathPattern -> PathPat :
+PathPattern -> PathPat:
     (PathInExpression '::' PathExprSegment -> Path)
   | (PathPatternSegment -> Path)
   | QualifiedPathInExpression
 ;
 
-PathPatternSegment -> PathSegment :
+PathPatternSegment -> PathSegment:
     '::' PathIdentSegment GenericArgsTurbofish?
   | PathIdentSegment GenericArgsTurbofish
   | (('Self' | 'super' | 'crate') -> NameRef)
   | [!NoSelf] ('self' -> NameRef)
 ;
 
-MacroInvocationPattern -> MacroPat :
+MacroInvocationPattern -> MacroPat:
     (PathInExpression '!' DelimTokenTree -> MacroCall) ;
 
-RangePattern -> RangePat :
+RangePattern -> RangePat:
     RangePatternBound ('..=' | '..' | '...') RangePatternBound
   | RangePatternBound '..'
   | ('..=' | '..') RangePatternBound
@@ -1122,7 +1132,7 @@ RangePattern -> RangePat :
 
 # The bounds of a range are literals or paths; a single identifier is reported as an
 # identifier pattern.
-RangePatternBound -> Pat /* interface */ :
+RangePatternBound -> Pat /* interface */:
     LiteralPattern
   | (BindingName -> IdentPat)
   | PathPattern
@@ -1130,128 +1140,181 @@ RangePatternBound -> Pat /* interface */ :
 
 # Statements and blocks.
 
-Block -> BlockExpr :
+Block<NoInnerAttributes> -> BlockExpr:
     StmtList ;
 
-StmtList -> StmtList :
-    '{' .recoveryScope InnerAttributes? Statements? '}' ;
+# The last expression of a block is the block's value, even if it is block-like: in
+# `{ a; if b {} }`, the `if` is not a statement.
+StmtList<NoInnerAttributes> -> StmtList:
+    '{' .recoveryScope ([!NoInnerAttributes] InnerAttributes)? Statements?
+        (tailExpr=Expression<+StmtStart> | tailExpr=ExpressionWithBlock)? '}' ;
 
-# A block-like expression without a semicolon is a statement only if more statements follow;
-# at the end of a block it is the block's value. A semicolon right after it belongs to it.
-Statements :
-    ';'
-  | ';' Statements
-  | StatementsNoSemicolon
-;
-
-StatementsNoSemicolon :
+Statements:
     Statement
-  | Statement Statements
-  | Expression<+StmtStart>
-  | ExpressionWithBlock
-  | ((ExpressionWithBlock -> ExprStmt) -> Stmt) StatementsNoSemicolon
+  | ';'
+  | Statements Statement
+  | Statements ';'
 ;
 
-Statement -> Stmt /* interface */ :
+%interface Stmt;
+
+Statement -> Stmt /* interface */:
     StatementItem
   | LetStatement
   | ExpressionStatement
   | SyntaxError
 ;
 
-LetStatement -> LetStmt :
-    OuterAttributes? 'super'? 'let' PatternNoTopAlt (':' Type)? ('=' initializer=Expression LetElse?)? ';' ;
+LetStatement -> LetStmt:
+    OuterAttributes? 'super'? 'let' PatternNoTopAlt (':' Type)?
+        ('=' initializer=Expression LetElse?)? ';' ;
 
-LetElse -> LetElse :
-    'else' Block ;
+LetElse -> LetElse:
+    'else' Block<+NoInnerAttributes> ;
 
-ExpressionStatement -> ExprStmt :
+# A block-like expression ends a statement without a semicolon. It yields to the end of the
+# block, where it is the block's value, and to a semicolon, which belongs to it.
+ExpressionStatement -> ExprStmt:
     Expression<+StmtStart> ';'
   | ExpressionWithBlock ';'
+  | ExpressionWithBlock   %prec resolveShift
 ;
 
 # Expressions.
 
 %interface Expr;
 
-Expression<NoStruct, AllowLet> -> Expr /* interface */ :
+# Ranges and assignments bind weaker than all other operators and are never the left operand of
+# one: in `a..b + c` the range ends with `b + c`, and `a.. + c` is an error.
+Expression<NoStruct> -> Expr /* interface */:
+    OperatorExpression<+NoRange>   %prec resolveShift
+  | RangeExpression
+  | AssignmentExpression
+  | CompoundAssignmentExpression
+;
+
+# The operators that bind tighter than ranges. Jumps and closures take a full expression to
+# their right, and a range that starts with `..` can be a right operand: `a == ..b`.
+OperatorExpression<NoStruct> -> Expr /* interface */:
     UnaryExpression
-  | [AllowLet] LetExpression
   | JumpExpression
   | ClosureExpression
   | ArithmeticOrLogicalExpression
   | ComparisonExpression
-  | LazyBooleanExpression
+  | [!NoLazyBoolean] LazyBooleanExpression
   | TypeCastExpression
-  | AssignmentExpression
-  | CompoundAssignmentExpression
-  | RangeExpression
+  | [!NoRange] PrefixRange -> RangeExpr
 ;
 
-ArithmeticOrLogicalExpression<NoStruct, AllowLet> -> BinExpr :
-    lhs=Expression '+' rhs=Expression
-  | lhs=Expression '-' rhs=Expression
-  | lhs=Expression '*' rhs=Expression
-  | lhs=Expression '/' rhs=Expression
-  | lhs=Expression '%' rhs=Expression
-  | lhs=Expression '&' rhs=Expression
-  | lhs=Expression '|' rhs=Expression
-  | lhs=Expression '^' rhs=Expression
-  | lhs=Expression '<<' rhs=Expression
-  | lhs=Expression '>>' rhs=Expression
+# Operator precedence, from the weakest to the strongest.
+%right '=' '+=' '-=' '*=' '/=' '%=' '&=' '|=' '^=' '<<=' '>>=';
+%nonassoc '..' '..=';
+%left '||';
+%left '&&';
+%nonassoc '==' '!=' '<' '>' '<=' '>=';
+%left '|';
+%left '^';
+%left '&';
+%left '<<' '>>';
+%left '+' '-';
+%left '*' '/' '%';
+%left 'as';
+
+# Tokens that can start an operand. In front of them, an optional operand (of `return`,
+# `break`, a range...) is present.
+%nonassoc IDENT LIFETIME_IDENT CHAR BYTE STRING BYTE_STRING C_STRING INT_NUMBER FLOAT_NUMBER
+    'true' 'false' 'self' 'Self' 'super' 'crate' '::' TURBOFISH '_' '(' '[' '{' '!' '#' 'else'
+    'if' 'match' 'loop' 'while' 'for' 'unsafe' 'const' 'async' 'move' 'static' 'return' 'break'
+    'continue' 'yield' 'become' 'do' 'try' 'gen' 'let' 'auto' 'bikeshed' 'default' 'pin' 'raw'
+    'reuse' 'safe' 'union' 'yeet';
+
+ArithmeticOrLogicalExpression<NoStruct> -> BinExpr:
+    lhs=OperatorExpression '+' rhs=OperatorExpression
+  | lhs=OperatorExpression '-' rhs=OperatorExpression
+  | lhs=OperatorExpression '*' rhs=OperatorExpression
+  | lhs=OperatorExpression '/' rhs=OperatorExpression
+  | lhs=OperatorExpression '%' rhs=OperatorExpression
+  | lhs=OperatorExpression '&' rhs=OperatorExpression
+  | lhs=OperatorExpression '|' rhs=OperatorExpression
+  | lhs=OperatorExpression '^' rhs=OperatorExpression
+  | lhs=OperatorExpression '<<' rhs=OperatorExpression
+  | lhs=OperatorExpression '>>' rhs=OperatorExpression
 ;
 
-ComparisonExpression<NoStruct, AllowLet> -> BinExpr :
-    lhs=Expression '==' rhs=Expression
-  | lhs=Expression '!=' rhs=Expression
-  | lhs=Expression '<' rhs=Expression
-  | lhs=Expression '>' rhs=Expression
-  | lhs=Expression '<=' rhs=Expression
-  | lhs=Expression '>=' rhs=Expression
+ComparisonExpression<NoStruct> -> BinExpr:
+    lhs=OperatorExpression '==' rhs=OperatorExpression
+  | lhs=OperatorExpression '!=' rhs=OperatorExpression
+  | lhs=OperatorExpression '<' rhs=OperatorExpression
+  | lhs=OperatorExpression '>' rhs=OperatorExpression
+  | lhs=OperatorExpression '<=' rhs=OperatorExpression
+  | lhs=OperatorExpression '>=' rhs=OperatorExpression
 ;
 
-LazyBooleanExpression<NoStruct, AllowLet> -> BinExpr :
-    lhs=Expression '||' rhs=Expression
-  | lhs=Expression '&&' rhs=Expression
+LazyBooleanExpression<NoStruct> -> BinExpr:
+    lhs=OperatorExpression '||' rhs=OperatorExpression
+  | lhs=OperatorExpression '&&' rhs=OperatorExpression
 ;
 
-TypeCastExpression<NoStruct, AllowLet> -> CastExpr :
-    Expression 'as' TypeNoBounds ;
+TypeCastExpression<NoStruct> -> CastExpr:
+    OperatorExpression 'as' TypeNoBounds ;
 
-AssignmentExpression<NoStruct, AllowLet> -> BinExpr :
-    lhs=Expression '=' rhs=Expression ;
+AssignmentExpression<NoStruct> -> BinExpr:
+    lhs=OperatorExpression<+NoRange> '=' rhs=Expression ;
 
-CompoundAssignmentExpression<NoStruct, AllowLet> -> BinExpr :
-    lhs=Expression '+=' rhs=Expression
-  | lhs=Expression '-=' rhs=Expression
-  | lhs=Expression '*=' rhs=Expression
-  | lhs=Expression '/=' rhs=Expression
-  | lhs=Expression '%=' rhs=Expression
-  | lhs=Expression '&=' rhs=Expression
-  | lhs=Expression '|=' rhs=Expression
-  | lhs=Expression '^=' rhs=Expression
-  | lhs=Expression '<<=' rhs=Expression
-  | lhs=Expression '>>=' rhs=Expression
+CompoundAssignmentExpression<NoStruct> -> BinExpr:
+    lhs=OperatorExpression<+NoRange> '+=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '-=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '*=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '/=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '%=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '&=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '|=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '^=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '<<=' rhs=Expression
+  | lhs=OperatorExpression<+NoRange> '>>=' rhs=Expression
 ;
 
-RangeExpression<NoStruct, AllowLet> -> RangeExpr :
-    Expression '..' Expression<NoBrace: NoStruct>
-  | Expression '..'   %prec resolveShift
-  | Expression '..=' Expression<NoBrace: NoStruct>
+# The end of a range is optional and cannot be another range, except one that starts with `..`.
+RangeExpression<NoStruct> -> RangeExpr:
+    OperatorExpression<+NoRange> '..' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
+  | OperatorExpression<+NoRange> '..'   %prec resolveShift
+  | OperatorExpression<+NoRange> '..=' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
   | PrefixRange
   | OuterAttributes PrefixRange
 ;
 
-PrefixRange<NoStruct> :
-    '..' Expression<NoBrace: NoStruct>
+PrefixRange<NoStruct>:
+    '..' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
   | '..'   %prec resolveShift
-  | '..=' Expression<NoBrace: NoStruct>
+  | '..=' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
 ;
 
-LetExpression<NoStruct, AllowLet> -> LetExpr :
-    OuterAttributes? 'let' Pattern '=' Expression   %prec letScrutinee ;
+# The end of a range takes all operators to its right: `..a + b` is `..(a + b)`. A range that
+# starts a statement passes StmtStart on to its end, which can be a block-like expression only
+# as a whole: `x..{} - 1;` is an error.
+RangeEnd<NoStruct> -> Expr /* interface */:
+    OperatorExpression   %prec '..'
+  | [StmtStart] ExpressionWithBlock
+;
 
-UnaryExpression<NoStruct> -> Expr /* interface */ :
+# The condition of `if` and `while` and a match guard can be a let chain: `let` expressions and
+# other operands joined by `&&`. A `let` cannot be the operand of anything else.
+Condition<NoStruct> -> Expr /* interface */:
+    Expression
+  | LetChain
+;
+
+LetChain<NoStruct> -> Expr /* interface */:
+    LetExpression
+  | lhs=OperatorExpression<+NoRange> '&&' rhs=LetExpression                         -> BinExpr
+  | lhs=LetChain '&&' (rhs=LetExpression | rhs=OperatorExpression<+NoLazyBoolean>)  -> BinExpr
+;
+
+# The scrutinee binds tighter than `&&` and `||`, which join or end the chain.
+LetExpression<NoStruct> -> LetExpr as Expr:
+    OuterAttributes? 'let' Pattern '=' OperatorExpression<+NoLazyBoolean> ;
+
+UnaryExpression<NoStruct> -> Expr /* interface */:
     PostfixExpression
   | AttributedPostfixExpression
   | BorrowExpression
@@ -1259,43 +1322,49 @@ UnaryExpression<NoStruct> -> Expr /* interface */ :
   | NegationExpression
 ;
 
-# A closure or a jump can be the operand of a prefix operator, as in `&|x| x + 1` or
-# `!return x`.
-PrefixOperand<NoStruct> -> Expr /* interface */ :
+# A closure, a jump or a range that starts with `..` can be the operand of a prefix operator,
+# as in `&|x| x + 1`, `!return x` or `-..5`. All of them take the operators to their right. A
+# prefix operator that starts a statement passes StmtStart on to its operand, which can be a
+# block-like expression only as a whole: `&{}(1);` is an error, but `&{} - 1;` is fine.
+PrefixOperand<NoStruct> -> Expr /* interface */:
     UnaryExpression
   | ClosureExpression
   | JumpExpression
-;
-
-BorrowExpression<NoStruct> -> RefExpr :
-    OuterAttributes? '&' BorrowOperand
-  | OuterAttributes? '&' 'mut' BorrowOperand
-  | OuterAttributes? '&' 'raw' 'const' BorrowOperand
-  | OuterAttributes? '&' 'raw' 'mut' BorrowOperand
-;
-
-# A borrow also applies to a range that starts with `..`: `&..x` is `&(..x)`.
-BorrowOperand<NoStruct> -> Expr /* interface */ :
-    PrefixOperand
   | PrefixRange -> RangeExpr
+  | [StmtStart] ExpressionWithBlock
 ;
 
-DereferenceExpression<NoStruct> -> PrefixExpr :
-    OuterAttributes? '*' PrefixOperand ;
-
-NegationExpression<NoStruct> -> PrefixExpr :
-    OuterAttributes? '-' PrefixOperand
-  | OuterAttributes? '!' PrefixOperand
+BorrowExpression<NoStruct> -> RefExpr:
+    '&' PrefixOperand<StmtStart: StmtStart>
+  | '&' 'mut' PrefixOperand<StmtStart: StmtStart>
+  | '&' 'raw' 'const' PrefixOperand<StmtStart: StmtStart>
+  | '&' 'raw' 'mut' PrefixOperand<StmtStart: StmtStart>
+  | OuterAttributes '&' PrefixOperand
+  | OuterAttributes '&' 'mut' PrefixOperand
+  | OuterAttributes '&' 'raw' 'const' PrefixOperand
+  | OuterAttributes '&' 'raw' 'mut' PrefixOperand
 ;
 
-PostfixExpression<NoStruct> -> Expr /* interface */ :
+DereferenceExpression<NoStruct> -> PrefixExpr:
+    '*' PrefixOperand<StmtStart: StmtStart>
+  | OuterAttributes '*' PrefixOperand
+;
+
+NegationExpression<NoStruct> -> PrefixExpr:
+    '-' PrefixOperand<StmtStart: StmtStart>
+  | '!' PrefixOperand<StmtStart: StmtStart>
+  | OuterAttributes '-' PrefixOperand
+  | OuterAttributes '!' PrefixOperand
+;
+
+PostfixExpression<NoStruct> -> Expr /* interface */:
     Callee
   | FieldExpression
 ;
 
 # `x.f()` is always a method call, so a named field cannot be called directly; a tuple field
 # can (`x.0()`).
-Callee<NoStruct> -> Expr /* interface */ :
+Callee<NoStruct> -> Expr /* interface */:
     PrimaryExpression
   | MethodCallExpression
   | TupleFieldExpression
@@ -1306,48 +1375,52 @@ Callee<NoStruct> -> Expr /* interface */ :
 ;
 
 # A block-like expression that starts a statement can still be followed by `.` and `?`.
-DotReceiver<NoStruct> -> Expr /* interface */ :
+DotReceiver<NoStruct> -> Expr /* interface */:
     PostfixExpression
   | [StmtStart && !NoBlockLike] ExpressionWithBlock
 ;
 
-MethodCallExpression<NoStruct> -> MethodCallExpr :
+MethodCallExpression<NoStruct> -> MethodCallExpr:
     receiver=DotReceiver<+NoAttr> '.' PathIdentSegment GenericArgsTurbofish? CallParams ;
 
-FieldExpression<NoStruct> -> FieldExpr :
+FieldExpression<NoStruct> -> FieldExpr:
     DotReceiver<+NoAttr> '.' PathIdentSegment ;
 
-TupleFieldExpression<NoStruct> -> FieldExpr :
+TupleFieldExpression<NoStruct> -> FieldExpr:
     DotReceiver<+NoAttr> '.' (INT_NUMBER -> NameRef) ;
 
-AwaitExpression<NoStruct> -> AwaitExpr :
+AwaitExpression<NoStruct> -> AwaitExpr:
     DotReceiver<+NoAttr> '.' 'await' ;
 
-TryPropagationExpression<NoStruct> -> TryExpr :
+TryPropagationExpression<NoStruct> -> TryExpr:
     DotReceiver<+NoAttr> '?' ;
 
-CallExpression<NoStruct> -> CallExpr :
+CallExpression<NoStruct> -> CallExpr:
     Callee<+NoAttr> CallParams ;
 
-CallParams -> ArgList :
-    '(' .recoveryScope (((args=Expression<~NoStruct> | args=SyntaxError) separator ',')+ ','?)? ')' ;
+CallParams -> ArgList:
+    '(' .recoveryScope
+        (((args=Expression<~NoStruct> | args=SyntaxError) separator ',')+ ','?)? ')' ;
 
-IndexExpression<NoStruct> -> IndexExpr :
-    base=PostfixExpression<+NoAttr> '[' .recoveryScope (index=Expression<~NoStruct> | index=SyntaxError) ']' ;
+IndexExpression<NoStruct> -> IndexExpr:
+    base=PostfixExpression<+NoAttr> '[' .recoveryScope
+        (index=Expression<~NoStruct> | index=SyntaxError) ']' ;
 
 # Outer attributes belong to the outermost operand: in `#[a] x.f()?` they are part of the
 # try expression, while `x.f()` starts after them. A block-like receiver takes them itself.
-AttributedPostfixExpression<NoStruct> -> Expr /* interface */ :
-    OuterAttributes receiver=DotReceiver<+NoAttr, +NoBlockLike> '.' PathIdentSegment GenericArgsTurbofish? CallParams -> MethodCallExpr
-  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '.' PathIdentSegment -> FieldExpr
-  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '.' (INT_NUMBER -> NameRef) -> FieldExpr
-  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '.' 'await' -> AwaitExpr
-  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '?' -> TryExpr
-  | OuterAttributes Callee<+NoAttr, +NoBlockLike> CallParams -> CallExpr
-  | OuterAttributes base=PostfixExpression<+NoAttr, +NoBlockLike> '[' .recoveryScope (index=Expression<~NoStruct> | index=SyntaxError) ']' -> IndexExpr
+AttributedPostfixExpression<NoStruct> -> Expr /* interface */:
+    OuterAttributes receiver=DotReceiver<+NoAttr, +NoBlockLike> '.' PathIdentSegment
+        GenericArgsTurbofish? CallParams                                         -> MethodCallExpr
+  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '.' PathIdentSegment          -> FieldExpr
+  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '.' (INT_NUMBER -> NameRef)   -> FieldExpr
+  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '.' 'await'                   -> AwaitExpr
+  | OuterAttributes DotReceiver<+NoAttr, +NoBlockLike> '?'                           -> TryExpr
+  | OuterAttributes Callee<+NoAttr, +NoBlockLike> CallParams                         -> CallExpr
+  | OuterAttributes base=PostfixExpression<+NoAttr, +NoBlockLike> '[' .recoveryScope
+        (index=Expression<~NoStruct> | index=SyntaxError) ']'                        -> IndexExpr
 ;
 
-PrimaryExpression<NoStruct> -> Expr /* interface */ :
+PrimaryExpression<NoStruct> -> Expr /* interface */:
     LiteralExpression
   | PathExpression
   | GroupedExpression
@@ -1368,7 +1441,7 @@ PrimaryExpression<NoStruct> -> Expr /* interface */ :
   | [StmtStart && InArm] MacroInvocationBraces
 ;
 
-ExpressionWithBlock -> Expr /* interface */ :
+ExpressionWithBlock -> Expr /* interface */:
     [!NoBrace] BlockExpression
   | UnsafeBlockExpression
   | ConstBlockExpression
@@ -1382,286 +1455,298 @@ ExpressionWithBlock -> Expr /* interface */ :
   | [!InArm] MacroInvocationBraces
 ;
 
-LiteralExpression -> Literal :
+LiteralExpression -> Literal:
     [!NoAttr] OuterAttributes LiteralToken
   | LiteralToken
 ;
 
 # Literals in patterns and generic arguments cannot have attributes.
-Literal -> Literal :
+Literal -> Literal:
     LiteralToken ;
 
-LiteralToken :
+LiteralToken:
     CHAR | STRING | BYTE | BYTE_STRING | C_STRING | INT_NUMBER | FLOAT_NUMBER | 'true' | 'false' ;
 
 # A path followed by `{` is a struct expression wherever struct expressions are allowed.
-PathExpression -> PathExpr :
+PathExpression -> PathExpr:
     [!NoAttr] OuterAttributes ExpressionPath   %prec resolveShift
   | ExpressionPath   %prec resolveShift
 ;
 
-GroupedExpression -> ParenExpr :
+GroupedExpression -> ParenExpr:
     [!NoAttr] OuterAttributes '(' .recoveryScope (Expression<~NoStruct> | SyntaxError) ')'
   | '(' .recoveryScope (Expression<~NoStruct> | SyntaxError) ')'
 ;
 
-TupleExpression -> TupleExpr :
+TupleExpression -> TupleExpr:
     [!NoAttr] OuterAttributes TupleElements
   | TupleElements
 ;
 
-TupleElements :
+TupleElements:
     '(' .recoveryScope ')'
-  | '(' .recoveryScope ((fields=Expression<~NoStruct> | fields=SyntaxError) ',')+ (fields=Expression<~NoStruct> | fields=SyntaxError)? ')'
+  | '(' .recoveryScope ((fields=Expression<~NoStruct> | fields=SyntaxError) ',')+
+        (fields=Expression<~NoStruct> | fields=SyntaxError)? ')'
 ;
 
-ArrayExpression -> ArrayExpr :
+ArrayExpression -> ArrayExpr:
     [!NoAttr] OuterAttributes ArrayElements
   | ArrayElements
 ;
 
-ArrayElements :
-    '[' .recoveryScope (((exprs=Expression<~NoStruct> | exprs=SyntaxError) separator ',')+ ','?)? ']'
+ArrayElements:
+    '[' .recoveryScope
+        (((exprs=Expression<~NoStruct> | exprs=SyntaxError) separator ',')+ ','?)? ']'
   | '[' .recoveryScope exprs=Expression<~NoStruct> ';' exprs=Expression<~NoStruct> ']'
 ;
 
-UnderscoreExpression -> UnderscoreExpr :
+UnderscoreExpression -> UnderscoreExpr:
     [!NoAttr] OuterAttributes '_'
   | '_'
 ;
 
-StructExpression -> RecordExpr :
+StructExpression -> RecordExpr:
     [!NoAttr] OuterAttributes ExpressionPath StructExprFields
   | ExpressionPath StructExprFields
 ;
 
-StructExprFields -> RecordExprFieldList :
+StructExprFields -> RecordExprFieldList:
     '{' .recoveryScope '}'
   | '{' .recoveryScope StructExprFieldList ','? '}'
   | '{' .recoveryScope StructExprFieldList ',' '..' spread=Expression<~NoStruct>? '}'
   | '{' .recoveryScope '..' spread=Expression<~NoStruct>? '}'
 ;
 
-StructExprFieldList :
+StructExprFieldList:
     (fields=StructExprField | fields=SyntaxError)
   | StructExprFieldList ',' (fields=StructExprField | fields=SyntaxError)
 ;
 
-StructExprField -> RecordExprField :
-    OuterAttributes? NameRef ':' Expression<~NoStruct>
-  | OuterAttributes? (INT_NUMBER -> NameRef) ':' Expression<~NoStruct>
+StructExprField -> RecordExprField:
+    OuterAttributes? FieldName ':' Expression<~NoStruct>
   | OuterAttributes? ((((NameRef -> PathSegment) -> Path) -> PathExpr) -> Expr)
 ;
 
-MacroInvocationExpression -> MacroExpr :
+# A field is named by an identifier or, in a tuple, by its index.
+FieldName -> NameRef:
+    Identifier | INT_NUMBER ;
+
+MacroInvocationExpression -> MacroExpr:
     [!NoAttr] OuterAttributes MacroCallParens
   | MacroCallParens
 ;
 
-MacroCallParens -> MacroCall :
+MacroCallParens -> MacroCall:
     PathInExpression '!' UnbracedTokenTree ;
 
 # Built-in syntax behind a forced keyword: the offset of a (nested) field in a type.
-OffsetOfExpression -> OffsetOfExpr :
+OffsetOfExpression -> OffsetOfExpr:
     [!NoAttr] OuterAttributes OffsetOf
   | OffsetOf
 ;
 
-OffsetOf :
-    OFFSET_OF_KW '(' Type ',' (OffsetOfField separator '.')+ ','? ')' ;
+OffsetOf:
+    OFFSET_OF_KW '(' Type ',' (FieldName separator '.')+ ','? ')' ;
 
-OffsetOfField -> NameRef :
-    Identifier | INT_NUMBER ;
-
-MacroInvocationBraces -> MacroExpr :
+MacroInvocationBraces -> MacroExpr:
     OuterAttributes? (PathInExpression '!' BracedTokenTree -> MacroCall) ;
 
 # Block-like expressions keep their attributes even as receivers: in `#[a] match x {}.f()` the
 # attributes belong to the match.
-BlockExpression -> BlockExpr :
+BlockExpression -> BlockExpr:
     OuterAttributes? StmtList ;
 
-UnsafeBlockExpression -> BlockExpr :
+UnsafeBlockExpression -> BlockExpr:
     OuterAttributes? 'unsafe' StmtList ;
 
-ConstBlockExpression -> BlockExpr :
+ConstBlockExpression -> BlockExpr:
     OuterAttributes? 'const' StmtList ;
 
-TryBlockExpression -> BlockExpr :
+TryBlockExpression -> BlockExpr:
     OuterAttributes? TryBlockModifier StmtList ;
 
-TryBlockModifier -> TryBlockModifier :
+TryBlockModifier -> TryBlockModifier:
     'try'
   | 'try' 'bikeshed' Type
 ;
 
-LabeledBlockExpression -> BlockExpr :
+LabeledBlockExpression -> BlockExpr:
     OuterAttributes? LoopLabel StmtList ;
 
-AsyncBlockExpression -> BlockExpr :
+AsyncBlockExpression -> BlockExpr:
     [!NoAttr] OuterAttributes AsyncBlock
   | AsyncBlock
 ;
 
-AsyncBlock :
+AsyncBlock:
     'async' 'move'? StmtList
   | 'async'? 'gen' 'move'? StmtList
 ;
 
 # An `else if` is a nested IfExpr without attributes.
-IfExpression -> IfExpr :
+IfExpression -> IfExpr:
     OuterAttributes? IfChain ;
 
-IfChain :
-    'if' condition=Expression<+NoStruct, +AllowLet> thenBranch=Block   %prec resolveShift
-  | 'if' condition=Expression<+NoStruct, +AllowLet> thenBranch=Block 'else' elseBranch=Block
-  | 'if' condition=Expression<+NoStruct, +AllowLet> thenBranch=Block 'else' elseBranch=(IfChain -> IfExpr)
+IfChain:
+    'if' condition=Condition<+NoStruct> thenBranch=Block<+NoInnerAttributes>   %prec resolveShift
+  | 'if' condition=Condition<+NoStruct> thenBranch=Block<+NoInnerAttributes>
+        'else' elseBranch=Block<+NoInnerAttributes>
+  | 'if' condition=Condition<+NoStruct> thenBranch=Block<+NoInnerAttributes>
+        'else' elseBranch=(IfChain -> IfExpr)
 ;
 
-MatchExpression -> MatchExpr :
-    OuterAttributes? 'match' Expression<+NoStruct, ~AllowLet> MatchArms ;
+MatchExpression -> MatchExpr:
+    OuterAttributes? 'match' Expression<+NoStruct> MatchArms ;
 
-MatchArms -> MatchArmList :
-    '{' .recoveryScope InnerAttributes? (arms=MatchArm | arms=SyntaxError)+? arms=LastMatchArm? '}' ;
+MatchArms -> MatchArmList:
+    '{' .recoveryScope InnerAttributes? (arms=MatchArm | arms=SyntaxError)+? arms=LastMatchArm?
+        '}' ;
 
 # A match arm body ends after a block-like expression, as a statement does, but a macro
 # invocation with braces is an operand like any other here: `x => m! {} | y`. Only the last arm
 # can end without a comma after another expression.
-MatchArm -> MatchArm :
+MatchArm -> MatchArm:
     MatchArmHead ExpressionWithBlock<+InArm> ','?
   | MatchArmHead Expression<~NoStruct, +StmtStart, +InArm> ','
 ;
 
-LastMatchArm -> MatchArm :
+LastMatchArm -> MatchArm:
     MatchArmHead Expression<~NoStruct, +StmtStart, +InArm> ;
 
-MatchArmHead :
+MatchArmHead:
     OuterAttributes? Pattern guard=MatchArmGuard? '=>' ;
 
-MatchArmGuard -> MatchGuard :
-    'if' condition=Expression<~NoStruct, +AllowLet> ;
+MatchArmGuard -> MatchGuard:
+    'if' condition=Condition<~NoStruct> ;
 
-LoopExpression -> LoopExpr :
+LoopExpression -> LoopExpr:
     OuterAttributes? LoopLabel? 'loop' loopBody=Block ;
 
-WhileExpression -> WhileExpr :
-    OuterAttributes? LoopLabel? 'while' condition=Expression<+NoStruct, +AllowLet> loopBody=Block ;
+WhileExpression -> WhileExpr:
+    OuterAttributes? LoopLabel? 'while' condition=Condition<+NoStruct> loopBody=Block ;
 
-ForExpression -> ForExpr :
-    OuterAttributes? LoopLabel? 'for' (?= !StartOfGenericParams) Pattern 'in' iterable=Expression<+NoStruct, ~AllowLet>
-        loopBody=Block ;
+ForExpression -> ForExpr:
+    OuterAttributes? LoopLabel? 'for' (?= !StartOfGenericParams) Pattern
+        'in' iterable=Expression<+NoStruct> loopBody=Block ;
 
-LoopLabel -> Label :
+LoopLabel -> Label:
     Lifetime ':' ;
 
 # A closure with an expression body extends as far to the right as possible; a closure with
 # a return type has a block body and is an operand like any other.
-ClosureExpression<NoStruct> -> ClosureExpr :
-    OuterAttributes? ClosureHead body=Expression<~AllowLet>   %prec resolveShift ;
+ClosureExpression<NoStruct> -> ClosureExpr:
+    OuterAttributes? ClosureHead body=Expression ;
 
-ClosureWithBlock -> ClosureExpr :
-    [!NoAttr] OuterAttributes ClosureHead FunctionReturnType body=Block
-  | ClosureHead FunctionReturnType body=Block
+ClosureWithBlock -> ClosureExpr:
+    [!NoAttr] OuterAttributes ClosureHead FunctionReturnType body=ClosureBlock
+  | ClosureHead FunctionReturnType body=ClosureBlock
 ;
 
+# Like other closure bodies, a block body is reported as an expression.
+ClosureBlock -> BlockExpr as Expr:
+    StmtList ;
+
 # A closure can be a coroutine: `async gen |x| ...`. A bare `gen` cannot start a closure.
-ClosureHead :
+ClosureHead:
     ClosureBinder? 'const'? 'static'? ('async' 'gen'?)? 'move'? ClosureParameters ;
 
 # After `for`, `<` starts either the generic parameters of a closure or a qualified path in the
 # pattern of a loop. The same tokens decide as after `impl`: `for <T as Tr>::C in x {}` is a loop.
-ClosureBinder -> ForBinder :
+ClosureBinder -> ForBinder:
     'for' (?= StartOfGenericParams) GenericParams ;
 
 # `||` starts a closure wherever an operand may follow, even an optional one: `return || x`
 # returns a closure.
-ClosureParameters -> ParamList :
+ClosureParameters -> ParamList:
     '||'
   | '|' '|'
   | '|' (params=ClosureParam separator ',')+ ','? '|'
 ;
 
-ClosureParam -> Param :
+ClosureParam -> Param:
     OuterAttributes? PatternNoTopAlt (':' Type)? ;
 
 # Jumps without an operand are ordinary operands (`return.foo()`). With an operand, they
 # absorb everything to their right (`return a + b`), see JumpExpression.
-ReturnExpression -> ReturnExpr :
+ReturnExpression -> ReturnExpr:
     [!NoAttr] OuterAttributes 'return'   %prec resolveShift
   | 'return'   %prec resolveShift
 ;
 
-BreakExpression -> BreakExpr :
+BreakExpression -> BreakExpr:
     [!NoAttr] OuterAttributes 'break' Lifetime?   %prec resolveShift
   | 'break' Lifetime?   %prec resolveShift
 ;
 
-ContinueExpression -> ContinueExpr :
+ContinueExpression -> ContinueExpr:
     [!NoAttr] OuterAttributes 'continue' Lifetime?
   | 'continue' Lifetime?
 ;
 
-YieldExpression -> YieldExpr :
+YieldExpression -> YieldExpr:
     [!NoAttr] OuterAttributes 'yield'   %prec resolveShift
   | 'yield'   %prec resolveShift
 ;
 
-YeetExpression -> YeetExpr :
+YeetExpression -> YeetExpr:
     [!NoAttr] OuterAttributes 'do' 'yeet'   %prec resolveShift
   | 'do' 'yeet'   %prec resolveShift
 ;
 
-JumpExpression<NoStruct> -> Expr /* interface */ :
-    OuterAttributes? 'return' Expression<~NoStruct, ~AllowLet>   %prec resolveShift -> ReturnExpr
-  | OuterAttributes? 'break' Lifetime? Expression<~AllowLet, NoBrace: NoStruct>   %prec resolveShift -> BreakExpr
-  | OuterAttributes? 'yield' Expression<~NoStruct, ~AllowLet>   %prec resolveShift -> YieldExpr
-  | OuterAttributes? 'become' Expression<~NoStruct, ~AllowLet>   %prec resolveShift -> BecomeExpr
-  | OuterAttributes? 'do' 'yeet' Expression<~NoStruct, ~AllowLet>   %prec resolveShift -> YeetExpr
+JumpExpression<NoStruct> -> Expr /* interface */:
+    OuterAttributes? 'return' Expression<~NoStruct>                              -> ReturnExpr
+  | OuterAttributes? 'break' Lifetime? Expression<~NoStruct, NoBrace: NoStruct>  -> BreakExpr
+  | OuterAttributes? 'yield' Expression<~NoStruct>                               -> YieldExpr
+  | OuterAttributes? 'become' Expression<~NoStruct>                              -> BecomeExpr
+  | OuterAttributes? 'do' 'yeet' Expression<~NoStruct>                           -> YeetExpr
 ;
 
 # Macros.
 
 # An item-like invocation or definition needs a semicolon, unless its token tree is in braces.
-MacroInvocationSemi -> MacroCall :
+MacroInvocationSemi -> MacroCall:
     OuterAttributes? SimplePath '!' UnbracedTokenTree ';'
   | OuterAttributes? SimplePath '!' BracedTokenTree
 ;
 
 # `macro_rules!` starts a definition only if a name follows; otherwise it invokes a macro called
 # `macro_rules`.
-MacroRulesDefinition -> MacroRules :
+MacroRulesDefinition -> MacroRules:
     OuterAttributes? 'macro_rules' (?= StartOfMacroRules) '!' Name UnbracedTokenTree ';'
   | OuterAttributes? 'macro_rules' (?= StartOfMacroRules) '!' Name BracedTokenTree
 ;
 
-StartOfMacroRules :
+StartOfMacroRules:
     '!' (IDENT | 'auto' | 'bikeshed' | 'default' | 'macro_rules' | 'pin' | 'raw' | 'reuse' | 'safe'
       | 'union' | 'yeet') ;
 
-MacroDefinition -> MacroDef :
-    OuterAttributes? Visibility? 'macro' Name ('(' TokenTreeItems? ')' -> TokenTree)? BracedTokenTree ;
+MacroDefinition -> MacroDef:
+    OuterAttributes? Visibility? 'macro' Name MacroParameters? BracedTokenTree ;
 
-DelimTokenTree :
+MacroParameters -> TokenTree:
+    '(' TokenTreeItems? ')' ;
+
+DelimTokenTree:
     UnbracedTokenTree
   | BracedTokenTree
 ;
 
-UnbracedTokenTree -> TokenTree :
+UnbracedTokenTree -> TokenTree:
     '(' TokenTreeItems? ')'
   | '[' TokenTreeItems? ']'
 ;
 
-BracedTokenTree -> TokenTree :
+BracedTokenTree -> TokenTree:
     '{' TokenTreeItems? '}' ;
 
-TokenTreeItems :
+TokenTreeItems:
     TokenTreeItem
   | TokenTreeItems TokenTreeItem
 ;
 
-TokenTreeItem :
+TokenTreeItem:
     DelimTokenTree
-  | set(~('(' | ')' | '[' | ']' | '{' | '}' | eoi | invalid_token | error | resolveShift | letScrutinee))
+  | set(~('(' | ')' | '[' | ']' | '{' | '}' | eoi | invalid_token | error | resolveShift))
 ;
 
 %%
@@ -1681,12 +1766,15 @@ TokenTreeItem :
 {{end}}
 
 {{define "streamStateVars"}}
-	queue  [2]symbol // the remaining parts of a split token, in reverse order
-	queued int
-	ahead  symbol // the token after `::`, read to recognize TURBOFISH
+	queue     [2]symbol // the remaining parts of a split token, in reverse order
+	queued    int
+	ahead     symbol // the token after `::`, read to recognize TURBOFISH
+	aheadLine int    // the line of ahead
+	lastLine  int    // the line of the last token handed out
 {{end}}
 
 {{define "initStreamStateVars"}}
 	s.queued = 0
 	s.ahead.symbol = noToken
+	s.lastLine = 1
 {{end}}
