@@ -10,14 +10,28 @@
 #include "json_lexer.h"
 
 namespace json {
-[[maybe_unused]] constexpr int8_t fooState = 27;
 
-std::unordered_set<int8_t> barStates = {
+inline auto GetLocationStart(const std::optional<Lexer::Location>& loc) {
+  return (*loc).begin;
+}
+
+inline auto GetLocationEnd(const std::optional<Lexer::Location>& loc) {
+  return (*loc).end;
+}
+
+inline auto GetLocationStart(const Lexer::Location& loc) { return loc.begin; }
+
+inline auto GetLocationEnd(const Lexer::Location& loc) { return loc.end; }
+[[maybe_unused]] constexpr int8_t fooState = 27;
+bool Parser::IsInfooState() const { return state_ == 27; }
+
+static const std::unordered_set<int8_t> barStates = {
     0,
     2,
     20,
     32,
 };
+bool Parser::IsInbarState() const { return barStates.count(state_) != 0; }
 
 constexpr inline absl::string_view tmNonterminals[] = {
     "JSONText",
@@ -53,11 +67,11 @@ std::string symbolName(int32_t sym) {
 }
 
 constexpr int32_t tmDefGoto[] = {
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    44, 40, 9, 10, 11, 12, 13, 26, 27, 14, 16, 17, 32,
 };
 
 constexpr int32_t tmGoto[] = {
-    37, 27, 54, 4, 19, 33, 38, 31, 24, 47, 59, 62, 40,
+    -47, -47, 3, 6, -47, 4, -47, 9, -47, 7, -47, -47, -47,
 };
 
 constexpr int32_t tmDefAct[] = {
@@ -69,28 +83,25 @@ constexpr int32_t tmDefAct[] = {
 constexpr int32_t tmActionBase = -20;
 
 constexpr int32_t tmAction[] = {
-    14,  -20, -2,  -20, -20, -20, -20, -20, -20, -20, -20, -1,
-    -20, 5,   -20, -20, 50,  3,   8,   49,  14,  -20, -20, -20,
-    11,  -20, -20, 20,  -20, -20, -20, 52,  30,  -20, -20, -20,
-    -20, -20, -20, -20, -20, -20, -20, -20, 22,  -20, -20,
+    14,  -20, -2,  -20, -20, -20, -20, -20, -20, -20, -20, 15,
+    -20, 19,  -20, -20, -1,  -4,  5,   8,   14,  -20, -20, -20,
+    16,  -20, -20, 17,  -20, -20, -20, 24,  30,  -20, -20, -20,
+    -20, -20, -20, -20, -20, -20, -20, -20, 33,  -20, -20,
 };
 
-constexpr int32_t tmTableLen = 80;
+constexpr int32_t tmTableLen = 49;
 
 constexpr int8_t tmTable[] = {
-    34,  -20, -4, 32, 10,  45, 10,  -21, -23, -5,  -6,  -24, -7,  -8,  -9,  -10,
-    34,  -31, -4, 11, 11,  11, -48, -32, 10,  -5,  -6,  -33, -7,  -8,  -9,  -10,
-    34,  12,  -4, 12, 41,  44, 13,  11,  13,  -36, -37, 27,  -38, -39, -40, 14,
-    -41, 14,  26, 11, -25, 12, 9,   31,  15,  -22, 13,  40,  -26, 16,  33,  -26,
-    17,  42,  0,  14, -27, 32, 13,  -27, 0,   0,   28,  0,   0,   0,   0,   43,
+    34, -23, -4,  32,  31,  15,  -22, 45,  -24, -5,  -6, -25, -7,
+    -8, -9,  -10, 34,  -20, -4,  -26, -32, -21, -31, 28, -33, -5,
+    -6, -27, -7,  -8,  -9,  -10, 34,  -48, -4,  -26, 42, 0,   41,
+    43, 33,  -36, -37, -27, -38, -39, -40, 0,   -41,
 };
 
 constexpr int8_t tmCheck[] = {
-    2,  2,  4,  5,  0,  1,  2,  2,  5,  11, 12, 3,  14, 15, 16, 17,
-    2,  6,  4,  0,  1,  2,  0,  3,  20, 11, 12, 7,  14, 15, 16, 17,
-    2,  0,  4,  2,  32, 0,  0,  20, 2,  11, 12, 19, 14, 15, 16, 0,
-    18, 2,  19, 32, 3,  20, 0,  5,  2,  7,  20, 32, 11, 2,  31, 11,
-    2,  32, -1, 20, 19, 29, 32, 19, -1, -1, 20, -1, -1, -1, -1, 32,
+    2, 5,  4,  5,  5,  2,  7,  1,  3,  11, 12, 3,  14, 15, 16, 17, 2,
+    2, 4,  11, 3,  2,  6,  20, 7,  11, 12, 19, 14, 15, 16, 17, 2,  0,
+    4, 11, 32, -1, 32, 32, 31, 11, 12, 19, 14, 15, 16, -1, 18,
 };
 
 constexpr int8_t tmRuleLen[] = {
@@ -152,15 +163,36 @@ constexpr uint32_t tmRuleType[] = {
 
 // set(first JSONValue_A) = LBRACE, LBRACK, JSONSTRING, JSONNUMBER, KW_NULL,
 // TRUE, FALSE, CHAR_A
-[[maybe_unused]] constexpr int32_t Literals[] = {
-    2, 4, 11, 12, 14, 15, 16, 17,
-};
+[[maybe_unused]] constexpr Token Literals[] = {
+    static_cast<Token>(2),  static_cast<Token>(4),  static_cast<Token>(11),
+    static_cast<Token>(12), static_cast<Token>(14), static_cast<Token>(15),
+    static_cast<Token>(16), static_cast<Token>(17)};
+
+absl::Span<const Token> Parser::LiteralsTokenArr() {
+  return absl::MakeConstSpan(Literals);
+}
+
+const std::unordered_set<Token>& Parser::LiteralsTokens() {
+  static const auto* set = new std::unordered_set<Token>(
+      {static_cast<Token>(2), static_cast<Token>(4), static_cast<Token>(11),
+       static_cast<Token>(12), static_cast<Token>(14), static_cast<Token>(15),
+       static_cast<Token>(16), static_cast<Token>(17)});
+  return *set;
+}
 
 // set(follow ERROR) = RBRACE, COMMA
-[[maybe_unused]] constexpr int32_t afterErr[] = {
-    3,
-    7,
-};
+[[maybe_unused]] constexpr Token afterErr[] = {static_cast<Token>(3),
+                                               static_cast<Token>(7)};
+
+absl::Span<const Token> Parser::afterErrTokenArr() {
+  return absl::MakeConstSpan(afterErr);
+}
+
+const std::unordered_set<Token>& Parser::afterErrTokens() {
+  static const auto* set = new std::unordered_set<Token>(
+      {static_cast<Token>(3), static_cast<Token>(7)});
+  return *set;
+}
 
 int8_t gotoState(int8_t state, int32_t symbol) {
   if (symbol >= static_cast<int32_t>(Token::NumTokens)) {
@@ -393,8 +425,8 @@ bool Parser::recoverFromError(Lexer& lexer, std::vector<stackEntry>& stack) {
     return false;
   }
 
-  for (int32_t v : afterErr) {
-    recover_tokens[v] = true;
+  for (Token v : afterErr) {
+    recover_tokens[static_cast<int32_t>(v)] = true;
   }
   if (next_symbol_.symbol == noToken) {
     fetchNext(lexer, stack);
@@ -507,64 +539,78 @@ void Parser::fetchNext(Lexer& lexer, std::vector<stackEntry>& stack) {
   next_symbol_.location = lexer.LastTokenLocation();
 }
 
-absl::Status Parser::action0([[maybe_unused]] stackEntry& lhs,
-                             [[maybe_unused]] const stackEntry* rhs) {
+absl::Status Parser::Action0__ReduceOf_JSONText__AtLine_71_Column_24(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+  lhs.value.emplace<bool>();
+#line 71 "cpp/json/json.tm"
   {
-    lhs.value.b = rhs[0].value.a;
+    std::get<bool>(lhs.value) = std::get<int>(rhs[0].value);
   }
   return absl::OkStatus();
 }
-absl::Status Parser::action3([[maybe_unused]] stackEntry& lhs,
-                             [[maybe_unused]] const stackEntry* rhs) {
+absl::Status Parser::Action3__ReduceOf_JSONValue__AtLine_76_Column_16(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+  lhs.value.emplace<int>();
+#line 76 "cpp/json/json.tm"
   {
-    lhs.value.a = 5;
+    std::get<int>(lhs.value) = 5;
   }
   return absl::OkStatus();
 }
-absl::Status Parser::action12([[maybe_unused]] stackEntry& lhs,
-                              [[maybe_unused]] const stackEntry* rhs) {
+absl::Status Parser::Action12__ReduceOf_JSONValue_A__AtLine_76_Column_16(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+  lhs.value.emplace<int>();
+#line 76 "cpp/json/json.tm"
   {
-    lhs.value.a = 5;
+    std::get<int>(lhs.value) = 5;
   }
   return absl::OkStatus();
 }
-absl::Status Parser::action19([[maybe_unused]] stackEntry& lhs,
-                              [[maybe_unused]] const stackEntry* rhs) {
-  {
-    lhs.sym.location.begin = rhs[1].sym.location.begin;
-  }
-  return absl::OkStatus();
-}
-absl::Status Parser::action21([[maybe_unused]] stackEntry& lhs,
-                              [[maybe_unused]] const stackEntry* rhs) {
-  {
-    lhs.sym.location.begin = rhs[1].sym.location.begin;
-  }
-  return absl::OkStatus();
-}
-absl::Status Parser::action22([[maybe_unused]] stackEntry& lhs,
-                              [[maybe_unused]] const stackEntry* rhs) {
+absl::Status Parser::Action19__ReduceOf_EmptyObject__AtLine_86_Column_55(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+#line 86 "cpp/json/json.tm"
   {
     lhs.sym.location.begin = rhs[1].sym.location.begin;
   }
   return absl::OkStatus();
 }
-absl::Status Parser::action24([[maybe_unused]] stackEntry& lhs,
-                              [[maybe_unused]] const stackEntry* rhs) {
+absl::Status Parser::Action21__ReduceOf_JSONObject__AtLine_89_Column_47(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+#line 89 "cpp/json/json.tm"
   {
-    lhs.value.c = a;
+    lhs.sym.location.begin = rhs[1].sym.location.begin;
   }
   return absl::OkStatus();
 }
-absl::Status Parser::action26([[maybe_unused]] stackEntry& lhs,
-                              [[maybe_unused]] const stackEntry* rhs) {
+absl::Status Parser::Action22__ReduceOf_JSONObject__AtLine_89_Column_47(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+#line 89 "cpp/json/json.tm"
   {
-    lhs.value.d = b;
+    lhs.sym.location.begin = rhs[1].sym.location.begin;
   }
   return absl::OkStatus();
 }
-absl::Status Parser::action33([[maybe_unused]] stackEntry& lhs,
-                              [[maybe_unused]] const stackEntry* rhs) {
+absl::Status Parser::Action24__ReduceOf_JSONMember__AtLine_92_Column_64(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+  lhs.value.emplace<int>();
+#line 92 "cpp/json/json.tm"
+  {
+    std::get<int>(lhs.value) = a;
+  }
+  return absl::OkStatus();
+}
+absl::Status Parser::Action26__ReduceOf_JSONMemberList__AtLine_97_Column_17(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+  lhs.value.emplace<bool>();
+#line 97 "cpp/json/json.tm"
+  {
+    std::get<bool>(lhs.value) = b;
+  }
+  return absl::OkStatus();
+}
+absl::Status Parser::Action33__ReduceOf_JSONMember$1__AtLine_92_Column_23(
+    [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
+#line 92 "cpp/json/json.tm"
   {
     LOG(INFO) << rhs[-1].sym.location.begin;
   }
@@ -573,69 +619,187 @@ absl::Status Parser::action33([[maybe_unused]] stackEntry& lhs,
 
 absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
                                [[maybe_unused]] stackEntry* rhs, Lexer& lexer) {
+  absl::Status action_result;
   switch (rule) {
     case 0:  // JSONText : JSONValue_A
     {
-      absl::Status action_result = action0(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result = Action0__ReduceOf_JSONText__AtLine_71_Column_24(lhs, rhs);
     } break;
+    case 1:  // JSONValue : kw_null
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 2:  // JSONValue : 'true'
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
     case 3:  // JSONValue : 'false'
     {
-      absl::Status action_result = action3(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action3__ReduceOf_JSONValue__AtLine_76_Column_16(lhs, rhs);
     } break;
+    case 4:  // JSONValue : 'B'
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 5:  // JSONValue : JSONObject
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 6:  // JSONValue : EmptyObject
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 7:  // JSONValue : JSONArray
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 8:  // JSONValue : JSONString
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 9:  // JSONValue : JSONNumber
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 10:  // JSONValue_A : kw_null
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 11:  // JSONValue_A : 'true'
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
     case 12:  // JSONValue_A : 'false'
     {
-      absl::Status action_result = action12(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action12__ReduceOf_JSONValue_A__AtLine_76_Column_16(lhs, rhs);
     } break;
+    case 13:  // JSONValue_A : 'A'
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 14:  // JSONValue_A : JSONObject
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 15:  // JSONValue_A : EmptyObject
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 16:  // JSONValue_A : JSONArray
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 17:  // JSONValue_A : JSONString
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
+    case 18:  // JSONValue_A : JSONNumber
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
     case 19:  // EmptyObject : lookahead_EmptyObject '{' '}'
     {
-      absl::Status action_result = action19(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action19__ReduceOf_EmptyObject__AtLine_86_Column_55(lhs, rhs);
     } break;
     case 21:  // JSONObject : lookahead_notEmptyObject '{' JSONMemberList '}'
     {
-      absl::Status action_result = action21(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action21__ReduceOf_JSONObject__AtLine_89_Column_47(lhs, rhs);
     } break;
     case 22:  // JSONObject : lookahead_notEmptyObject '{' '}'
     {
-      absl::Status action_result = action22(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action22__ReduceOf_JSONObject__AtLine_89_Column_47(lhs, rhs);
     } break;
     case 24:  // JSONMember : JSONString ':' JSONMember$1 JSONValue
     {
-      absl::Status action_result = action24(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action24__ReduceOf_JSONMember__AtLine_92_Column_64(lhs, rhs);
     } break;
+    case 25:  // JSONMember : error
+      if (ruleLen > 0) {
+        lhs.value = std::move(rhs[0].value);
+      }
+      if (!std::holds_alternative<int>(lhs.value)) {
+        lhs.value.emplace<int>();
+      }
+      break;
     case 26:  // JSONMemberList : JSONMember
     {
-      absl::Status action_result = action26(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action26__ReduceOf_JSONMemberList__AtLine_97_Column_17(lhs, rhs);
     } break;
     case 33:  // JSONMember$1 :
     {
-      absl::Status action_result = action33(lhs, rhs);
-      if (!action_result.ok()) {
-        return action_result;
-      }
+      action_result =
+          Action33__ReduceOf_JSONMember$1__AtLine_92_Column_23(lhs, rhs);
     } break;
 
     case 34:
@@ -652,6 +816,9 @@ absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
         lhs.value = std::move(rhs[0].value);
       }
       break;
+  }
+  if (!action_result.ok()) {
+    return action_result;
   }
 
   uint32_t nt = tmRuleType[rule];
@@ -671,14 +838,15 @@ ABSL_MUST_USE_RESULT Lexer::Location DefaultCreateLocationFromRHS(
 
 absl::Status Parser::Parse(int8_t start, int8_t end, Lexer& lexer) {
   pending_symbols_.clear();
-  int8_t state = start;
+  state_ = start;
   absl::Status lastErr = absl::OkStatus();
   Lexer::Location lastLoc;
   int recovering = 0;
 
   std::vector<stackEntry> stack;
   stack.reserve(startStackSize);
-  stack.push_back(stackEntry{.state = state});
+  stack.push_back(stackEntry{.state = state_});
+
   end_state_ = end;
   fetchNext(lexer, stack);
   // The location in this stackEntry will be used for any leading non-terminal
@@ -687,8 +855,8 @@ absl::Status Parser::Parse(int8_t start, int8_t end, Lexer& lexer) {
   stack.back().sym.location = Lexer::Location(lexer.LastTokenLocation().begin,
                                               lexer.LastTokenLocation().begin);
 
-  while (state != end) {
-    int32_t action = tmAction[state];
+  while (state_ != end) {
+    int32_t action = tmAction[state_];
     if (action > tmActionBase) {
       // Lookahead is needed.
       if (next_symbol_.symbol == noToken) {
@@ -698,10 +866,10 @@ absl::Status Parser::Parse(int8_t start, int8_t end, Lexer& lexer) {
       if (pos >= 0 && pos < tmTableLen && tmCheck[pos] == next_symbol_.symbol) {
         action = tmTable[pos];
       } else {
-        action = tmDefAct[state];
+        action = tmDefAct[state_];
       }
     } else {
-      action = tmDefAct[state];
+      action = tmDefAct[state_];
     }
 
     if (action >= 0) {
@@ -730,20 +898,20 @@ absl::Status Parser::Parse(int8_t start, int8_t end, Lexer& lexer) {
                   << " consuming " << ln << " symbols, range "
                   << entry.sym.location;
       }
-      state = gotoState(stack[stack.size() - 2].state, entry.sym.symbol);
-      entry.state = state;
+      state_ = gotoState(stack[stack.size() - 2].state, entry.sym.symbol);
+      entry.state = state_;
       stack.back() = std::move(entry);
 
     } else if (action < -1) {
       // Shift.
-      state = -2 - action;
+      state_ = -2 - action;
       if (debugSyntax) {
         LOG(INFO) << "shift: " << symbolName(next_symbol_.symbol) << " ("
                   << lexer.Text() << ")";
       }
       stack.emplace_back(stackEntry{
           .sym = std::move(next_symbol_),
-          .state = state,
+          .state = state_,
       });
       if (!pending_symbols_.empty()) {
         for (const auto& tok : pending_symbols_) {
@@ -766,7 +934,7 @@ absl::Status Parser::Parse(int8_t start, int8_t end, Lexer& lexer) {
         recovering--;
       }
     }
-    if (action == -1 || state == -1) {
+    if (action == -1 || state_ == -1) {
       if (recovering == 0) {
         if (next_symbol_.symbol == noToken) {
           fetchNext(lexer, stack);
@@ -794,7 +962,7 @@ absl::Status Parser::Parse(int8_t start, int8_t end, Lexer& lexer) {
         }
         return lastErr;
       }
-      state = stack[stack.size() - 1].state;
+      state_ = stack[stack.size() - 1].state;
     }
   }
 

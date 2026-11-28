@@ -11,6 +11,7 @@ extraTypes = ["NonExistingType"]
 parseParams = ["int a", "bool b"]
 debugParser = true
 flexMode = true
+variantStackEntry = false
 
 :: lexer
 

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <ostream>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "absl/strings/match.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/str_join.h"
+#include "absl/types/span.h"
 #include "json_lexer.h"
 
 namespace json {
@@ -27,15 +29,16 @@ struct symbol {
   Lexer::Location location = Lexer::Location();
 };
 
+static_assert(
+    std::is_default_constructible_v<bool>,
+    "Symbol associated value type bool is not default constructible.");
+static_assert(std::is_default_constructible_v<int>,
+              "Symbol associated value type int is not default constructible.");
+
 struct stackEntry {
   symbol sym;
   int8_t state = 0;
-  union {
-    bool b;
-    int a;
-    int c;
-    bool d;
-  } value;
+  std::variant<bool, int, std::monostate> value;
 };
 
 enum class NodeType {
@@ -101,6 +104,15 @@ class Parser final {
 
   absl::Status Parse(Lexer& lexer) { return Parse(0, 46, lexer); }
 
+  bool IsInfooState() const;
+
+  bool IsInbarState() const;
+
+  static absl::Span<const Token> LiteralsTokenArr();
+  static const std::unordered_set<Token>& LiteralsTokens();
+  static absl::Span<const Token> afterErrTokenArr();
+  static const std::unordered_set<Token>& afterErrTokens();
+
  private:
   void reportIgnoredToken(symbol sym);
   bool willShift(int32_t symbol, std::vector<stackEntry>& stack, int size,
@@ -110,29 +122,30 @@ class Parser final {
       std::bitset<static_cast<size_t>(Token::NumTokens)>& recover_tokens);
   bool recoverFromError(Lexer& lexer, std::vector<stackEntry>& stack);
   void fetchNext(Lexer& lexer, std::vector<stackEntry>& stack);
-  absl::Status action0([[maybe_unused]] stackEntry& lhs,
-                       [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action3([[maybe_unused]] stackEntry& lhs,
-                       [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action12([[maybe_unused]] stackEntry& lhs,
-                        [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action19([[maybe_unused]] stackEntry& lhs,
-                        [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action21([[maybe_unused]] stackEntry& lhs,
-                        [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action22([[maybe_unused]] stackEntry& lhs,
-                        [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action24([[maybe_unused]] stackEntry& lhs,
-                        [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action26([[maybe_unused]] stackEntry& lhs,
-                        [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action33([[maybe_unused]] stackEntry& lhs,
-                        [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action0__ReduceOf_JSONText__AtLine_71_Column_24(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action3__ReduceOf_JSONValue__AtLine_76_Column_16(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action12__ReduceOf_JSONValue_A__AtLine_76_Column_16(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action19__ReduceOf_EmptyObject__AtLine_86_Column_55(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action21__ReduceOf_JSONObject__AtLine_89_Column_47(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action22__ReduceOf_JSONObject__AtLine_89_Column_47(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action24__ReduceOf_JSONMember__AtLine_92_Column_64(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action26__ReduceOf_JSONMemberList__AtLine_97_Column_17(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
+  absl::Status Action33__ReduceOf_JSONMember$1__AtLine_92_Column_23(
+      [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
 
   absl::Status applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
                          [[maybe_unused]] stackEntry* rhs, Lexer& lexer);
   absl::Status Parse(int8_t start, int8_t end, Lexer& lexer);
 
+  int8_t state_;
   symbol next_symbol_;
   absl::FunctionRef<void(NodeType, NodeFlags, Lexer::Location)> listener_;
   absl::FunctionRef<bool(absl::Status)>

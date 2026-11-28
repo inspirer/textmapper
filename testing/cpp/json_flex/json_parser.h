@@ -8,6 +8,7 @@
 #include <ostream>
 #include <string>
 #include <utility>
+#include <unordered_set>
 #include <vector>
 
 #include "absl/base/attributes.h"
@@ -18,9 +19,11 @@
 #include "absl/strings/match.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/str_join.h"
+#include "absl/types/span.h"
 #include "json_lexer.h"
 
 namespace json {
+
 
 struct symbol {
   int32_t symbol = 0;
@@ -102,16 +105,28 @@ ABSL_MUST_USE_RESULT Token CreateTokenFromFlex(int32_t t);
 
 class Parser final {
  public:
+
+
   template <typename Listener>
   explicit Parser(Listener&& listener, absl::FunctionRef<bool(absl::Status)> error_handler, int a_arg, bool b_arg)
       : listener_(std::forward<Listener>(listener)), error_handler_(error_handler), a(a_arg), b(b_arg) {
     pending_symbols_.reserve(startTokenBufferSize);
   }
 
-  absl::Status Parse(Lexer& lexer) {
+  absl::Status Parse( Lexer& lexer) {
     return Parse(0, 43, lexer);
   }
 
+
+bool IsInfooState() const;
+
+bool IsInbarState() const;
+
+
+  static absl::Span<const Token> LiteralsTokenArr();
+  static const std::unordered_set<Token>& LiteralsTokens();
+  static absl::Span<const Token> afterErrTokenArr();
+  static const std::unordered_set<Token>& afterErrTokens();
 
  private:
   void reportIgnoredToken(symbol sym);
@@ -119,21 +134,21 @@ class Parser final {
   int64_t skipBrokenCode(Lexer& lexer, std::vector<stackEntry>& stack, std::bitset<static_cast<size_t>(Token::NumTokens)>& recover_tokens);
   bool recoverFromError(Lexer& lexer, std::vector<stackEntry>& stack);
   void fetchNext(Lexer& lexer, std::vector<stackEntry>& stack);
-  absl::Status action0([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action0__ReduceOf_JSONText__AtLine_49_Column_24([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action3([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action3__ReduceOf_JSONValue__AtLine_54_Column_16([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action11([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action11__ReduceOf_JSONValue_A__AtLine_54_Column_16([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action17([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action17__ReduceOf_EmptyObject__AtLine_62_Column_55([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action19([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action19__ReduceOf_JSONObject__AtLine_65_Column_47([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action20([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action20__ReduceOf_JSONObject__AtLine_65_Column_47([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action22([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action22__ReduceOf_JSONMember__AtLine_68_Column_34([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
-  absl::Status action24([[maybe_unused]] stackEntry& lhs,
+  absl::Status Action24__ReduceOf_JSONMemberList__AtLine_73_Column_17([[maybe_unused]] stackEntry& lhs,
                         [[maybe_unused]] const stackEntry* rhs);
 
   absl::Status applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
@@ -142,6 +157,7 @@ class Parser final {
   absl::Status Parse(
     int8_t start, int8_t end, Lexer& lexer);
 
+  int8_t state_;
   symbol next_symbol_;
   absl::FunctionRef<void(NodeType, NodeFlags, Lexer::Location)> listener_;
   absl::FunctionRef<bool(absl::Status)> error_handler_; // returns true to attempt recovery

@@ -105,8 +105,10 @@ constexpr int8_t tmLexerAction[] = {
 };
 
 constexpr int tmBacktracking[] = {
-    12, 15,  // in JSONNumber
-    12, 12,  // in JSONNumber
+    12,
+    15,  // in JSONNumber
+    12,
+    12,  // in JSONNumber
 };
 }  // namespace
 

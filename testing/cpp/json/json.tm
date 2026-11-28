@@ -67,10 +67,10 @@ invalid_token:
 
 %flag A;
 
-JSONText {bool b} -> JSONText :
+JSONText {bool} -> JSONText :
     JSONValue<+A>[val] { $$ = $val; } ;
 
-JSONValue<A> {int a} -> JSONValue :
+JSONValue<A> {int} -> JSONValue :
     kw_null
   | 'true'
   | 'false'    { $$ = 5; }
@@ -88,12 +88,12 @@ EmptyObject -> EmptyObject : (?= EmptyObject) '{' '}' { @$.begin = @1.begin; } ;
 JSONObject -> JSONObject/Foo :
     (?= !EmptyObject) '{' JSONMemberList? '}' { @$.begin = @1.begin; } ;
 
-JSONMember {int c} -> JSONMember/Foo :
+JSONMember {int} -> JSONMember/Foo :
     JSONString ':'[b] { LOG(INFO) << @b.begin; } JSONValue<~A> { $$ = a; }
   | error -> SyntaxProblem
 ;
 
-JSONMemberList {bool d}:
+JSONMemberList {bool}:
     JSONMember  { $$ = b; }
   | JSONMemberList .foo ',' JSONMember
 ;
