@@ -76,22 +76,26 @@ comments, raw strings with a matching number of `#` characters, the shebang line
 frontmatter block at the start of a file. It reports whitespace as skipped space, and comments
 and doc comments as tokens.
 
-**The token stream** sits between the lexer and the parser. It hides regular comments from
-the parser and splits multi-character tokens that the parser cannot accept in their glued
-form. The lexer always forms the longest operator it can (`>>`, `&&`, `||`, `..=`), but in
-`Vec<Vec<u8>>` the parser needs two `>` tokens. Instead of guessing, the token stream asks the
-parser: when the current parser state rejects `>>`, the stream hands out `>` and re-lexes from
-the second character. Section 2.8 lists the tokens that can be split this way. The stream also
-marks `::` in front of generic arguments as `TURBOFISH` (section 8).
+**The token stream** sits between the lexer and the parser. Outside token trees, it hides
+regular comments from the parser, splits multi-character tokens that the parser cannot accept
+in their glued form (and `&&`/`<<` where they start an operand or type-path generic arguments),
+and separates stream-only token kinds (`TURBOFISH`, forced weak keywords, keyword lifetimes
+and suffixed integers/strings). The lexer always forms the longest operator it can (`>>`, `&&`,
+`||`, `..=`), but in `Vec<Vec<u8>>` the parser needs two `>` tokens. Instead of guessing, the
+token stream asks the parser: when the current parser state rejects `>>`, the stream hands out
+`>` and queues the rest. Section 2.8 lists the tokens that can be split this way. Inside token
+trees, all tokens are passed through verbatim.
 
 **The parser** is an LALR(1) parser generated from the grammar in `rust.tm`. It reports the
 nodes of the syntax tree bottom-up through a listener, in the order in which they are
 completed. After a syntax error, it reports the broken part of the input as a `SyntaxProblem`
 node and continues (section 11).
 
-The language changes between editions (2015, 2018, 2021, 2024), but only lexically: an edition
-decides which words are keywords and which prefixed literals are reserved. The grammar is the
-same for all editions, and the lexer takes the edition as a parameter (2024 by default).
+This parser handles the differences between editions (2015, 2018, 2021, 2024) in the lexer
+and the token stream: an edition decides which words are keywords, which prefixed literals are
+reserved, and when 2015 `dyn` falls back to an identifier. The grammar itself is the same for
+all editions, and the lexer takes the edition as a parameter (2024 by default); post-lexing
+edition checks that rustc performs in its parser are listed in section 14.
 
 ## 2. Lexical structure
 
@@ -181,9 +185,12 @@ Keywords are identifiers with a reserved meaning. There are four groups:
   else: `auto` (auto traits), `default` (specialization), `macro_rules`, `pin` (pinned
   references), `raw` (raw borrows), `reuse` (delegation), `safe` (items in extern blocks),
   `union`, `yeet` (`do yeet`) and `bikeshed` (`try bikeshed Type {}`). The lexer reports them
-  as keyword tokens and the grammar accepts them wherever an identifier is expected.
+  as keyword tokens and the grammar accepts their unforced forms wherever an identifier is
+  expected. (In forced `k#` form, the token stream separates them so they are accepted only in
+  their keyword positions, never as identifiers.)
 - **Forced-only keywords** exist only in the forced form described below and introduce
-  built-in syntax without a surface form: `deref`, `field_of`, `offset_of`, `pattern_type`,
+  built-in syntax or reserved contextual forms without a surface keyword: `catch`,
+  `contract_ensures`, `contract_requires`, `deref`, `field_of`, `offset_of`, `pattern_type`,
   `type_ascribe`, `unwrap_binder`, `view_type`, `wrap_binder`.
 
 Each keyword has its own token, named after the word: `FN_KW`, `ASYNC_KW`, `UNION_KW`,
@@ -192,28 +199,40 @@ Each keyword has its own token, named after the word: `FN_KW`, `ASYNC_KW`, `UNIO
 A *raw identifier* `r#name` is an identifier even if `name` is a keyword: `r#fn` is
 `IDENT`. The names `_`, `crate`, `self`, `super` and `Self` cannot be raw.
 
-A *forced keyword* `k#name` is the opposite: it makes `name` a keyword in any edition, so
-`k#gen` is `GEN_KW` even in 2021. Forced keywords are reserved syntax since the 2021 edition;
-before, `k#name` is the identifier `k` followed by `#` and `name`. A forced keyword with a name
-that is not a keyword is an invalid token.
+A *forced keyword* `k#name` is the opposite: it forces `name` to its keyword token from the
+2021 edition on (`k#offset_of` is `OFFSET_OF_KW`, `k#fn` is `FN_KW`, and in this lexer `k#gen`
+is `GEN_KW` even in 2021). Forced keywords are reserved syntax since the 2021 edition; before,
+`k#name` is the identifier `k` followed by `#` and `name`. Outside token trees, forced weak
+keywords (`k#union`, `k#raw`, `k#default`, `k#safe`, `k#auto`, `k#bikeshed`, `k#macro_rules`,
+`k#yeet`) are accepted only in keyword positions, never as identifiers (`k#pin` and `k#reuse`
+have no supported keyword syntax and are rejected outside token trees). A forced keyword with
+a name that is not a keyword is an invalid token. (For differences with rustc on `k#gen` in
+2021 and unknown `k#` names, see section 14.)
 
 ### 2.5 Lifetimes and labels
 
 A lifetime or label is a quote followed by an identifier: `'a`, `'static`, `'_`. Since the
 2021 edition, `'r#name` is a raw lifetime (with the same restrictions as raw identifiers);
-before, it is the lifetime `'r` followed by `#` and `name`. A quote followed by a digit is an
-invalid lifetime (`'1a`).
+before, it is the lifetime `'r` followed by `#` and `name`. A raw lifetime immediately followed
+by `'` (`'r#a'`) is rejected as a malformed character literal, and a quote followed by a digit
+is an invalid lifetime (`'1a`). Outside token trees, `'static` and `'_` are accepted as
+lifetimes but rejected as labels, and other non-raw reserved keywords (respecting the edition)
+are rejected as both lifetimes and labels; weak keywords and raw lifetimes (`'r#static`,
+`'r#fn`) are valid as both.
 
 Lifetimes and character literals both start with a quote, and the lexer tells them apart by
 what follows the identifier: `'a` is a lifetime, `'a'` a character literal, and `'ab'` a
 malformed character literal. In general:
 
-- A quote, one character and another quote form a character literal (`'a'`, `'''`).
+- A quote, one character other than `\` and another quote form a character literal (`'a'`,
+  `'''`); `'\'` escapes the closing quote and is unterminated.
 - A quote followed by an identifier is a lifetime, unless a quote immediately follows the
   identifier, which makes it a (possibly malformed) character literal without a suffix:
   `'ab'cd` is the literal `'ab'` followed by the identifier `cd`.
-- Any other character literal extends to the next quote, but stops before a slash, at a line
-  break or at the end of input; such a literal is unterminated.
+- Any other character literal (such as an escape `'\\'` or `'\n'`, or one starting with
+  punctuation or whitespace) scans to the next unescaped quote, stopping early before an
+  unescaped `/`, at a line break not immediately followed by `'`, or at the end of input; if
+  no closing quote is reached, the literal is unterminated.
 
 ### 2.6 Literals
 
@@ -303,18 +322,25 @@ stream splits a token when the parser cannot accept it as a whole:
 | `AMP2` `&&` | `&` `&` | `&&x`, `&&T`, `&&pat` |
 | `PIPE2` `\|\|` | `\|` `\|` | `\|a\|\|b\| a` (a closure that returns a closure) |
 | `PLUSEQ` `+=` | `+` `=` | `struct S<T: Clone += ()>` (a trailing `+` and a default) |
-| `FLOAT_NUMBER` | `INT_NUMBER` `DOT` `INT_NUMBER` | `x.0.1` (nested tuple fields) |
+| `FLOAT_NUMBER` | `INT_NUMBER` (`DOT` `INT_NUMBER`)? | `x.0.1`, `x.0e1`, `x.0.1e1` (tuple fields) |
 
 The parser itself never contains `>>` where `>` would do. Whether a token is acceptable is
-decided by the LALR state before the token is consumed, simulating all pending reductions. Two
-more rules follow rustc, which splits a token only where it expects its first character:
+decided by the LALR state before the token is consumed, simulating all pending reductions. A
+few more rules follow rustc, which splits a token only where it expects its first character:
 
 - An operator right after an operand is never split, even if the parser cannot accept it: in
   `if let x = y || z {}`, the `||` is an error, not a bitwise or followed by a closure.
 - `&&` that can start an operand is always split, even where it could also be an operator
   after an optional operand: `return &&x` returns a double borrow.
-Splits never happen inside token trees (the arguments of macro invocations), which keep the
-greedy tokens: `m!(a >> b)` contains a single `SHR`.
+- `<<` is always split when it can start an operand (`return <<T as A>::B as C>::D`,
+  `a..<<T as A>::B as C>::D`, while `return << 1` is an error and `continue << 1` stays a
+  shift) or generic arguments of a type path in a cast (`x as Box<<T as Tr>::A>`, while
+  `x as T << 1` is an error and `x as Box<u8> << 1` stays a shift).
+- A float without a suffix or signed exponent splits (or converts) into tuple-field indices
+  only where an integer index is expected and a struct field is not (`x.0.1`, `x.0e1`,
+  `x.0.1e1`, `k#offset_of(S, 0e1)`), keeping `S { 0e1: 1 }` an error.
+- None of these splits or stream rewrites happen inside token trees (the arguments of macro
+  invocations), keeping all tokens verbatim (`m!(a >> b)`, `m!(&&x)`, `m!(a::<T>)`).
 
 ### 2.9 Reserved syntax
 
@@ -342,8 +368,10 @@ The lexer produces the following tokens, in addition to the keywords and punctua
 | `CHAR` ... `FLOAT_NUMBER` | literals (2.6) |
 | `INVALID_TOKEN` | anything that is not a valid token |
 
-The token stream adds `TURBOFISH`, which replaces `::` when the next token is `<`, `<<` or
-`(`.
+Outside token trees, the token stream adds: `TURBOFISH` (replacing `::` when the next token is
+`<`, `<<` or `(`), `FORCED_*_KW` (forced weak keywords `k#auto`, `k#bikeshed`, `k#default`,
+`k#macro_rules`, `k#raw`, `k#safe`, `k#union`, `k#yeet`), `LIFETIME_KW` (`'static` and `'_`),
+and `SUFFIXED_INT` / `SUFFIXED_STRING` (integer and string literals carrying a suffix).
 
 ## 3. The syntax tree
 
@@ -385,10 +413,12 @@ A few conventions run through the whole tree:
   ends with a `PathSegment`. This makes the qualifier of a path a path itself.
 - **Attributes belong to what they annotate.** Outer attributes (and doc comments) are
   children of the item, field, parameter, statement or expression they precede; inner
-  attributes are children of the enclosing file, module, block, `impl`, trait or extern block.
-  In front of an expression, attributes belong to the outermost expression that starts there:
-  `#[a] x.f()?` is a `TryExpr` that holds the attribute and `x.f()`. The attributes of an
-  expression statement are inside its expression, not in the `ExprStmt`.
+  attributes are children of the enclosing file, module, block, `match`, `impl`, trait or
+  extern block. In front of an expression, attributes belong to the outermost unary, postfix
+  or primary expression that starts there (not to an enclosing binary, cast, range or
+  assignment expression): `#[a] x.f()?` is a `TryExpr` holding the attribute and `x.f()`,
+  while `#[a] x + y` and `#[a] x as u8` attach `#[a]` to `x`. The attributes of an expression
+  statement are inside its expression, not in the `ExprStmt`.
 - **Wrappers mark positions.** Many nodes exist only to give a position a name: `RetType`
   (`-> T`), `Rename` (`as x`), `ArgList`, `ParamList`, `StmtList`, `MatchArmList`,
   `RecordFieldList`, `TupleFieldList`, `VariantList`, `ItemList`, `AssocItemList`,
@@ -452,15 +482,19 @@ path segment can (`use a::{self, b};`). Use trees reuse rust-analyzer's shape: t
 star or the list, and the rename are children of one `UseTree` node.
 
 **Functions.** Function qualifiers come in a fixed order: `const`, `async`, `gen`, `unsafe`
-or `safe`, `extern` with an optional ABI string. `default` (specialization) or `final`
-precedes them all. The `Abi` node includes the `extern` keyword.
+or `safe`, `extern` with an optional unsuffixed ABI string. `default` (specialization) or
+`final` precedes them all. `const` cannot immediately precede `safe` unless `async` or `gen`
+intervenes (`const safe fn` is an error, `const async safe fn` is accepted). The `Abi` node
+includes the `extern` keyword.
 
 ```
 Function -> Fn :
     OuterAttribute* Visibility? FunctionHead Name GenericParams?
     FunctionParameters FunctionReturnType? WhereClause? (Block | ';') ;
 FunctionHead :
-    ('default' | 'final')? 'const'? 'async'? 'gen'? ('safe' | 'unsafe')? Abi? 'fn' ;
+    ('default' | 'final')? 'const'? ('async' 'gen'? | 'gen') ('safe' | 'unsafe')? Abi? 'fn'
+  | ('default' | 'final')? 'const' 'unsafe'? Abi? 'fn'
+  | ('default' | 'final')? ('safe' | 'unsafe')? Abi? 'fn' ;
 Abi -> Abi :  'extern' STRING? ;
 FunctionReturnType -> RetType :  '->' Type ;
 
@@ -475,24 +509,27 @@ FunctionParam -> Param :
 ```
 
 The parameter list differs by context. Functions require `pattern: Type`; trait methods of the
-2015 edition also allow anonymous parameters (just a type), which rustc accepts in all editions
-at the parser level and rejects later. This parser does not support them yet. Function pointer
-types take optional names (`fn(x: u8)`, `fn(u8)`, `fn(_: u8)`). Closures make the type optional
-(`|x, y: u8|`). The C variadic `...` is allowed as the last parameter of functions in extern
-blocks and of function pointers, possibly with a pattern (`args: ...`). `self` can be written as
-`self`, `mut self`, `&self`, `&'a mut self` or `self: Type`. The unstable pinned form `&pin mut
-self` is not supported yet.
+2015 edition also allow anonymous parameters (just a type), which rustc's parser accepts only
+in 2015 and rejects from 2018 on. This parser does not support them yet. Function pointer types
+take optional names (`fn(x: u8)`, `fn(u8)`, `fn(_: u8)`), as well as legacy pattern forms
+(`fn(mut x: u8)`, `fn(&x: &u8)`, `fn(&&x: &&u8)`, `fn(&_: u8)`, `fn(&&_: u8)`) and leading
+`self` forms (`fn(mut self)`, `fn(self: u8)`, `fn(mut self: u8)`). Closures make the type
+optional (`|x, y: u8|`). At the parser level, the C variadic `...` is accepted in any parameter
+position of any function and of function pointers, possibly with a pattern (`args: ...`), and
+restricted to the last parameter of extern functions and function pointers after parsing.
+`self` can be written as `self`, `mut self`, `&self`, `&'a mut self` or `self: Type`. The
+unstable pinned forms `&pin mut self` and `&pin const self` are not supported yet.
 
 **Type aliases, constants and statics.**
 
 ```
 TypeAlias -> TypeAlias :
-    OuterAttribute* Visibility? 'default'? 'type' Name GenericParams? (':' TypeParamBounds?)?
-    WhereClause? ('=' Type WhereClause?)? ';' ;
+    OuterAttribute* Visibility? ('default' | 'final')? 'type' Name GenericParams?
+    (':' TypeParamBounds?)? WhereClause? ('=' Type WhereClause?)? ';' ;
 
 ConstantItem -> Const :
-    OuterAttribute* Visibility? 'default'? 'const' (Name | '_') GenericParams? ':' Type
-    ('=' Expression)? WhereClause? ';' ;
+    OuterAttribute* Visibility? ('default' | 'final')? 'const' (Name | '_') GenericParams?
+    ':' Type ('=' Expression)? WhereClause? ';' ;
 
 StaticItem -> Static :
     OuterAttribute* Visibility? ('safe' | 'unsafe')? 'static' 'mut'? Name ':' Type ('=' Expression)? ';' ;
@@ -543,8 +580,8 @@ TraitAlias -> Trait :
     WhereClause? ';' ;
 
 Implementation -> Impl :
-    OuterAttribute* Visibility? 'const'? 'impl' GenericParams? Type WhereClause? AssociatedItems
-  | OuterAttribute* Visibility? 'default'? 'const'? 'unsafe'? 'impl' GenericParams? '!'?
+    OuterAttribute* Visibility? 'final'? 'const'? 'impl' GenericParams? Type WhereClause? AssociatedItems
+  | OuterAttribute* Visibility? ('default' | 'final')? 'const'? 'unsafe'? 'impl' GenericParams? '!'?
     (TypePath -> PathType) 'for' Type WhereClause? AssociatedItems ;
 
 AssociatedItems -> AssocItemList :  '{' InnerAttribute* AssociatedItem* '}' ;
@@ -552,17 +589,21 @@ AssociatedItem :
     MacroInvocationSemi | TypeAlias | ConstantItem | Function ;
 ```
 
-Only trait implementations can be `unsafe`, `default` or negative (`impl !Send for T {}`).
+Only trait implementations can be `unsafe`, `default` or negative (`impl !Send for T {}`);
+`final` is accepted on both inherent and trait implementations.
 The trait is a path: `impl &T for S {}`, `impl dyn Tr for S {}` and `impl <T as A>::B for S {}`
 are errors.
 `impl<T>` starts generic parameters unless the angle bracket starts a qualified path:
 `impl <T as Trait>::Assoc {}` implements a qualified type. The decision is made with a
-syntactic lookahead at what follows `<`: `>`, `#`, `const`, or a lifetime or an identifier
-followed by `>`, `,`, `:` or `=` mean generic parameters. So `impl <T> ::a::B {}` has generic
-parameters, while `impl <T>::B {}` is not a qualified path.
-Const trait implementations are now written `const impl Trait for T {}`; the older
-`impl const Trait for T` parses as an inherent `impl` of the type `const Trait` and is an
-error.
+syntactic lookahead at what follows `<`: `>`, `#`, `const`, or a lifetime or a path identifier
+segment (`Identifier`, `self`, `Self`, `super`, `crate`) followed by `>`, `,`, `:` or `=` mean
+generic parameters. So `impl <T> ::a::B {}` has generic parameters, while `impl <T>::B {}` and
+`impl <Self>::B {}` choose generic parameters rather than a qualified path.
+Const trait implementations are now written `const impl Trait for T {}`; in rustc the older
+`impl const Trait for T {}` parses as a trait `impl` whose trait position holds the bare
+trait-object type `const Trait` and is rejected ("expected a trait, found type"), whereas
+`impl const T {}` parses as an inherent `impl` of `const T`. This parser rejects both because
+it does not support bare `const` trait objects (section 14).
 
 **Extern blocks.**
 
@@ -598,12 +639,13 @@ wrap the content in `unsafe(...)`, which does not nest. The token tree is not pa
 `cfg`, `cfg_attr` and all other attributes keep their arguments as raw token trees, as rustc's
 parser does.
 
-Inner attributes are allowed at the start of a file, a module, a block, an `impl`, a trait and
-an extern block, before any item or statement, but not in the blocks of `if`, `else` and
-let-else (the flag `NoInnerAttributes`). Outer attributes may precede items,
-statements, expressions, fields, enum variants, match arms, parameters, generic parameters,
-struct expression fields and pattern fields. An outer attribute (or doc comment) that does not
-precede anything, like one at the end of a block, is an error.
+Inner attributes are allowed at the start of a file, a module, a block, a `match` body, an
+`impl`, a trait and an extern block, before any item, arm or statement, but not in the blocks
+of `if`, `else` and let-else (the flag `NoInnerAttributes`). Outer attributes may precede
+items, statements, expressions, fields, enum variants, match arms, parameters, generic
+parameters, `where`-clause predicates, struct expression fields and pattern fields. An outer
+attribute (or doc comment) that does not precede anything, like one at the end of a block, is
+an error.
 
 ## 6. Visibility
 
@@ -631,7 +673,7 @@ GenericParam :
 LifetimeParam -> LifetimeParam :  OuterAttribute* Lifetime (':' LifetimeBounds?)? ;
 TypeParam -> TypeParam :          OuterAttribute* Name (':' TypeParamBounds?)? ('=' Type)? ;
 ConstParam -> ConstParam :
-    OuterAttribute* 'const' Name ':' Type ('=' (GenericArgsConst | SimplePath -> PathExpr) -> ConstArg)? ;
+    OuterAttribute* 'const' Name ':' Type ('=' (GenericArgsConst | PathIdentSegment -> PathExpr) -> ConstArg)? ;
 
 WhereClause -> WhereClause :
     'where' (WhereClauseItem (',' WhereClauseItem)* ','?)? ;
@@ -674,7 +716,11 @@ SimplePath -> Path :          '::'? SimplePathSegment ('::' SimplePathSegment)* 
 PathInExpression -> Path :    '::'? PathExprSegment ('::' PathExprSegment)* ;
 TypePath -> Path :            '::'? TypePathSegment ('::' TypePathSegment)* ;
 
-PathExprSegment -> PathSegment :  PathIdentSegment GenericArgsTurbofish? ;
+PathExprSegment -> PathSegment :  PathIdentSegment PathExprArgs? ;
+PathExprArgs :
+    GenericArgsTurbofish
+  | TURBOFISH '(' (Type (',' Type)* ','?)? ')' -> ParenthesizedArgList FunctionReturnTypeNoBounds?
+  | TURBOFISH '(' '..' ')' -> ReturnTypeSyntax ;
 TypePathSegment -> PathSegment :  PathIdentSegment TypePathArgs? ;
 TypePathArgs :
     GenericArgs
@@ -709,7 +755,7 @@ GenericArg :
   | GenericArgsConst -> ConstArg
   | PathIdentSegment TypePathArgs? '=' (Type | GenericArgsConst -> ConstArg) -> AssocTypeArg
   | PathIdentSegment TypePathArgs? ':' TypeParamBounds? -> AssocTypeArg ;
-GenericArgsConst :  Block | Literal | '-' Literal -> PrefixExpr ;
+GenericArgsConst :  Block | 'const' Block | Literal | '-' Literal -> PrefixExpr ;
 ```
 
 The name in an associated item constraint takes the same arguments as a segment of a type
@@ -744,10 +790,12 @@ ReferenceType -> RefType :         '&' Lifetime? 'mut'? TypeNoBounds ;
 ArrayType -> ArrayType :           '[' Type ';' Expression -> ConstArg ']' ;
 SliceType -> SliceType :           '[' Type ']' ;
 InferredType -> InferType :        '_' ;
-ForType -> ForType :               ForLifetimes TypeNoBounds ;
+ForType -> ForType :               ForLifetimes (BareFunctionType | TypePath -> PathType) ;
 
-ImplTraitType -> ImplTraitType :   'impl' TypeParamBounds? ;
-TraitObjectType -> DynTraitType :  'dyn' TypeParamBounds? | BareTraitBounds ;
+ImplTraitType -> ImplTraitType :            'impl' TypeParamBounds? ;
+ImplTraitTypeOneBound -> ImplTraitType :    'impl' TypeParamBound? ;
+TraitObjectType -> DynTraitType :           'dyn' TypeParamBounds? | BareTraitBounds ;
+TraitObjectTypeOneBound -> DynTraitType :   'dyn' TypeParamBound? ;
 
 BareFunctionType -> FnPtrType :
     ('safe' | 'unsafe')? Abi? 'fn' '(' FunctionParametersMaybeNamedVariadic? ')' -> ParamList
@@ -772,9 +820,10 @@ are paths, while `dyn Trait` and `dyn (Trait)` are trait objects. The lexer deci
 token, and the token stream turns `dyn` back into an identifier where the parser cannot accept a
 trait object (`fn dyn() {}`, `dyn(x)`).
 
-Unstable type syntax that rustc parses but this parser does not support yet: pinned
-references (`&pin mut T`), unsafe binders (`unsafe<'a> T`), pattern types
-(`k#pattern_type(u32 is 1..)`), `k#field_of`, `k#view_type` and `typeof`.
+Unstable type syntax that rustc's parser accepts but this parser does not support yet: pinned
+references (`&pin mut T`, `&pin const T`), unsafe binders (`unsafe<'a> T`), pattern types
+(`k#pattern_type(u32 is 1..)`), `k#field_of` and `k#view_type`. (`typeof(expr)` is a reserved
+keyword that rustc parses only for error recovery and unconditionally rejects with E0516.)
 
 ## 10. Patterns
 
@@ -799,9 +848,12 @@ TuplePattern -> TuplePat :          '(' ')' | '(' RestPattern ')' | '(' (Pattern
 SlicePattern -> SlicePat :          '[' (Pattern (',' Pattern)* ','?)? ']' ;
 PathPattern -> PathPat :            PathInExpression | QualifiedPathInExpression ;
 TupleStructPattern -> TupleStructPat :
-    PathInExpression '(' (Pattern (',' Pattern)* ','?)? ')' ;
+    (PathInExpression | QualifiedPathInExpression) '(' (Pattern (',' Pattern)* ','?)? ')' ;
 StructPattern -> RecordPat :
-    PathInExpression '{' StructPatternElements? '}' -> RecordPatFieldList ;
+    (PathInExpression | QualifiedPathInExpression) '{' StructPatternElements? '}' -> RecordPatFieldList ;
+StructPatternElements :
+    StructPatternField (',' StructPatternField)* (',' RestPattern | ','?)
+  | RestPattern ;
 StructPatternField -> RecordPatField :
     OuterAttribute* ((NameRef | INT_NUMBER -> NameRef) ':' Pattern | 'ref'? 'mut'? Name -> IdentPat) ;
 ```
@@ -821,8 +873,7 @@ parameters and `let` statements require parentheses around an or-pattern
 (`let (A | B) = x;`): rustc parses the unparenthesized form only to reject it. Inside other
 patterns, or-patterns nest freely: `Some(A | B)`.
 
-**Range patterns** have bounds that are literals (possibly negated), paths, or constant
-blocks:
+**Range patterns** have bounds that are literals (possibly negated) or paths:
 
 ```
 RangePattern -> RangePat :
@@ -860,7 +911,8 @@ Statement :
     StatementItem | LetStatement | ExpressionStatement | SyntaxError ;
 
 LetStatement -> LetStmt :
-    OuterAttribute* 'super'? 'let' PatternNoTopAlt (':' Type)? ('=' Expression ('else' Block -> LetElse)?)? ';' ;
+    OuterAttribute* 'super'? 'let' PatternNoTopAlt (':' Type)?
+    ('=' Expression ('else' Block<+NoInnerAttributes> -> LetElse)?)? ';' ;
 
 ExpressionStatement -> ExprStmt :
     Expression<+StmtStart> ';'
@@ -910,8 +962,13 @@ let-else statement follows the initializer, but an `else` after an `if` belongs 
 `let x = if a {} else { return };` has no else block. The pattern cannot be an
 unparenthesized or-pattern. `super let` is unstable.
 
-**Items in blocks** are recognized like items in files. A macro invocation at the start of a
-statement is never an item: it is an expression statement (with braces, a block-like one).
+**Items in blocks** are recognized like items in files, except that unforced `default` and
+`safe` do not start an item at statement start without a leading visibility (the flag
+`InStmt`): `fn f() { default fn g() {} }`, `fn f() { safe fn g() {} }` and
+`fn f() { safe static X: u8 = 1; }` are errors, while `pub default fn`, `pub safe static`,
+`k#default fn`, `k#safe fn`, `final fn`, `auto trait`, `union` and `macro_rules!` all start
+items. A macro invocation at the start of a statement is never an item: it is an expression
+statement (with braces, a block-like one).
 
 **Syntax errors.** Error recovery assumes that parentheses, brackets and braces are balanced,
 as they are in most code that is being edited. An error is recovered from inside the innermost
@@ -1019,13 +1076,16 @@ the grammar: they are full `Expression`s, while operators take `OperatorExpressi
 **`StmtStart`** is the lookahead flag of section 11 that keeps block-like expressions from
 being continued at the start of a statement or a match arm body.
 
-**`NoAttr`** and **`NoBlockLike`** place outer attributes, see 12.3.
+**`NoAttr`** places outer attributes on the outermost postfix expression, see 12.3.
+**`StmtBlock`** keeps block-like statements separate from block-like expressions so their
+lookahead sets do not merge.
 
 ### 12.3 Primary expressions
 
 ```
 LiteralExpression -> Literal :
-    CHAR | STRING | BYTE | BYTE_STRING | C_STRING | INT_NUMBER | FLOAT_NUMBER | 'true' | 'false' ;
+    CHAR | STRING | SUFFIXED_STRING | BYTE | BYTE_STRING | C_STRING | INT_NUMBER | SUFFIXED_INT
+  | FLOAT_NUMBER | 'true' | 'false' ;
 PathExpression -> PathExpr :
     PathInExpression | QualifiedPathInExpression ;
 GroupedExpression -> ParenExpr :   '(' Expression ')' ;
@@ -1040,29 +1100,32 @@ StructExprField -> RecordExprField :
 StructBase :  '..' Expression? ;
 OffsetOfExpression -> OffsetOfExpr :
     OFFSET_OF_KW '(' Type ',' OffsetOfField ('.' OffsetOfField)* ','? ')' ;
-OffsetOfField -> NameRef :  Identifier | INT_NUMBER ;
+OffsetOfField -> NameRef :  PathIdentSegment | INT_NUMBER ;
 ```
 
 `_` is an expression only on the left side of an assignment (destructuring assignment), which
 is checked after parsing. A struct expression can end with `..base` or a bare `..` (the
 latter for destructuring assignment and default field values). Tuple struct fields can be
-named by number: `S { 0: x }`. `k#offset_of(Type, a.b.0)` is the offset of a nested field;
-it is the only built-in syntax behind a forced keyword that this parser supports.
+named by unsuffixed integer tokens: `S { 0: x }`. `k#offset_of(Type, a.b.0)` is the offset of
+a nested field (accepting path keywords such as `self`, unsuffixed integers, and unsigned
+exponent floats); it is the only built-in syntax behind a forced keyword that this parser
+supports.
 
-**Attributes.** Outer attributes can precede any expression and belong to the outermost
-expression that starts with them (section 3). The grammar spells this out with two lookahead
-flags. Primary expressions take attributes unless they are the receiver of a postfix operator
-(`NoAttr`), and each postfix rule has a variant that starts with attributes and takes a
-receiver without them. Block-like expressions are the exception: they keep their attributes
-even as receivers, so in `#[a] match x {}.f()` the attributes belong to the match. The flag
-`NoBlockLike` keeps the attributed postfix rules from competing for them.
+**Attributes.** Outer attributes can precede any expression and belong to the outermost unary,
+postfix or primary expression that starts there (section 3), including on block-like receivers
+(`#[a] match x {}.f()` attaches `#[a]` to the `MethodCallExpr`, `let _ = #[a] if x {}()` to
+the `CallExpr`). Primary and block-like expressions take attributes unless they are the
+receiver of a postfix operator (`NoAttr`), and each postfix rule has a variant that starts
+with attributes and takes a receiver without them.
 
 ### 12.4 Operators
 
 ```
 MethodCallExpression -> MethodCallExpr :
-    Expression '.' PathIdentSegment GenericArgsTurbofish? '(' CallParams? ')' -> ArgList ;
-FieldExpression -> FieldExpr :           Expression '.' (NameRef | INT_NUMBER -> NameRef) ;
+    Expression '.' PathIdentSegment
+    (GenericArgsTurbofish | ParenthesizedArgsTurbofish | ReturnTypeSyntaxTurbofish)?
+    '(' CallParams? ')' -> ArgList ;
+FieldExpression -> FieldExpr :           Expression '.' (PathIdentSegment | INT_NUMBER -> NameRef) ;
 AwaitExpression -> AwaitExpr :           Expression '.' 'await' ;
 CallExpression -> CallExpr :             Expression '(' CallParams? ')' -> ArgList ;
 IndexExpression -> IndexExpr :           Expression '[' Expression ']' ;
@@ -1083,15 +1146,17 @@ RangeExpression -> RangeExpr :              Expression? ('..' | '..=') Expressio
 
 `&&x` is two nested borrows (the token is split). `&raw` is a borrow of the variable `raw`
 unless `const` or `mut` follows. `x.f()` is always a method call: a field holding a closure is
-called as `(x.f)()`. A tuple field can be called directly: `x.0()`. Tuple indices are integer
-tokens: `x.0`, and `x.0.1` after splitting the float `0.1`. `x.await` requires the 2018 edition;
-in 2015 it is a field.
+called as `(x.f)()`. A tuple field can be called directly: `x.0()`. Tuple indices are
+unsuffixed integer tokens (`x.0`, `x.0x1`) or split from floats without a suffix or signed
+exponent (`x.0.1`, `x.0e1`, `x.0.1e1`). `x.await` requires the 2018 edition; in 2015 it is a
+field.
 
 ### 12.5 Expressions with blocks
 
 ```
 IfExpression -> IfExpr :
-    'if' Condition<+NoStruct> BlockExpression ('else' (BlockExpression | IfExpression))? ;
+    'if' Condition<+NoStruct> Block<+NoInnerAttributes>
+    ('else' (Block<+NoInnerAttributes> | IfExpression))? ;
 Condition :  Expression | LetChain ;
 LetChain :   LetExpression | (OperatorExpression | LetChain) '&&' LetExpression
            | LetChain '&&' OperatorExpression<+NoLazyBoolean> ;
@@ -1104,40 +1169,47 @@ MatchArm -> MatchArm :
     OuterAttribute* Pattern MatchArmGuard? '=>' (ExpressionWithBlock ','? | Expression<+StmtStart> ',') ;
 MatchArmGuard -> MatchGuard :  'if' Condition ;
 
-LoopExpression -> LoopExpr :     LoopLabel? 'loop' BlockExpression ;
-WhileExpression -> WhileExpr :   LoopLabel? 'while' Condition<+NoStruct> BlockExpression ;
-ForExpression -> ForExpr :       LoopLabel? 'for' Pattern 'in' Expression<+NoStruct> BlockExpression ;
-LabeledBlock -> BlockExpr :      LoopLabel BlockExpression ;
+LoopExpression -> LoopExpr :     LoopLabel? 'loop' Block ;
+WhileExpression -> WhileExpr :   LoopLabel? 'while' Condition<+NoStruct> Block ;
+ForExpression -> ForExpr :       LoopLabel? 'for' Pattern 'in' Expression<+NoStruct> Block ;
+LabeledBlock -> BlockExpr :      LoopLabel StmtList ;
 LoopLabel -> Label :             LIFETIME_IDENT ':' ;
 
-UnsafeBlockExpression -> BlockExpr :  'unsafe' BlockExpression ;
-ConstBlockExpression -> BlockExpr :   'const' BlockExpression ;
-AsyncBlockExpression -> BlockExpr :   'async' 'move'? BlockExpression ;
-GenBlockExpression -> BlockExpr :     'async'? 'gen' 'move'? BlockExpression ;
-TryBlockExpression -> BlockExpr :     TryBlockModifier BlockExpression ;
+UnsafeBlockExpression -> BlockExpr :  'unsafe' StmtList ;
+ConstBlockExpression -> BlockExpr :   'const' StmtList ;
+AsyncBlockExpression -> BlockExpr :   'async' 'move'? StmtList ;
+GenBlockExpression -> BlockExpr :     'async'? 'gen' 'move'? StmtList ;
+TryBlockExpression -> BlockExpr :     TryBlockModifier StmtList ;
 TryBlockModifier -> TryBlockModifier :  'try' ('bikeshed' Type)? ;
 ```
 
-The last arm of a match does not need a comma. A label is a lifetime followed by a colon and
-can precede `loop`, `while`, `for` and plain blocks (`'a: {}`); `'static:` is not a valid
-label. After `for`, `<` starts either the generic parameters of a closure binder or a qualified
-path in the pattern of a loop; the same lookahead as after `impl` (section 4) decides. So
-`for <T as Tr>::C in x {}` is a loop, while in `for <T>::C in x {}` the `<T>` is a binder and
-the `::` is an error. Gen blocks and try blocks are unstable; `gen` is a keyword only since 2024
-and `try` since 2018.
+The last arm of a match does not need a comma. A label is a non-keyword lifetime followed by a
+colon and can precede `loop`, `while`, `for` and plain blocks (`'a: {}`, `'r#static: {}`);
+reserved keyword lifetimes (including `'static` and `'_`) are rejected as labels. After `for`,
+`<` starts either the generic parameters of a closure binder or a qualified path in the pattern
+of a loop; the same lookahead as after `impl` (section 4) decides. So
+`for <T as Tr>::C in x {}` is a loop, while in `for <T>::C in x {}` and
+`for <Self>::C in x {}` the `<...>` is a binder and the `::` (or `Self`) is an error. Gen
+blocks and try blocks are unstable; `gen` is a keyword only since 2024 and `try` since 2018.
 
 ### 12.6 Closures and jumps
 
 ```
 ClosureExpression -> ClosureExpr :
-    ForLifetimes? 'const'? 'static'? ('async' 'gen'?)? 'move'?
-    ('||' | '|' ClosureParameters? '|') -> ParamList
-    (Expression | FunctionReturnType BlockExpression) ;
+    ClosureHead ('||' | '|' ClosureParameters? '|') -> ParamList
+    (Expression | FunctionReturnType Block) ;
+ClosureHead :
+    ForLifetimes ('const' ('static' ClosureCoroutine?)? | 'static' ClosureCoroutine? | ClosureCoroutine)? 'move'?
+  | 'const' ('static' ClosureCoroutine?)? 'move'?
+  | 'static' ClosureCoroutine? 'move'?
+  | 'async' 'gen'? 'move'?
+  | 'move'? ;
+ClosureCoroutine :  'async' 'gen'? | 'gen' ;
 ClosureParam -> Param :  OuterAttribute* PatternNoTopAlt (':' Type)? ;
 
 ReturnExpression -> ReturnExpr :      'return' Expression? ;
-BreakExpression -> BreakExpr :        'break' Lifetime? Expression? ;
-ContinueExpression -> ContinueExpr :  'continue' Lifetime? ;
+BreakExpression -> BreakExpr :        'break' LabelLifetime? Expression? ;
+ContinueExpression -> ContinueExpr :  'continue' LabelLifetime? ;
 YieldExpression -> YieldExpr :        'yield' Expression? ;
 BecomeExpression -> BecomeExpr :      'become' Expression ;
 YeetExpression -> YeetExpr :          'do' 'yeet' Expression? ;
@@ -1145,10 +1217,14 @@ YeetExpression -> YeetExpr :          'do' 'yeet' Expression? ;
 
 A closure's parameters are patterns without top-level alternatives, so `|a| b|` is never an
 or-pattern. `||` (or `| |`) is an empty parameter list. `static` closures are coroutines;
-`const` closures and `async gen` closures are unstable, and a closure cannot start with a bare
-`gen`. The operand of `break` cannot start with `{` in a `NoStruct` context. `return`, `break`
-and `yield` take an operand only if the next token can start an expression. A jump with an
-operand can follow a prefix operator: `!return x` is `!(return x)`.
+`const` closures and `async gen` / `gen` closures are unstable. A closure cannot start with a
+bare `gen` (`for<'a> gen ||` and `static gen ||` are allowed), and `const` requires `static`
+before a coroutine qualifier (`const static async ||` and `const static gen ||` are allowed;
+`const async ||` is rejected). The operand of `break` cannot start with `{` in a `NoStruct`
+context. `return`, `break`, `yield` and `do yeet` take an operand only if the next token can
+start an expression (`become` and `k#offset_of` do not start an optional operand or range end,
+unless preceded by an outer attribute). A jump with an operand can follow a prefix operator:
+`!return x` is `!(return x)`.
 
 ## 13. Macros
 
@@ -1156,7 +1232,7 @@ Macros are invoked with a path, `!` and a delimited token tree. The token tree i
 it is a flat sequence of tokens and nested groups.
 
 ```
-MacroInvocation -> MacroCall :  SimplePath '!' DelimTokenTree ;
+MacroInvocation -> MacroCall :  (PathInExpression | TypePath) '!' DelimTokenTree ;
 DelimTokenTree -> TokenTree :
     '(' TokenTree* ')' | '[' TokenTree* ']' | '{' TokenTree* '}' ;
 TokenTree :
@@ -1171,21 +1247,24 @@ MacroDefinition -> MacroDef :
     OuterAttribute* Visibility? 'macro' Name ('(' TokenTree* ')' -> TokenTree)? '{' TokenTree* '}' -> TokenTree ;
 ```
 
-Where a macro invocation appears decides its node: an item (`MacroCall`), an expression
-(`MacroExpr` wrapping the `MacroCall`), a statement (an `ExprStmt` with a `MacroExpr`, or a
-tail expression), a type (`MacroType`) or a pattern (`MacroPat`). As an item or statement, an
-invocation with parentheses or brackets needs a semicolon, one with braces does not.
+Where a macro invocation appears decides its node and its path flavor: an item (`MacroCall`,
+using `SimplePath`), an expression (`MacroExpr` wrapping `MacroCall`, using `PathInExpression`),
+a statement (an `ExprStmt` with a `MacroExpr`, or a tail expression), a type (`MacroType`,
+using `TypePath`) or a pattern (`MacroPat`, using `PathInExpression`). As an item or statement,
+an invocation with parentheses or brackets needs a semicolon, one with braces does not.
 `macro_rules! name {...}` is a macro definition only if a name follows the `!`; otherwise, as in
 `macro_rules! {}`, it invokes a macro called `macro_rules`. A syntactic lookahead at the token
 after `!` decides. `macro_rules!` takes no visibility. A `macro` definition either has
 parenthesized arguments and a braced body (`macro m($x:expr) { $x }`) or only a braced list
 of rules (`macro m { ($x:expr) => { $x } }`).
 
-Token trees keep the tokens as the lexer produced them, glued operators included: no token is
-split inside a token tree, and doc comments are tokens like any other. The contents of
-`macro_rules` definitions (matchers, transcribers, metavariables) are not parsed.
+Token trees keep all tokens verbatim as the lexer produced them — glued operators included,
+with doc comments as ordinary tokens and without token-stream rewrites or splits. The contents
+of `macro_rules` definitions (matchers, transcribers, metavariables) are not parsed.
 
 ## 14. Deviations
+
+### Intentional deviations
 
 This parser deviates from rustc and rust-analyzer in a few places, on purpose:
 
@@ -1194,8 +1273,9 @@ This parser deviates from rustc and rust-analyzer in a few places, on purpose:
   CR in a doc comment), even inside macro invocations. rust-analyzer accepts some of these
   and reports others as errors on the token.
 - **Emoji in identifiers** are invalid tokens. rustc and rust-analyzer lex an identifier that
-  contains emoji as one invalid identifier; this lexer splits it at the first emoji. All three
-  reject the program.
+  contains emoji as one invalid identifier; this lexer splits it at the first emoji.
+  rust-analyzer and this parser reject the token at lex time; rustc's parser accepts it as a
+  normal identifier and defers the error to a post-parse pass (`bad_unicode_identifiers`).
 - **`a<-b`** is `a < -b`. rustc has a `<-` token and rejects this expression; rust-analyzer
   accepts it like this parser.
 - **Splitting never re-glues.** After `>=` is split into `>` and `=`, the `=` is not merged
@@ -1205,17 +1285,16 @@ This parser deviates from rustc and rust-analyzer in a few places, on purpose:
 - **Forced keywords with unknown names** (`k#anything`) are invalid tokens. rustc's lexer
   accepts any name and rejects it only where no keyword fits, so `m!(k#anything)` is valid
   there; rust-analyzer reports an error token, like this lexer.
-- **Edition checks that rustc performs after lexing** (let chains before 2024, `dyn` as a
-  trait object in 2015) are not performed by the parser.
+- **Post-lexing edition checks** that rustc performs in its parser (let chains in `if`/`while`
+  before 2024, `k#gen` before 2024, and 2015 anonymous trait parameters) are not performed by
+  the parser. (Lexical edition rules, keyword lifetime edition rules, and 2015 `dyn`
+  contextual fallback *are* implemented.)
 - **Assignments after a range.** rustc's parser stops an operand at a range, but not the
   operator that the operand belongs to, so it reads `a = b..c = d` as `(a = b..c) = d` and
   rejects it only later. Here, an assignment is never the left operand of another assignment,
   and this is a syntax error. Likewise, rustc applies an operator after a range that starts
   with `..` to the whole expression on its left (`a == .. + b` is `(a == ..) + b`); this
   parser applies it to the range, as rust-analyzer does.
-- **Attributes on block-like receivers** stay with the block-like expression:
-  `#[a] match x {}.f()` attaches them to the match. rust-analyzer attaches them to the method
-  call, as it does for all other receivers.
 - **`cfg` and `cfg_attr`** are token trees like all other attributes. rust-analyzer parses
   their predicates.
 - **Trivia.** rust-analyzer starts the node of an item at the regular comments that precede
@@ -1231,30 +1310,58 @@ This parser deviates from rustc and rust-analyzer in a few places, on purpose:
   on any other expression. rustc rejects them.
 - **Let-else initializers.** rustc rejects an initializer that ends with `}`, as in
   `let x = {} else { return };`, and one that is a lazy boolean expression, as in
-  `let x = a && b else { return };`. This parser accepts both.
+  `let x = a && b else { return };`. This parser accepts both (rust-analyzer rejects the
+  trailing-brace form and accepts the lazy-boolean form).
 - **`impl Trait for .. {}`**, the obsolete syntax of auto trait implementations, is a syntax
   error. rustc's parser still accepts it and rejects it later.
 - **A labeled loop as the value of `break`.** In `break 'a: loop {}`, the value of an unlabeled
   `break` is a labeled loop. rustc's parser reads it the same way but requires parentheses
   around the loop; rust-analyzer rejects it. Rejecting it here would take a lookahead flag
   through every expression that can start with a label.
-- **Bare trait objects that start with `(` or `?`**, as in `Box<(Tr) + Send>` and
-  `Box<?Sized + Tr>`, are syntax errors, as in rust-analyzer. rustc's parser accepts them, but
-  bare trait objects are an error since the 2021 edition, and `?` is never valid in a trait
-  object.
+- **Bare trait objects** starting with `(`, `?`, `const`, `~const`, `async` or `use<...>`
+  (such as `Box<(Tr) + Send>`, `Box<?Sized + Tr>`, `let x: (Tr) += 1;`, `type T = const Tr;`,
+  `impl const T {}`) are syntax errors, as in rust-analyzer. rustc's parser accepts them, but
+  bare trait objects are an error since the 2021 edition.
 - **Closures that end with an open range.** rustc reads `|| 1.. .f()` as a method call on the
   closure, because the range ends before `.`. Here, a closure with an expression body is never a
   receiver, so this is a syntax error.
-- **`<<` after a cast.** In `x as T << y`, rustc treats `<<` as the start of generic arguments
-  of `T`; this parser reads a shift, because the token stream only splits `<<` that the parser
-  cannot accept as a whole. As a result, `x as Box<<T as Tr>::A>` is a syntax error.
+- **Macro-call `NO_STRUCT_LITERAL` leak.** rustc fails to reset `NO_STRUCT_LITERAL` when
+  continuing a macro call at statement start inside a block, so it rejects
+  `if { m!() + S { a: 1 }.b } {}`. This parser and rust-analyzer accept it.
+- **Statement-start `static async || 1;`** is accepted as a closure expression statement, like
+  `static || 1;` and `static move || 1;`. rustc's `parse_stmt_without_recovery` checks only
+  for `static |`/`||`/`move` and therefore commits `static async || 1;` to a `static` item and
+  rejects it.
+- **Invalid numeric suffixes at the start of a positive literal pattern.** rustc's parser has
+  an error-recovery heuristic (`is_lit_bad_ident`, active only when recovery is enabled) that
+  rejects `let 1xyz = x;` and `match x { 1.0u8 => {} }` as malformed identifiers while still
+  accepting `let -1xyz = x;` and `0..=1xyz`. This parser accepts all numeric literals in
+  patterns and leaves suffix validation to later passes, as rust-analyzer does.
+- **`& &` in the parameter names of function pointers.** `fn(& &x: u8)` is accepted like
+  `fn(&&x: u8)`, because the token stream splits `&&`. rustc's parser decides by looking at the
+  tokens and accepts only the glued `&&`.
+- **Parenthesized arguments of a method take no return type.** rustc's parser accepts one, as
+  in `x.f::(u8) -> [u8]()`; parenthesized arguments are valid only on the `Fn` traits anyway.
 
-Some syntax that rustc's parser accepts is not supported yet. Anonymous parameters
-(`trait T { fn f(u8); }`, valid in trait methods in the 2015 edition) would need a lookahead
-over a whole pattern at every parameter of a trait method, because a parameter that starts
-like a type can still be a pattern followed by `:`. The rest is unstable syntax: delegation
-(`reuse`), pinned references (`&pin mut T`), unsafe binders, deref, never and guard patterns,
-built-in syntax with other forced keywords (`k#type_ascribe`), and postfix `match`.
+### Unsupported syntax
+
+Some syntax that rustc's parser accepts is not supported yet:
+
+- **2015 anonymous trait method parameters** (`trait T { fn f(u8); }`), which would need a
+  lookahead over a whole pattern at every parameter of a trait method, because a parameter that
+  starts like a type can still be a pattern followed by `:`.
+- **Unstable syntax:** delegation (`reuse`), module-level const block items (`const { ... }`),
+  const generic function parameters (`fn f(const N: usize)`), function contracts
+  (`contract_requires` / `contract_ensures`), tuple-field defaults (`struct S(u8 = 1);`),
+  named/attributed/variadic `Fn(...)` parameters (`dyn Fn(x: u8)`, `dyn Fn(#[a] u8)`,
+  `dyn Fn(u8, ...)`), pinned references and bindings (`&pin mut T`, `&pin const T`,
+  `&pin mut self`, `&pin const self`, `&pin mut x`, `&pin const x`, `&pin mut p`,
+  `&pin const p`, `ref pin mut x`, `ref pin const x`), `mut ref` bindings (`mut ref x`),
+  unsafe binders (`unsafe<'a> T`, `k#wrap_binder`, `k#unwrap_binder`), deref, never (including
+  armless match arms) and guard patterns, `use` capture clauses and postfix `.use` (`use || x`,
+  `async use {}`, `x.use`), postfix `.yield` (`x.yield`), postfix `match` (`x.match {}`),
+  `move(expr)`, `for await`, and other forced-keyword built-ins (`k#type_ascribe`,
+  `k#pattern_type`, `k#field_of`, `k#view_type`).
 
 ---
 
@@ -8478,7 +8585,7 @@ CamelCase of the kind). rustc names are `rustc_ast::ast` types/variants.
 | WildcardPattern | WILDCARD_PAT | `PatKind::Wild` | |
 | RestPattern, StructPatternEtCetera | REST_PAT | `PatKind::Rest` / `PatFieldsRest::Rest` | |
 | ModernRangePattern, RangeExclusivePattern, RangeInclusivePattern, RangeFromPattern, RangeToExclusivePattern, RangeToInclusivePattern, ObsoleteRangePattern | RANGE_PAT | `PatKind::Range(Option<Expr>, Option<Expr>, RangeEnd::{Excluded, Included(DotDotEq / DotDotDot)})` | |
-| RangePatternBound | LITERAL_PAT / PATH_PAT under RANGE_PAT | `Expr` (`Lit`, `Unary(Neg)`, `Path`) | |
+| RangePatternBound | LITERAL_PAT / IDENT_PAT / PATH_PAT under RANGE_PAT | `Expr` (`Lit`, `Unary(Neg)`, `Path`) | |
 | ReferencePattern | REF_PAT | `PatKind::Ref(Pat, Pinnedness, Mutability)` | `&&` split into two |
 | StructPattern, StructPatternElements | RECORD_PAT, RECORD_PAT_FIELD_LIST | `PatKind::Struct(QSelf?, Path, Vec<PatField>, PatFieldsRest)` | |
 | StructPatternFields, StructPatternField | RECORD_PAT_FIELD | `PatField { ident, pat, is_shorthand }` | |

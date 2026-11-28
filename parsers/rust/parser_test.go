@@ -45,13 +45,23 @@ use c as «d»;`,
 		`fn f() { «'outer»: loop { break «'outer»; } }`,
 		`//@ edition:2021
 fn f<«'r#a»>(x: &«'r#a» u8) {}`,
+
+		// `'static` and `'_` are valid lifetimes; other reserved keywords are not.
+		`fn f<«'static», «'_»>() {}`,
+		`/*no expectations*/ type T = &§'fn u8;`,
+		`/*no expectations*/ type T = &§'async u8;`,
+		`/*no expectations*/ type T = &§'gen u8;`,
+		`//@ edition:2015
+type T = &«'async» u8;`,
+		`//@ edition:2021
+type T = &«'gen» u8;`,
 	}},
 	{rust.Fn, []string{
 		`«fn f() {}»`,
 		`«pub(crate) const async unsafe extern "C" fn f() {}»`,
 		`trait T { «fn f(&self);» «fn g() {}» }`,
-		`extern "C" { «safe fn f();» «unsafe fn g();» }`,
-		`impl S { «default fn f() {}» }`,
+		`extern "C" { «safe fn f();» «unsafe fn g();» «k#safe fn h();» }`,
+		`impl S { «default fn f() {}» «k#default fn g() {}» }`,
 
 		// In front of a block, `async`, `unsafe` and `const` start a block expression.
 		`«fn f() { «async fn g() {}» «unsafe fn h() {}» «const fn i() {}» async {}; unsafe {}; const {}; }»`,
@@ -70,6 +80,19 @@ fn f<«'r#a»>(x: &«'r#a» u8) {}`,
 
 		// `default` applies to functions without bodies in traits.
 		`trait X { «default fn f1();» «default fn f2() {}» }`,
+
+		// `const` cannot immediately precede `safe`, unless `async` or `gen` intervenes.
+		`«const async safe fn f() {}»`,
+		`const safe §«fn f() {}»`,
+
+		// Unforced `default` and `safe` do not start an item at statement start without a visibility.
+		`«fn f() { «pub default fn g() {}» «pub safe fn h() {}» «k#default fn i() {}» «k#safe fn j() {}» «final safe fn k() {}» «async safe fn l() {}» }»`,
+		`«fn f() { default §«fn g() {}» }»`,
+		`«fn f() { safe §«fn g() {}» }»`,
+		`/*no expectations*/ fn §k#union() {}`,
+		`/*no expectations*/ fn §k#default() {}`,
+		`/*no expectations*/ fn §k#pin() {}`,
+		`/*no expectations*/ fn §k#reuse() {}`,
 	}},
 	{rust.ParamList, []string{
 		`fn f«(x: u8, y: u8,)» {}`,
@@ -107,12 +130,20 @@ fn f<«'r#a»>(x: &«'r#a» u8) {}`,
 
 		// A named variadic parameter can precede others; later passes object.
 		`fn f2_3(«_: ...», «x: isize») {} extern { fn e_f1(«...»); fn e_f2(«...», «x: isize»); }`,
+
+		// Function pointer parameters accept `mut`, `&` and `&&` before a name or wildcard.
+		`type F = fn(«mut x: u8», «&y: &u8», «&&z: &&u8», «&_: u8», «&&_: u8»);`,
 	}},
 	{rust.SelfParam, []string{
 		`impl S { fn a(«self») {} fn b(«&self») {} fn c(«&mut self») {} fn d(«&'a self») {} fn e(«mut self») {} fn f(«self: Box<Self>») {} }`,
 
 		// A self parameter is valid syntax in a free function, with attributes and a type.
 		`fn f(«self») {} fn g(«&'a mut self») {} fn h(«mut self: u8») {} fn i(«#[attr] self») {}`,
+
+		// Function pointer types accept `mut self` and typed `self` as their first parameter.
+		`type A = fn(«mut self»); type B = fn(«self: u8», x: u8); type C = fn(«mut self: u8»);`,
+		`/*no expectations*/ type D = fn(a: u8, mut §self);`,
+		`/*no expectations*/ type E = fn(a: u8, self§: u8);`,
 	}},
 	{rust.RetType, []string{
 		`fn f() «-> u8» { 0 }`,
@@ -136,6 +167,11 @@ type E = dyn Fn() «-> &m!()»;`,
 		`unsafe «extern "C"» { }
 «extern» { }`,
 		`type F = «extern "system"» fn();`,
+		`«extern r"C"» fn f() {}`,
+
+		// ABI strings cannot carry a suffix.
+		`/*no expectations*/ extern §"C"x fn f() {}`,
+		`/*no expectations*/ extern §r"C"x fn f() {}`,
 	}},
 	{rust.Const, []string{
 		`«const X: u8 = 1;»
@@ -147,26 +183,29 @@ type E = dyn Fn() «-> &m!()»;`,
 		`«const X: u8;» «const C<T>: u32 = 0 where T: Copy;» trait T { «const D: u8 where u8: Copy;» }`,
 		`impl S { «const C<'a>: &'a () = &();» }`,
 
-		// `default` applies to constants and type aliases in traits and impls.
-		`trait T { «default const f: u8 = 0;» } impl T for Foo { «default const f: u8 = 0;» }`,
+		// `default` and `final` apply to constants.
+		`trait T { «default const f: u8 = 0;» «final const g: u8 = 1;» } impl T for Foo { «default const f: u8 = 0;» }`,
 	}},
 	{rust.Static, []string{
 		`«static X: u8 = 1;»
-«static mut Y: u8 = 1;»`,
+«static mut Y: u8 = 1;»
+«pub static Z: u8 = 1;»`,
 		`unsafe extern "C" { «safe static A: u8;» «unsafe static B: u8;» «static C: u8;» }`,
 
-		// A static can omit its value.
-		`«static X: u8;»`,
+		// A static can omit its value; unforced `safe` requires a visibility at statement start.
+		`«static X: u8;» fn f() { «pub safe static Y: u8 = 1;» }`,
+		`fn f() { safe §«static X: u8 = 1;» }`,
 	}},
 	{rust.TypeAlias, []string{
 		`«type A = u8;»
+«pub type P = u8;»
 «type B<T> where T: Copy = Vec<T>;»`,
 		`trait T { «type A;» «type B: Copy where Self: Sized;» «type C = u8;» }`,
 		`impl T for S { «type A = u8;» }`,
 
 		// Outside a trait, a type alias can still have bounds, which later passes reject.
 		`«type A: Ord;» «type B: Ord = u8;» «type C<T>: Ord where T: Copy = u8;»`,
-		`trait T { «default type T = Bar;» } impl T for Foo { «default type T = Bar;» }`,
+		`trait T { «default type T = Bar;» «final type U = u8;» } impl T for Foo { «default type T = Bar;» }`,
 		`trait X { «default type D;» «default type C: Ord;» }`,
 	}},
 	{rust.Struct, []string{
@@ -217,12 +256,13 @@ type E = dyn Fn() «-> &m!()»;`,
 		// `union` starts an item only in front of a name.
 		`fn f() { «union U { a: u8 }» union::g(); let union = 1; }`,
 
-		// `union` names a union, its lifetime and its field.
-		`fn f() { «union union<'union> { union: &'union union<'union>, }» }`,
+		// `union` names a union, its lifetime and its field; `k#union` is a keyword only.
+		`fn f() { «union union<'union> { union: &'union union<'union>, }» «k#union U { a: u8 }» }`,
 	}},
 	{rust.Trait, []string{
 		`«trait T {}»`,
 		`«pub unsafe auto trait T: Super where Self: Sized {}»`,
+		`«k#auto trait U {}»`,
 		`«const trait T {}»`,
 		`«trait A = B + C where Self: D;»
 «trait E = ;»`,
@@ -244,6 +284,9 @@ type E = dyn Fn() «-> &m!()»;`,
 		`«unsafe impl !Send for S {}»`,
 		`«const impl Trait for S {}»`,
 		`«default unsafe impl<T> Trait for T {}»`,
+		`«pub default impl Trait for S {}» «final impl S {}» «final impl Trait for S {}»`,
+		`/*no expectations*/ default impl S §{}`,
+		`/*no expectations*/ impl <§Self>::A {}`,
 		`«impl <T> S<T> {}»`,
 
 		// `<` after `impl` starts generic parameters only if the next tokens confirm it.
@@ -359,6 +402,10 @@ fn g() { macro_rules(); let macro_rules = 1; }`,
 		// In 2015, `try` is an identifier and can name a macro.
 		`//@ edition:2015
 «macro_rules! try { () => {} }» fn f() { try!(x); }`,
+
+		// `k#macro_rules` starts a definition and cannot invoke a macro.
+		`«k#macro_rules! m { () => {} }»`,
+		`/*no expectations*/ k#macro_rules! §{}`,
 	}},
 	{rust.MacroDef, []string{
 		`«macro m($x:expr) { $x }»`,
@@ -387,6 +434,10 @@ fn g() { macro_rules(); let macro_rules = 1; }`,
 		`macro_rules! m «{ «($x:expr)» => «{}»; }»`,
 		`#[attr«(a, b)»]
 fn f() {}`,
+
+		// Tokens inside a token tree are preserved verbatim, including forced-only keywords.
+		`m!«(&&x a::<T> 'fn 'static '_ k#union k#catch k#contract_requires k#contract_ensures)»;`,
+		`/*no expectations*/ fn f() { m!(§'r#a'b'); }`,
 	}},
 	{rust.Attr, []string{
 		`«#![allow(dead_code)]»
@@ -486,7 +537,11 @@ struct S«<T,>»;`,
 	}},
 	{rust.ConstParam, []string{
 		`fn f<«const N: usize», «const M: u8 = 3», «const L: i32 = -1», «const K: bool = { true }»>() {}`,
-		`struct A<«const N: i32 = i32::MAX»>;`,
+		`struct A<«const N: i32 = MAX», «const M: usize = Self», «const K: usize = const { 1 }»>;`,
+
+		// Path defaults in const parameters cannot contain `::`.
+		`struct A<«const N: i32 = i32»§::MAX>;`,
+		`/*no expectations*/ struct A<const N: i32 = §::MAX>;`,
 	}},
 	{rust.WhereClause, []string{
 		`fn f<T>() «where T: Copy,» {}`,
@@ -596,7 +651,8 @@ type U = A<«B», «&'a C», «[D]»>;`,
 		// A block, a literal or a negated literal is a constant; a path is a type.
 		`type T = A<«{ N }», «-1», N>;`,
 		`fn f<T: Tr<N = «1»>>() {}`,
-		`struct A<const N: i32 = «i32::MAX»>;`,
+		`struct A<const N: i32 = «MAX»>;`,
+		`type T = A<«const { 1 }»>;`,
 		`enum E { A = «1», B = «1 + 1» }`,
 		`struct S { x: u8 = «1» }`,
 		`type U = [u8; «4»];
@@ -617,10 +673,14 @@ fn f<T: Tr<«A: Copy», «B<'a> = u8», «C = 1»>>() {}`,
 type U = dyn FnMut«()»;`,
 		`fn f<F: Fn«(&u8,)»>() {}`,
 		`type F = Start«::(Middle)» -> (Middle)::End;`,
+
+		// Parenthesized generic arguments with `::` also appear in expression/pattern paths and method calls.
+		`fn f() { Fn«::(u8)»(); Fn«::(u8)» -> u8«()»; Foo«::(u8)»::bar(); x.foo«::(u8)»(); let Foo«::(u8)» = x; }`,
 	}},
 	{rust.ReturnTypeSyntax, []string{
 		`fn f<T: Tr<method«(..)»: Send>>() where T::method«(..)»: Send {}`,
 		`fn f<T: Tr<method«::(..)»: Send>>() {}`,
+		`fn f() { Foo«::(..)»; x.foo«::(..)»(); let Foo«::(..)» = x; }`,
 	}},
 	{rust.TypeAnchor, []string{
 		`type T = «<u8 as Tr>»::A;
@@ -691,23 +751,38 @@ type V = «fn(u8, ...)»;`,
 type U = Box<dyn for<'a> Fn(&'a u8)>;`,
 		`impl<T> «for<'a> Fn(&'a T)» {}`,
 		`type A = «for<'a> unsafe extern "C" fn(&'a ()) -> ()»; type B = Box<dyn for<'a> PartialEq<&'a i32>>;`,
+		`type C = dyn Fn() -> «for<'a> a::B<'a>»;`,
+
+		// Only function pointers and path types can follow `for<...>` in a type.
+		`/*no expectations*/ type T = for<'a> §&'a u8;`,
+		`/*no expectations*/ type T = for<'a> §!;`,
+		`/*no expectations*/ type T = for<'a> §(Tr<'a>);`,
+		`/*no expectations*/ type T = for<'a> §dyn Tr;`,
+		`/*no expectations*/ type T = for<'a> §<T as A>::B;`,
+		`/*no expectations*/ type T = for<'a> §for<'b> fn();`,
+		`/*no expectations*/ fn f() where for<'a> for<'b> §&'a &'b u8: Copy {}`,
 	}},
 	{rust.ImplTraitType, []string{
 		`fn f(x: «impl Copy») -> «impl Iterator<Item = u8> + 'static» { x }`,
 		`fn g() -> «impl Fn() -> u8» {}`,
 
 		// Without bounds, rejected after parsing.
-		`type E = «impl»; fn f(x: Box<dyn>) -> «impl» {}`,
+		`type E = «impl»; type F = &«impl»; fn f(x: Box<dyn>) -> «impl» { let _ = x as &«impl» + 1; }`,
+		`type F = &«impl» §+ Send;`,
 
 		// A bound list can start with `for`.
 		`fn f(x: «impl for<'a> Fn(&'a u8)») {} impl «impl for<'a> Fn(&'a u8)» {}`,
 
 		// `impl` with a single bound is a type wherever a type without bounds is expected.
-		`fn f(x: &«impl Tr», y: *const «impl Tr2») {}`,
+		`fn f(x: &«impl Tr», y: *const «impl Tr2», z: &«impl (Tr)», w: &«impl for<'a> Tr<'a>») {}`,
 	}},
 	{rust.DynTraitType, []string{
 		`type T = «dyn Tr + Send + 'static»;
-type U = &«dyn Fn(u8) -> u8»;`,
+type U = &«dyn Fn(u8) -> u8»;
+type E = &«dyn»;
+type G = &«dyn (Tr)»;
+type H = &«dyn for<'a> Tr<'a>»;`,
+		`type F = &«dyn» §+ Send;`,
 		`//@ edition:2015
 type V = Box<«dyn Tr»>;
 type W = Box<«Tr + Send»>;`,
@@ -1046,20 +1121,21 @@ fn g() «{ #![attr] let x = 1; x }»`,
 	}},
 	{rust.OffsetOfExpr, []string{
 		`fn f() { «k#offset_of(Foo, bar)»; «k#offset_of(Foo<u8>, a.b.0.1,)»; }`,
-		`fn f() { «#[a] k#offset_of(S, f)»; }`,
+		`fn f() { «#[a] k#offset_of(S, f)»; «k#offset_of(S, self.a)»; «k#offset_of(S, a.self)»; «k#offset_of(S, 0e1)»; «k#offset_of(S, 0.1e1)»; if x {} «k#offset_of(S, f)»; }`,
+		`/*no expectations*/ fn f() { k#offset_of(S, §0u8); }`,
 	}},
 	{rust.BlockExpr, []string{
 		`fn f() «{ «{}» «unsafe {}» «const {}» «async {}»; «async move {}»; «gen {}»; «async gen {}»; «try {}»; «'a: {}» }»`,
-		`fn f() «{ let x = «try bikeshed Option<u8> {}»; }»`,
-		`fn f() «{ «#[attr] {}» }»`,
+		`fn f() «{ let x = «try bikeshed Option<u8> {}»; let y = «try k#bikeshed u8 {}»; }»`,
+		`fn f() «{ «#[attr] {}» «#[a] unsafe {}» «#[b] const {}» «#[c] try {}» «#[d] 'l: {}» }»`,
 		`fn f() «{ «#[a] async {}»; }»`,
 		`fn f() «{ foo(«async move { 12 }») }»`,
 	}},
 	{rust.TryBlockModifier, []string{
-		`fn f() { «try» {}; «try bikeshed Option<u8>» {}; }`,
+		`fn f() { «try» {}; «try bikeshed Option<u8>» {}; «try k#bikeshed u8» {}; }`,
 	}},
 	{rust.IfExpr, []string{
-		`fn f() { «if a {}» «if b {} else {}» «if c {} else «if d {} else {}»» }`,
+		`fn f() { «if a {}» «if b {} else {}» «if c {} else «if d {} else {}»» «#[a] if e {}» }`,
 		`fn f() { let x = «if a { 1 } else { 2 }»; }`,
 
 		// The blocks of `if` and `else` cannot have inner attributes, unlike other blocks.
@@ -1087,8 +1163,8 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { «match x {}» let y = «match z { _ => 1 }»; }`,
 		`fn f() { «match S {}» {} }`,
 
-		// A block-like receiver keeps the attributes in front of it.
-		`fn f() { «#[a] match x {}».f(); }`,
+		// Attributes in front of a block-like receiver belong to the outermost postfix expression.
+		`fn f() { #[a] «match x {}».f(); «#[a] match x {}» }`,
 
 		// A block can be the scrutinee of a match.
 		`fn f() { «match { } { _ => () }»; «match { S {} } {}»; }`,
@@ -1121,7 +1197,7 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { match () { _ «if Test > Test{field: 0}» => (), _ «if let foo = bar» => () } }`,
 	}},
 	{rust.LoopExpr, []string{
-		`fn f() { «loop {}» «'a: loop { break 'a; }» }`,
+		`fn f() { «loop {}» «'a: loop { break 'a; }» «#[a] loop {}» }`,
 
 		// Loops are operands like any other inside parentheses.
 		`fn f() { foo(«loop {}»); Some(«loop { break; }»); }`,
@@ -1131,27 +1207,40 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { «loop { break 'a «'b: loop {}»; break «'c: loop {}»; }» }`,
 	}},
 	{rust.WhileExpr, []string{
-		`fn f() { «while a {}» «'b: while let Some(x) = y {}» «while c && let Some(d) = e {}» }`,
+		`fn f() { «while a {}» «'b: while let Some(x) = y {}» «while c && let Some(d) = e {}» «#[a] while d {}» }`,
 		`fn f() { «while x < S {}» {} }`,
 		`fn f() { «while { true } {}»; }`,
 		`fn f() { Some(«while true {}»); }`,
 	}},
 	{rust.ForExpr, []string{
-		`fn f() { «for x in y {}» «'a: for (b, c) in d.iter() {}» «for e in 0.. {}» }`,
+		`fn f() { «for x in y {}» «'a: for (b, c) in d.iter() {}» «for e in 0.. {}» «#[a] for z in w {}» }`,
 		`fn f() { «for x in S {}» {} }`,
 
 		// After `for`, `<` starts a closure binder only if generic parameters follow.
 		`fn f() { «for <T as Tr>::C in x {}» «for y in <T>::C {}» }`,
+		`/*no expectations*/ fn f() { for <§Self>::C §in x {} }`,
 		`fn f() { Some(«for _ in [1].into_iter() {}»); }`,
 	}},
 	{rust.Label, []string{
-		`fn f() { «'a:» loop {} «'b:» while x {} «'c:» for y in z {} «'d:» {} }`,
+		`fn f() { «'a:» loop {} «'b:» while x {} «'c:» for y in z {} «'d:» {} «'r#static:» loop {} }`,
+
+		// Reserved keywords (including `'static` and `'_`) cannot be labels.
+		`/*no expectations*/ fn f() { §'static: loop {} }`,
+		`/*no expectations*/ fn f() { §'_: loop {} }`,
+		`/*no expectations*/ fn f() { loop { break §'static; } }`,
+		`/*no expectations*/ fn f() { loop { continue §'_; } }`,
 	}},
 	{rust.ClosureExpr, []string{
 		`fn f() { «|| 1»; «|x| x + 1»; «|x: u8, y| -> u8 { x }»; «move || {}»; «async move |x| x»; }`,
 		`fn f() { «for<'a> |x: &'a u8| x»; «static || {}»; «const || {}»; }`,
 		`fn f() { «for <T> || {}»; «for<> || 1»; }`,
 		`fn f() { «async gen |x| x»; «async gen move || {}»; async gen {}; }`,
+
+		// `gen` can follow `for<...>` or `static`, and `const` needs `static` before a coroutine qualifier.
+		`fn f() { let _ = «for<'a> gen || 1»; let _ = «static gen || 1»; let _ = «const static gen || 1»; let _ = «const static async || 1»; }`,
+		`fn f() { let _ = const §«async || 1»; }`,
+		`fn f() { let _ = for<'a> const §«async || 1»; }`,
+		`fn f() { let _ = gen §«|| 1»; }`,
 		`fn f() { g(«|x| x», «|| {}»); h(&«|x| x»); }`,
 		`fn f() { let c = «|x| «|y| x + y»»; }`,
 
@@ -1195,9 +1284,16 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		// A jump without an operand is an operand of its own, even in a condition or an argument list.
 		`fn f() { let _x: bool = «return true»; g(«return»); while («return») { if («return») {} } }`,
 		`fn f() { «return while !x.get() { x.set(true); }»; }`,
+
+		// `<<` after an optional operand starts a nested qualified path; `become` and `k#offset_of` do not start one.
+		`fn f() { «return <<T as A>::B as C>::D»; «return #[a] become g()»; «return #[a] k#offset_of(S, a)»; }`,
+		`/*no expectations*/ fn f() { return << §1; }`,
+		`/*no expectations*/ fn f() { return §become g(); }`,
+		`/*no expectations*/ fn f() { return §k#offset_of(S, a); }`,
 	}},
 	{rust.BreakExpr, []string{
-		`fn f() { loop { «break»; «break 'a»; «break 1»; «break 'a 1»; } }`,
+		`fn f() { loop { «break»; «break 'a»; «break 1»; «break 'a 1»; «break <<T as A>::B as C>::D»; } }`,
+		`/*no expectations*/ fn f() { loop { break << §1; } }`,
 		`fn f() { loop { «break -1»; «break 'a (x)»; «break» + 1; «#[a] break -1»; «#[b] break 'c -1»; «break a + b»; } }`,
 
 		// In a condition, `break` takes no block.
@@ -1214,22 +1310,22 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { loop { «#[a] break»; «#[b] break 'c»; } }`,
 	}},
 	{rust.ContinueExpr, []string{
-		`fn f() { loop { «continue»; «continue 'a»; } }`,
+		`fn f() { loop { «continue»; «continue 'a»; «continue» << 1; } }`,
 		`fn f() { loop { «#[a] continue»; «#[b] continue 'c»; } }`,
 		`fn f() { loop { match («continue») { 1 => { }, _ => panic!("wat") } } }`,
 	}},
 	{rust.YieldExpr, []string{
-		`fn f() { «yield»; «yield 1»; let x = «yield»; }`,
+		`fn f() { «yield»; «yield 1»; let x = «yield»; «yield <<T as A>::B as C>::D»; }`,
 		`fn f() { «yield -1»; «yield» + 1; «#[a] yield -1»; «yield a + b»; }`,
 		`fn f() { «#[a] yield»; }`,
 	}},
 	{rust.YeetExpr, []string{
-		`fn f() { «do yeet»; «do yeet 1»; «do yeet -1»; «do yeet» + 1; yeet; }`,
-		`fn f() { «#[a] do yeet -1»; «do yeet a + b»; }`,
+		`fn f() { «do yeet»; «do yeet 1»; «do yeet -1»; «do yeet» + 1; yeet; «do k#yeet»; «do k#yeet 1»; }`,
+		`fn f() { «#[a] do yeet -1»; «do yeet a + b»; «do yeet <<T as A>::B as C>::D»; }`,
 		`fn f() { «#[a] do yeet»; }`,
 	}},
 	{rust.BecomeExpr, []string{
-		`fn f() { «become g()»; «become a + b»; }`,
+		`fn f() { «become g()»; «become a + b»; «become «become g()»»; «become k#offset_of(S, a)»; let _ = S { ..«become g()» }; if x {} «become h()»; }`,
 	}},
 	{rust.LetExpr, []string{
 		`fn f() { if «let Some(x) = y» {} while «let A = b» && «let C = d» {} }`,
@@ -1273,8 +1369,9 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { «-..5»; «!..5»; «*..5»; «-..» + 1; «-..5 + 1»; «-..» = 3; }`,
 	}},
 	{rust.RefExpr, []string{
-		`fn f() { «&a»; «&mut b»; «&raw const c»; «&raw mut d»; «&«&e»»; «&mut «&f»»; }`,
+		`fn f() { «&a»; «&mut b»; «&raw const c»; «&raw mut d»; «&k#raw const c»; «&k#raw mut d»; «&«&e»»; «&mut «&f»»; }`,
 		`fn f() { «#[a] &b»; «#[a] &mut c»; «#[a] &raw const d»; «#[a] &raw mut e»; }`,
+		`/*no expectations*/ fn f() { let §k#raw = 1; }`,
 
 		// `raw` is a weak keyword.
 		`fn f() { let raw = 1; «&raw»; }`,
@@ -1284,6 +1381,10 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// An `&&` that cannot be an operator is two borrows.
 		`fn f() { a && «&b»; «&«&c»»; a&&«&b»; }`,
+
+		// After a path, `&&` is an operator, even after `union` at the start of a statement,
+		// where a name would start a union item.
+		`fn f() { union && x; union && «&y»; }`,
 
 		// `&raw` followed by a field is a borrow of the field of `raw`.
 		`fn f() { let _ = «&raw.0»; let _ = «&mut «&f()»»; }`,
@@ -1312,6 +1413,10 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		// Glued operators stay glued where the parser accepts them.
 		`fn f() { «x = «y >= z»»; «v = «w >> 1»»; }`,
 		`fn f() { «a - -b»; «a << «b + c»»; ««a & b» == c»; «a | «b ^ «c & d»»»; ««a && b» || «c && d»»; }`,
+
+		// `&&` and `<<` after a path are operators, even after `union` at the start of a
+		// statement, where a name would start a union item.
+		`fn f() { «union && x»; «union << 1»; }`,
 
 		// Inside an expression, a block-like expression is an operand like any other.
 		`fn f() { let y = «if a {1} else {2} - 1»; }`,
@@ -1357,6 +1462,12 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// A parenthesized type ends a cast like any other.
 		`fn f() { «3 as (usize)» * 3; «3 as usize» + 3; }`,
+
+		// After a type path in a cast, `<<` splits to start generic arguments, not a shift.
+		`fn f() { «x as Box<<T as Tr>::A>»; «x as Box<u8>» << 1; «x as (u8)» << 1; «x as !» << 1; }`,
+		`/*no expectations*/ fn f() { let _ = x as T << §1; }`,
+		`/*no expectations*/ fn f() { let _ = x as *const u8 << §1; }`,
+		`/*no expectations*/ fn f() { let _ = x as fn() -> u8 << §1; }`,
 	}},
 	{rust.RangeExpr, []string{
 		`fn f() { «a..b»; «c..»; «..d»; «..»; «e..=f»; «..=g»; }`,
@@ -1414,12 +1525,20 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// In destructuring assignments, `..` is a range expression.
 		`fn f() { (b, a, «..») = (a, b); (_) = «..»; Some(«..») = Some(0); [a, «..», b] = [1, «..», 2]; }`,
+
+		// `<<` after `..` starts a nested qualified path; `become` and `k#offset_of` do not end a range.
+		`fn f() { let _ = «a..<<T as A>::B as C>::D»; }`,
+		`/*no expectations*/ fn f() { let _ = a.. << §1; }`,
+		`/*no expectations*/ fn f() { let _ = 0..§become g(); }`,
+		`/*no expectations*/ fn f() { let _ = 0..=§become g(); }`,
+		`/*no expectations*/ fn f() { let _ = 0..§k#offset_of(S, a); }`,
 	}},
 	{rust.MethodCallExpr, []string{
-		`fn f() { «a.b()»; «c.d::<u8>(1, 2)»; ««e.f()».g()»; «h.0.i()»; }`,
+		`fn f() { «a.b()»; «c.d::<u8>(1, 2)»; ««e.f()».g()»; «h.0.i()»; «x.foo::(u8)()»; «x.foo::(..)()»; }`,
+		`/*no expectations*/ fn f() { x.foo::(u8) §-> u8(); }`,
 
-		// Attributes belong to the outermost expression.
-		`fn f() { «#[a] x.y()»; }`,
+		// Attributes belong to the outermost expression, including on block-like receivers.
+		`fn f() { «#[a] x.y()»; «#[a] match x {}.f()»; «#[a] {}.f()»; «#[a] m! {}.f()»; }`,
 
 		// Block-like statements continue with `.`.
 		`fn f() { «if a {} else {}.b()»; «match c {}.d()»; }`,
@@ -1433,8 +1552,13 @@ fn g() «{ #![attr] let x = 1; x }»`,
 	{rust.FieldExpr, []string{
 		`fn f() { «a.b»; ««c.d».e»; «f.0»; ««g.0».1»; «h().i»; «self.j»; }`,
 
-		// A float after a dot is split into tuple fields.
-		`fn f() { ««x.0».1» = 2; «««y.1».2».3»; }`,
+		// A float after a dot is split into tuple fields, including unsigned exponents; suffixes are rejected.
+		`fn f() { ««x.0».1» = 2; «««y.1».2».3»; «x.0e1»; ««x.0».1e1»; }`,
+		`/*no expectations*/ fn f() { let _ = x.§0u8; }`,
+		`/*no expectations*/ fn f() { let _ = x.§0e+1; }`,
+		`/*no expectations*/ fn f() { let _ = x.§0.1f32; }`,
+		`/*no expectations*/ fn f() { let _ = S { §0u8: 1 }; }`,
+		`/*no expectations*/ fn f() { let _ = S { §0e1: 1 }; }`,
 
 		// In 2015, `await` is a field.
 		`//@ edition:2015
@@ -1461,11 +1585,11 @@ fn f() { «x.await»; }`,
 
 		// Attributes in an operand belong to its outermost expression.
 		`fn f() { («#[a] lhs?» + #[b] rhs.await) }`,
-		`fn f() { #[A] { «#[B] bar!()?» } #[C] &() }`,
+		`fn f() { #[A] { «#[B] bar!()?» } #[C] &(); «#[D] {}?» }`,
 	}},
 	{rust.CallExpr, []string{
 		`fn f() { «a()»; «b(1, 2,)»; ««c()»()»; «d::e::<u8>()»; «(f)()»; «g.0()»; }`,
-		`fn f() { «#[attr] g()»; }`,
+		`fn f() { «#[attr] g()»; let _ = «#[a] if x {}()»; }`,
 
 		// A field that holds a closure is called through parentheses.
 		`fn f() { «(a.b)()»; c.d(); }`,
@@ -1479,7 +1603,7 @@ fn f() { «x.await»; }`,
 	}},
 	{rust.IndexExpr, []string{
 		`fn f() { «a[0]»; ««b[1]»[2]»; «c.d[e..f]»; }`,
-		`fn f() { «#[attr] x[0]»; }`,
+		`fn f() { «#[attr] x[0]»; let _ = «#[a] match x {}[0]»; }`,
 
 		// Indexing binds tighter than prefix operators.
 		`fn f() { -«x[0]»; &«y[1]»; «z()[2]»; }`,

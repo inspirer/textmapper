@@ -1680,6 +1680,16 @@ func (n MethodCallExpr) GenericArgList() (GenericArgList, bool) {
 	return GenericArgList{child}, child.IsValid()
 }
 
+func (n MethodCallExpr) ParenthesizedArgList() (ParenthesizedArgList, bool) {
+	child := n.Child(selector.ParenthesizedArgList)
+	return ParenthesizedArgList{child}, child.IsValid()
+}
+
+func (n MethodCallExpr) ReturnTypeSyntax() (ReturnTypeSyntax, bool) {
+	child := n.Child(selector.ReturnTypeSyntax)
+	return ReturnTypeSyntax{child}, child.IsValid()
+}
+
 func (n MethodCallExpr) ArgList() ArgList {
 	child := n.Child(selector.ArgList)
 	return ArgList{child}

@@ -207,6 +207,9 @@ var lexerTests = []struct {
 	{token.YEET_KW, []string{"do «yeet»"}},
 
 	// Forced-only keywords.
+	{token.CATCH_KW, []string{"«k#catch» catch"}},
+	{token.CONTRACT_ENSURES_KW, []string{"«k#contract_ensures» contract_ensures"}},
+	{token.CONTRACT_REQUIRES_KW, []string{"«k#contract_requires» contract_requires"}},
 	{token.DEREF_KW, []string{"«k#deref»(x) deref", "/*no expectations*/ //@ edition:2018\nk#deref"}},
 	{token.FIELD_OF_KW, []string{"«k#field_of»(S, f)"}},
 	{token.OFFSET_OF_KW, []string{"«k#offset_of»(S, f)"}},
@@ -347,9 +350,20 @@ func TestLexer(t *testing.T) {
 	seen := map[token.Type]bool{
 		token.WHITESPACE: true,
 		// Produced by the parser and the token stream, not by the lexer.
-		token.ERROR:        true,
-		token.TURBOFISH:    true,
-		token.RESOLVESHIFT: true,
+		token.ERROR:                 true,
+		token.TURBOFISH:             true,
+		token.FORCED_AUTO_KW:        true,
+		token.FORCED_BIKESHED_KW:    true,
+		token.FORCED_DEFAULT_KW:     true,
+		token.FORCED_MACRO_RULES_KW: true,
+		token.FORCED_RAW_KW:         true,
+		token.FORCED_SAFE_KW:        true,
+		token.FORCED_UNION_KW:       true,
+		token.FORCED_YEET_KW:        true,
+		token.LIFETIME_KW:           true,
+		token.SUFFIXED_INT:          true,
+		token.SUFFIXED_STRING:       true,
+		token.RESOLVESHIFT:          true,
 	}
 	for _, tc := range lexerTests {
 		seen[tc.tok] = true
@@ -406,7 +420,8 @@ var sequenceTests = []struct {
 	{`'a'b 'c`, `CHAR LIFETIME_IDENT`},
 	{`'ab'cd`, `INVALID_TOKEN IDENT`},
 	{`'ab+'`, `LIFETIME_IDENT PLUS INVALID_TOKEN`},
-	{`'r#a'`, `LIFETIME_IDENT INVALID_TOKEN`},
+	{`'r#a'`, `INVALID_TOKEN INVALID_TOKEN`},
+	{`'r#a'b'`, `INVALID_TOKEN CHAR`},
 	{`'\x41''\u{41}'`, `CHAR CHAR`},
 	{`"a""b"`, `STRING STRING`},
 	{`r#"a"#"b"`, `STRING STRING`},
@@ -470,6 +485,7 @@ var sequenceTests = []struct {
 	// A carriage return in the block must be followed by a line feed.
 	{"---\r\na\r\n---\r\n", `FRONTMATTER`},
 	{"---\na\rb\n---\n", `MINUS MINUS MINUS IDENT IDENT MINUS MINUS MINUS`},
+	{"---\na\n---\r", `MINUS MINUS MINUS IDENT MINUS MINUS MINUS`},
 }
 
 func TestTokenSequences(t *testing.T) {

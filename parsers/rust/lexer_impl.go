@@ -270,7 +270,11 @@ func frontmatterEnd(src string, fence, n, body int) (int, bool) {
 	if strings.HasPrefix(rest, "-") {
 		return 0, false // the closing fence is longer than the opening one
 	}
-	rest = strings.TrimSuffix(strings.TrimSuffix(rest, "\n"), "\r")
+	if strings.HasSuffix(rest, "\r\n") {
+		rest = rest[:len(rest)-2]
+	} else {
+		rest = strings.TrimSuffix(rest, "\n")
+	}
 	for i := 0; i < len(rest); i++ {
 		if !isHorizontalWhitespace(rest[i]) {
 			return 0, false
@@ -302,7 +306,7 @@ func (l *Lexer) rawLifetime() token.Type {
 		l.rewind(l.tokenOffset + 2)
 		return token.LIFETIME_IDENT
 	}
-	if cannotBeRaw(l.source[l.tokenOffset+3 : l.offset]) {
+	if l.ch == '\'' || cannotBeRaw(l.source[l.tokenOffset+3:l.offset]) {
 		return token.INVALID_TOKEN
 	}
 	return token.LIFETIME_IDENT

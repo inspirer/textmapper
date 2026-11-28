@@ -75,7 +75,7 @@ const (
 	MatchArmList   // (AnyAttr)* arms=(MatchArm | SyntaxProblem)*
 	MatchExpr      // (AnyAttr)* Expr MatchArmList
 	MatchGuard     // condition=Expr
-	MethodCallExpr // (AnyAttr)* receiver=Expr NameRef GenericArgList? ArgList
+	MethodCallExpr // (AnyAttr)* receiver=Expr NameRef GenericArgList? ParenthesizedArgList? ReturnTypeSyntax? ArgList
 	Module         // (AnyAttr)* Visibility? Name ItemList?
 	MutRestriction // VisibilityInner
 	Name
