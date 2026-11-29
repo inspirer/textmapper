@@ -328,7 +328,7 @@ resolveShift:
 
 :: parser
 
-%input Module, TypeSnippet, ExpressionSnippet, NamespaceNameSnippet;
+%input Module, Script, TypeSnippet, ExpressionSnippet, NamespaceNameSnippet;
 
 %inject MultiLineComment -> MultiLineComment;
 %inject SingleLineComment -> SingleLineComment;
@@ -1401,6 +1401,18 @@ ClassStaticBlockBody -> Body:
 
 Module -> File:
     ModuleBodyopt ;
+
+# Scripts have no imports or exports, and await is an identifier at their top level.
+Script -> File:
+    ScriptItemList? ;
+
+ScriptItemList:
+    ScriptItem
+  | ScriptItemList ScriptItem
+;
+
+ScriptItem -> ModuleItem /* interface */:
+    StatementListItem<~Yield, ~Await> ;
 
 ModuleBody:
     ModuleItemList ;

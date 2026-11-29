@@ -41,19 +41,23 @@ const (
 )
 
 func (p *Parser) ParseModule(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 0, 9477, stream)
+	return p.parse(ctx, 0, 9483, stream)
+}
+
+func (p *Parser) ParseScript(ctx context.Context, stream *TokenStream) error {
+	return p.parse(ctx, 1, 9484, stream)
 }
 
 func (p *Parser) ParseTypeSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 1, 9478, stream)
+	return p.parse(ctx, 2, 9485, stream)
 }
 
 func (p *Parser) ParseExpressionSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 2, 9479, stream)
+	return p.parse(ctx, 3, 9486, stream)
 }
 
 func (p *Parser) ParseNamespaceNameSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 3, 9480, stream)
+	return p.parse(ctx, 4, 9487, stream)
 }
 
 const errSymbol = 2
@@ -150,73 +154,73 @@ func gotoState(state int16, symbol int32) int16 {
 
 func lookaheadRule(ctx context.Context, stream *TokenStream, next symbol, rule int32, s *session) (sym int32, err error) {
 	switch rule {
-	case 5505:
+	case 5510:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 4, 9468, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 5, 9474, s); ok {
 			sym = 806 /* lookahead_StartOfArrowFunction */
 		} else {
 			sym = 188 /* lookahead_notStartOfArrowFunction */
 		}
 		return
-	case 5506:
+	case 5511:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 8, 9472, s); ok {
-			sym = 898 /* lookahead_StartOfTypeImport */
+		if ok, err = lookahead(ctx, stream, next, 9, 9478, s); ok {
+			sym = 901 /* lookahead_StartOfTypeImport */
 		} else {
-			sym = 899 /* lookahead_notStartOfTypeImport */
+			sym = 902 /* lookahead_notStartOfTypeImport */
 		}
 		return
-	case 5507:
+	case 5512:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 5, 9469, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 6, 9475, s); ok {
 			sym = 377 /* lookahead_StartOfParametrizedCall */
 		} else {
 			sym = 347 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
-	case 5508:
+	case 5513:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 9, 9473, s); ok {
-			sym = 966 /* lookahead_StartOfIs */
+		if ok, err = lookahead(ctx, stream, next, 10, 9479, s); ok {
+			sym = 969 /* lookahead_StartOfIs */
 		} else {
-			sym = 968 /* lookahead_notStartOfIs */
+			sym = 971 /* lookahead_notStartOfIs */
 		}
 		return
-	case 5509:
+	case 5514:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 11, 9475, s); ok {
-			sym = 1004 /* lookahead_StartOfMappedType */
+		if ok, err = lookahead(ctx, stream, next, 12, 9481, s); ok {
+			sym = 1007 /* lookahead_StartOfMappedType */
 		} else {
-			sym = 994 /* lookahead_notStartOfMappedType */
+			sym = 997 /* lookahead_notStartOfMappedType */
 		}
 		return
-	case 5510:
+	case 5515:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 10, 9474, s); ok {
-			sym = 1036 /* lookahead_StartOfFunctionType */
+		if ok, err = lookahead(ctx, stream, next, 11, 9480, s); ok {
+			sym = 1039 /* lookahead_StartOfFunctionType */
 		} else {
-			sym = 987 /* lookahead_notStartOfFunctionType */
+			sym = 990 /* lookahead_notStartOfFunctionType */
 		}
 		return
-	case 5511:
+	case 5516:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 12, 9476, s); ok {
-			sym = 1008 /* lookahead_StartOfTupleElementName */
+		if ok, err = lookahead(ctx, stream, next, 13, 9482, s); ok {
+			sym = 1011 /* lookahead_StartOfTupleElementName */
 		} else {
-			sym = 1009 /* lookahead_notStartOfTupleElementName */
+			sym = 1012 /* lookahead_notStartOfTupleElementName */
 		}
 		return
-	case 5512:
+	case 5517:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 7, 9471, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 8, 9477, s); ok {
 			sym = 867 /* lookahead_StartOfExtendsTypeRef */
 		} else {
 			sym = 868 /* lookahead_notStartOfExtendsTypeRef */
 		}
 		return
-	case 5513:
+	case 5518:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 6, 9470, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 7, 9476, s); ok {
 			sym = 376 /* lookahead_StartLParen */
 		} else {
 			sym = 378 /* lookahead_notStartLParen */
@@ -230,63 +234,63 @@ func AtStartOfArrowFunction(ctx context.Context, stream *TokenStream, next symbo
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfArrowFunction, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 4, 9468, s)
+	return lookahead(ctx, stream, next, 5, 9474, s)
 }
 
 func AtStartOfParametrizedCall(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfParametrizedCall, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 5, 9469, s)
+	return lookahead(ctx, stream, next, 6, 9475, s)
 }
 
 func AtStartLParen(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartLParen, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 6, 9470, s)
+	return lookahead(ctx, stream, next, 7, 9476, s)
 }
 
 func AtStartOfExtendsTypeRef(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfExtendsTypeRef, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 7, 9471, s)
+	return lookahead(ctx, stream, next, 8, 9477, s)
 }
 
 func AtStartOfTypeImport(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfTypeImport, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 8, 9472, s)
+	return lookahead(ctx, stream, next, 9, 9478, s)
 }
 
 func AtStartOfIs(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfIs, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 9, 9473, s)
+	return lookahead(ctx, stream, next, 10, 9479, s)
 }
 
 func AtStartOfFunctionType(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfFunctionType, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 10, 9474, s)
+	return lookahead(ctx, stream, next, 11, 9480, s)
 }
 
 func AtStartOfMappedType(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfMappedType, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 11, 9475, s)
+	return lookahead(ctx, stream, next, 12, 9481, s)
 }
 
 func AtStartOfTupleElementName(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfTupleElementName, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 12, 9476, s)
+	return lookahead(ctx, stream, next, 13, 9482, s)
 }
 
 func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int16, s *session) (bool, error) {
@@ -598,215 +602,215 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 4424: // AsyncArrowFunction_In : 'async' .afterAsync .noLineBreak lookahead_StartOfArrowFunction ArrowParameters .noLineBreak '=>' AsyncConciseBody_In
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4703: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause .noLineBreak AssertClause ';'
+	case 4708: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4704: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause ';'
+	case 4709: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 4720: // ImportRequireDeclaration : 'export' 'import' lookahead_notStartOfTypeImport BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';'
+	case 4725: // ImportRequireDeclaration : 'export' 'import' lookahead_notStartOfTypeImport BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';'
 		p.listener(TsExport, stack[len(stack)-10].sym.offset, stack[len(stack)-10].sym.endoffset)
-	case 4735: // NamedImport : 'type' IdentifierNameRef
+	case 4740: // NamedImport : 'type' IdentifierNameRef
 		p.listener(TsTypeOnly, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4736: // NamedImport : IdentifierNameRef
+	case 4741: // NamedImport : IdentifierNameRef
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4738: // NamedImport : 'type' IdentifierNameRef 'as' ImportedBinding
+	case 4743: // NamedImport : 'type' IdentifierNameRef 'as' ImportedBinding
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 4739: // NamedImport : 'type' 'as' ImportedBinding
+	case 4744: // NamedImport : 'type' 'as' ImportedBinding
 		p.listener(TsTypeOnly, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4743: // ExportDeclaration : 'export' 'type' '*' 'as' ImportedBinding FromClause .noLineBreak AssertClause ';'
+	case 4748: // ExportDeclaration : 'export' 'type' '*' 'as' ImportedBinding FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-7].sym.offset, stack[len(stack)-7].sym.endoffset)
-	case 4744: // ExportDeclaration : 'export' 'type' '*' 'as' ImportedBinding FromClause ';'
+	case 4749: // ExportDeclaration : 'export' 'type' '*' 'as' ImportedBinding FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4745: // ExportDeclaration : 'export' 'type' '*' FromClause .noLineBreak AssertClause ';'
+	case 4750: // ExportDeclaration : 'export' 'type' '*' FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4746: // ExportDeclaration : 'export' 'type' '*' FromClause ';'
+	case 4751: // ExportDeclaration : 'export' 'type' '*' FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 4751: // ExportDeclaration : 'export' 'type' ExportClause FromClause .noLineBreak AssertClause ';'
+	case 4756: // ExportDeclaration : 'export' 'type' ExportClause FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4752: // ExportDeclaration : 'export' 'type' ExportClause FromClause ';'
+	case 4757: // ExportDeclaration : 'export' 'type' ExportClause FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 4755: // ExportDeclaration : 'export' 'type' ExportClause ';'
+	case 4760: // ExportDeclaration : 'export' 'type' ExportClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4771: // ExportElement : 'type' IdentifierNameRef
+	case 4776: // ExportElement : 'type' IdentifierNameRef
 		p.listener(TsTypeOnly, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4772: // ExportElement : IdentifierNameRef
+	case 4777: // ExportElement : IdentifierNameRef
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4774: // ExportElement : 'type' IdentifierNameRef 'as' IdentifierNameDecl
+	case 4779: // ExportElement : 'type' IdentifierNameRef 'as' IdentifierNameDecl
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 4775: // ExportElement : 'type' 'as' IdentifierNameDecl
+	case 4780: // ExportElement : 'type' 'as' IdentifierNameDecl
 		p.listener(TsTypeOnly, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4780: // DecoratorMemberExpression : DecoratorMemberExpression '.' IdentifierName
+	case 4785: // DecoratorMemberExpression : DecoratorMemberExpression '.' IdentifierName
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4893: // TypePredicate : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
+	case 4898: // TypePredicate : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
 		p.listener(ReferenceIdent, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 4895: // TypePredicate_NoQuest : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
+	case 4900: // TypePredicate_NoQuest : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
 		p.listener(ReferenceIdent, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 4897: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this' 'is' Type
+	case 4902: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this' 'is' Type
 		p.listener(This, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4898: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this'
+	case 4903: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4899: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies 'is' Type
+	case 4904: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies 'is' Type
 		p.listener(ReferenceIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4900: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies
+	case 4905: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4935: // TypeOperator : 'infer' IdentifierName
+	case 4940: // TypeOperator : 'infer' IdentifierName
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4940: // TypeOperator_NoQuest : 'infer' IdentifierName
+	case 4945: // TypeOperator_NoQuest : 'infer' IdentifierName
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4991: // TypeName : NamespaceName '.' IdentifierReference_WithDefault
+	case 4996: // TypeName : NamespaceName '.' IdentifierReference_WithDefault
 		p.listener(TsNamespaceName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5092: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName '?' ':' Type
+	case 5097: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName '?' ':' Type
 		p.listener(TsRestType, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5093: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName ':' Type
+	case 5098: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName ':' Type
 		p.listener(TsRestType, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5121: // FunctionType : TypeParameters FunctionTypeParameterList '=>' Type
+	case 5126: // FunctionType : TypeParameters FunctionTypeParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5122: // FunctionType : FunctionTypeParameterList '=>' Type
+	case 5127: // FunctionType : FunctionTypeParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5123: // FunctionType_NoQuest : TypeParameters FunctionTypeParameterList '=>' Type_NoQuest
+	case 5128: // FunctionType_NoQuest : TypeParameters FunctionTypeParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5124: // FunctionType_NoQuest : FunctionTypeParameterList '=>' Type_NoQuest
+	case 5129: // FunctionType_NoQuest : FunctionTypeParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5125: // ConstructorType : 'abstract' 'new' TypeParameters ParameterList '=>' Type
+	case 5130: // ConstructorType : 'abstract' 'new' TypeParameters ParameterList '=>' Type
 		p.listener(TsAbstract, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5126: // ConstructorType : 'abstract' 'new' ParameterList '=>' Type
+	case 5131: // ConstructorType : 'abstract' 'new' ParameterList '=>' Type
 		p.listener(TsAbstract, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5127: // ConstructorType : 'new' TypeParameters ParameterList '=>' Type
+	case 5132: // ConstructorType : 'new' TypeParameters ParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5128: // ConstructorType : 'new' ParameterList '=>' Type
+	case 5133: // ConstructorType : 'new' ParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5129: // ConstructorType_NoQuest : 'abstract' 'new' TypeParameters ParameterList '=>' Type_NoQuest
+	case 5134: // ConstructorType_NoQuest : 'abstract' 'new' TypeParameters ParameterList '=>' Type_NoQuest
 		p.listener(TsAbstract, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5130: // ConstructorType_NoQuest : 'abstract' 'new' ParameterList '=>' Type_NoQuest
+	case 5135: // ConstructorType_NoQuest : 'abstract' 'new' ParameterList '=>' Type_NoQuest
 		p.listener(TsAbstract, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5131: // ConstructorType_NoQuest : 'new' TypeParameters ParameterList '=>' Type_NoQuest
+	case 5136: // ConstructorType_NoQuest : 'new' TypeParameters ParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5132: // ConstructorType_NoQuest : 'new' ParameterList '=>' Type_NoQuest
+	case 5137: // ConstructorType_NoQuest : 'new' ParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5136: // ImportTypeStart : 'typeof' 'import' '(' Type ')'
+	case 5141: // ImportTypeStart : 'typeof' 'import' '(' Type ')'
 		p.listener(TsTypeOf, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5149: // PropertySignature : Modifiers 'new' '?' TypeAnnotation
+	case 5154: // PropertySignature : Modifiers 'new' '?' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5150: // PropertySignature : Modifiers 'new' '?'
+	case 5155: // PropertySignature : Modifiers 'new' '?'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5151: // PropertySignature : Modifiers 'new' TypeAnnotation
+	case 5156: // PropertySignature : Modifiers 'new' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5152: // PropertySignature : Modifiers 'new'
+	case 5157: // PropertySignature : Modifiers 'new'
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5153: // PropertySignature : 'new' '?' TypeAnnotation
+	case 5158: // PropertySignature : 'new' '?' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5154: // PropertySignature : 'new' '?'
+	case 5159: // PropertySignature : 'new' '?'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5155: // PropertySignature : 'new' TypeAnnotation
+	case 5160: // PropertySignature : 'new' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5156: // PropertySignature : 'new'
+	case 5161: // PropertySignature : 'new'
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5202: // Parameter : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5207: // Parameter : Modifiers BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5203: // Parameter : Modifiers BindingIdentifier '?'
+	case 5208: // Parameter : Modifiers BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5206: // Parameter : BindingIdentifier '?' TypeAnnotation
+	case 5211: // Parameter : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5207: // Parameter : BindingIdentifier '?'
+	case 5212: // Parameter : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5210: // Parameter : Modifiers BindingPattern '?' TypeAnnotation
+	case 5215: // Parameter : Modifiers BindingPattern '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5211: // Parameter : Modifiers BindingPattern '?'
+	case 5216: // Parameter : Modifiers BindingPattern '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5214: // Parameter : BindingPattern '?' TypeAnnotation
+	case 5219: // Parameter : BindingPattern '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5215: // Parameter : BindingPattern '?'
+	case 5220: // Parameter : BindingPattern '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5232: // Parameter_Await : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5237: // Parameter_Await : Modifiers BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5233: // Parameter_Await : Modifiers BindingIdentifier '?'
+	case 5238: // Parameter_Await : Modifiers BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5236: // Parameter_Await : BindingIdentifier '?' TypeAnnotation
+	case 5241: // Parameter_Await : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5237: // Parameter_Await : BindingIdentifier '?'
+	case 5242: // Parameter_Await : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5240: // Parameter_Await : Modifiers BindingPattern_Await '?' TypeAnnotation
+	case 5245: // Parameter_Await : Modifiers BindingPattern_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5241: // Parameter_Await : Modifiers BindingPattern_Await '?'
+	case 5246: // Parameter_Await : Modifiers BindingPattern_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5244: // Parameter_Await : BindingPattern_Await '?' TypeAnnotation
+	case 5249: // Parameter_Await : BindingPattern_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5245: // Parameter_Await : BindingPattern_Await '?'
+	case 5250: // Parameter_Await : BindingPattern_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5262: // Parameter_Yield : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5267: // Parameter_Yield : Modifiers BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5263: // Parameter_Yield : Modifiers BindingIdentifier '?'
+	case 5268: // Parameter_Yield : Modifiers BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5266: // Parameter_Yield : BindingIdentifier '?' TypeAnnotation
+	case 5271: // Parameter_Yield : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5267: // Parameter_Yield : BindingIdentifier '?'
+	case 5272: // Parameter_Yield : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5270: // Parameter_Yield : Modifiers BindingPattern_Yield '?' TypeAnnotation
+	case 5275: // Parameter_Yield : Modifiers BindingPattern_Yield '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5271: // Parameter_Yield : Modifiers BindingPattern_Yield '?'
+	case 5276: // Parameter_Yield : Modifiers BindingPattern_Yield '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5274: // Parameter_Yield : BindingPattern_Yield '?' TypeAnnotation
+	case 5279: // Parameter_Yield : BindingPattern_Yield '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5275: // Parameter_Yield : BindingPattern_Yield '?'
+	case 5280: // Parameter_Yield : BindingPattern_Yield '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5292: // Parameter_Yield_Await : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5297: // Parameter_Yield_Await : Modifiers BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5293: // Parameter_Yield_Await : Modifiers BindingIdentifier '?'
+	case 5298: // Parameter_Yield_Await : Modifiers BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5296: // Parameter_Yield_Await : BindingIdentifier '?' TypeAnnotation
+	case 5301: // Parameter_Yield_Await : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5297: // Parameter_Yield_Await : BindingIdentifier '?'
+	case 5302: // Parameter_Yield_Await : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5300: // Parameter_Yield_Await : Modifiers BindingPattern_Yield_Await '?' TypeAnnotation
+	case 5305: // Parameter_Yield_Await : Modifiers BindingPattern_Yield_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5301: // Parameter_Yield_Await : Modifiers BindingPattern_Yield_Await '?'
+	case 5306: // Parameter_Yield_Await : Modifiers BindingPattern_Yield_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5304: // Parameter_Yield_Await : BindingPattern_Yield_Await '?' TypeAnnotation
+	case 5309: // Parameter_Yield_Await : BindingPattern_Yield_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5305: // Parameter_Yield_Await : BindingPattern_Yield_Await '?'
+	case 5310: // Parameter_Yield_Await : BindingPattern_Yield_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5333: // IndexSignature : Modifiers '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5338: // IndexSignature : Modifiers '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5334: // IndexSignature : '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5339: // IndexSignature : '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5335: // IndexSignature_WithDeclare : Modifiers_WithDeclare '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5340: // IndexSignature_WithDeclare : Modifiers_WithDeclare '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5336: // IndexSignature_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5341: // IndexSignature_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5341: // MethodSignature : Modifiers 'new' '?' FormalParameters
+	case 5346: // MethodSignature : Modifiers 'new' '?' FormalParameters
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5342: // MethodSignature : 'new' '?' FormalParameters
+	case 5347: // MethodSignature : 'new' '?' FormalParameters
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5352: // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
+	case 5357: // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 		p.listener(TsConst, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5379: // AmbientVariableDeclaration : 'var' AmbientBindingList ';'
+	case 5384: // AmbientVariableDeclaration : 'var' AmbientBindingList ';'
 		p.listener(Var, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5380: // AmbientVariableDeclaration : 'let' AmbientBindingList ';'
+	case 5385: // AmbientVariableDeclaration : 'let' AmbientBindingList ';'
 		p.listener(Let, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5381: // AmbientVariableDeclaration : 'const' AmbientBindingList ';'
+	case 5386: // AmbientVariableDeclaration : 'const' AmbientBindingList ';'
 		p.listener(Const, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5395: // AmbientEnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
+	case 5400: // AmbientEnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 		p.listener(TsConst, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5423: // AmbientModuleDeclaration : 'module' StringLiteral AmbientModuleBody
+	case 5428: // AmbientModuleDeclaration : 'module' StringLiteral AmbientModuleBody
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5424: // AmbientModuleDeclaration : 'module' StringLiteral ';'
+	case 5429: // AmbientModuleDeclaration : 'module' StringLiteral ';'
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5505:
+	case 5510:
 		var ok bool
 		if ok, err = AtStartOfArrowFunction(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 806 /* lookahead_StartOfArrowFunction */
@@ -814,15 +818,15 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 188 /* lookahead_notStartOfArrowFunction */
 		}
 		return
-	case 5506:
+	case 5511:
 		var ok bool
 		if ok, err = AtStartOfTypeImport(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 898 /* lookahead_StartOfTypeImport */
+			lhs.sym.symbol = 901 /* lookahead_StartOfTypeImport */
 		} else {
-			lhs.sym.symbol = 899 /* lookahead_notStartOfTypeImport */
+			lhs.sym.symbol = 902 /* lookahead_notStartOfTypeImport */
 		}
 		return
-	case 5507:
+	case 5512:
 		var ok bool
 		if ok, err = AtStartOfParametrizedCall(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 377 /* lookahead_StartOfParametrizedCall */
@@ -830,39 +834,39 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 347 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
-	case 5508:
+	case 5513:
 		var ok bool
 		if ok, err = AtStartOfIs(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 966 /* lookahead_StartOfIs */
+			lhs.sym.symbol = 969 /* lookahead_StartOfIs */
 		} else {
-			lhs.sym.symbol = 968 /* lookahead_notStartOfIs */
+			lhs.sym.symbol = 971 /* lookahead_notStartOfIs */
 		}
 		return
-	case 5509:
+	case 5514:
 		var ok bool
 		if ok, err = AtStartOfMappedType(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1004 /* lookahead_StartOfMappedType */
+			lhs.sym.symbol = 1007 /* lookahead_StartOfMappedType */
 		} else {
-			lhs.sym.symbol = 994 /* lookahead_notStartOfMappedType */
+			lhs.sym.symbol = 997 /* lookahead_notStartOfMappedType */
 		}
 		return
-	case 5510:
+	case 5515:
 		var ok bool
 		if ok, err = AtStartOfFunctionType(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1036 /* lookahead_StartOfFunctionType */
+			lhs.sym.symbol = 1039 /* lookahead_StartOfFunctionType */
 		} else {
-			lhs.sym.symbol = 987 /* lookahead_notStartOfFunctionType */
+			lhs.sym.symbol = 990 /* lookahead_notStartOfFunctionType */
 		}
 		return
-	case 5511:
+	case 5516:
 		var ok bool
 		if ok, err = AtStartOfTupleElementName(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1008 /* lookahead_StartOfTupleElementName */
+			lhs.sym.symbol = 1011 /* lookahead_StartOfTupleElementName */
 		} else {
-			lhs.sym.symbol = 1009 /* lookahead_notStartOfTupleElementName */
+			lhs.sym.symbol = 1012 /* lookahead_notStartOfTupleElementName */
 		}
 		return
-	case 5512:
+	case 5517:
 		var ok bool
 		if ok, err = AtStartOfExtendsTypeRef(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 867 /* lookahead_StartOfExtendsTypeRef */
@@ -870,7 +874,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 868 /* lookahead_notStartOfExtendsTypeRef */
 		}
 		return
-	case 5513:
+	case 5518:
 		var ok bool
 		if ok, err = AtStartLParen(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 376 /* lookahead_StartLParen */

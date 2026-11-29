@@ -2,6 +2,7 @@
 %}
 
 %start Module
+%start Script
 %start TypeSnippet
 %start ExpressionSnippet
 %start NamespaceNameSnippet
@@ -7064,6 +7065,20 @@ ClassStaticBlockBody :
 
 Module :
   ModuleBodyopt
+;
+
+Script :
+  ScriptItemList
+| %empty
+;
+
+ScriptItemList :
+  ScriptItem
+| ScriptItemList ScriptItem
+;
+
+ScriptItem :
+  StatementListItem
 ;
 
 ModuleBody :

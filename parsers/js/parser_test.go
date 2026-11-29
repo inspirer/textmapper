@@ -27,6 +27,7 @@ var parseTests = []struct {
 		`var a = 5;  «/* abc */»`,
 	}},
 	{js.Javascript, js.IdentExpr, []string{
+		`/*asscript*/ «await»(«x»);`,
 		`«a» = «a» + 5;`,
 		`«a».foo = «a»[5];`,
 		`«let» = 5;`,
@@ -544,6 +545,7 @@ var parseTests = []struct {
 		`«for (a of b);»`,
 		`async function f() { «for await (a of b);» }`,
 		`«for await (a of b);»`,
+		`/*asscript*/ async function f() { «for await (a of b);» }`,
 	}},
 	{js.Javascript, js.ForOfStmtWithVar, []string{
 		`«for (var {name:[name]} of b);»`,
@@ -851,6 +853,9 @@ var parseTests = []struct {
 		`export default «await f()»;`,
 		`export const x = «await f()»;`,
 		`if (a) { «await b»; }`,
+
+		// In scripts, await is an identifier outside of async functions.
+		`/*asscript*/ var await = 1; await + 1; async function f() { «await x» }`,
 	}},
 	{js.Javascript, js.Class, []string{
 		`«class A {}»`,
@@ -1749,6 +1754,10 @@ var parseTests = []struct {
 		// await is a keyword at the top level of a module.
 		`«await §= 1;»`,
 
+		// Scripts have no imports, and await is an identifier at their top level.
+		`/*asscript*/ «import x §from "x";»`,
+		`/*asscript*/ «await §main();»`,
+
 		// Parenthesized expressions
 		`a = («5+»§)`,
 		`a = («a.b[10].»§)`,
@@ -1852,6 +1861,8 @@ func TestParser(t *testing.T) {
 				err = p.ParseTypeSnippet(ctx, &s)
 			case strings.Contains(input, "/*asexpr*/"):
 				err = p.ParseExpressionSnippet(ctx, &s)
+			case strings.Contains(input, "/*asscript*/"):
+				err = p.ParseScript(ctx, &s)
 			default:
 				err = p.ParseModule(ctx, &s)
 			}
