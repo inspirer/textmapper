@@ -1529,6 +1529,19 @@ PrimaryExpression_Await_NoAsync_NoLet :
 | lookahead_notStartOfArrowFunction JSXFragment_Await
 ;
 
+PrimaryExpression_Await_NoFuncClass :
+  THIS
+| IdentifierReference_Await
+| Literal
+| ArrayLiteral_Await
+| ObjectLiteral_Await
+| REGULAREXPRESSIONLITERAL
+| TemplateLiteral_Await
+| lookahead_notStartOfArrowFunction Parenthesized_Await
+| lookahead_notStartOfArrowFunction JSXElement_Await
+| lookahead_notStartOfArrowFunction JSXFragment_Await
+;
+
 PrimaryExpression_Await_NoLet :
   THIS
 | IdentifierReference_Await_NoLet
@@ -2245,6 +2258,18 @@ MemberExpression_Await_NoAsync_NoLet :
 | NEW MemberExpression_Await Arguments_Await
 ;
 
+MemberExpression_Await_NoFuncClass :
+  PrimaryExpression_Await_NoFuncClass
+| MemberExpression_Await_NoFuncClass LBRACK Expression_In_Await RBRACK
+| MemberExpression_Await_NoFuncClass DOT IdentifierNameRef
+| MemberExpression_Await_NoFuncClass DOT ClassPrivateRef
+| MemberExpression_Await_NoFuncClass TemplateLiteral_Await
+| MemberExpression_Await_NoFuncClass /*.noLineBreak*/ EXCL
+| SuperProperty_Await
+| MetaProperty
+| NEW MemberExpression_Await Arguments_Await
+;
+
 MemberExpression_Await_NoLet :
   PrimaryExpression_Await_NoLet
 | MemberExpression_Await_NoLet LBRACK Expression_In_Await RBRACK
@@ -2600,6 +2625,11 @@ NewExpression_Await_NoAsync_NoLet :
 | NEW NewExpression_Await
 ;
 
+NewExpression_Await_NoFuncClass :
+  MemberExpression_Await_NoFuncClass lookahead_notStartOfParametrizedCall
+| NEW NewExpression_Await
+;
+
 NewExpression_Await_NoLet :
   MemberExpression_Await_NoLet lookahead_notStartOfParametrizedCall
 | NEW NewExpression_Await
@@ -2727,6 +2757,20 @@ CallExpression_Await :
 | IMPORT DOT ClassPrivateRef
 | CallExpression_Await /*.noLineBreak*/ EXCL
 | CallExpression_Await TemplateLiteral_Await
+;
+
+CallExpression_Await_NoFuncClass :
+  MemberExpression_Await_NoFuncClass Arguments_Await
+| SuperCall_Await
+| IMPORT Arguments_Await
+| CallExpression_Await_NoFuncClass Arguments_Await
+| CallExpression_Await_NoFuncClass LBRACK Expression_In_Await RBRACK
+| CallExpression_Await_NoFuncClass DOT IdentifierNameRef
+| CallExpression_Await_NoFuncClass DOT ClassPrivateRef
+| IMPORT DOT IdentifierNameRef
+| IMPORT DOT ClassPrivateRef
+| CallExpression_Await_NoFuncClass /*.noLineBreak*/ EXCL
+| CallExpression_Await_NoFuncClass TemplateLiteral_Await
 ;
 
 CallExpression_Await_NoLet :
@@ -3085,6 +3129,12 @@ OptionalLHS_Await :
 | OptionalExpression_Await
 ;
 
+OptionalLHS_Await_NoFuncClass :
+  MemberExpression_Await_NoFuncClass
+| CallExpression_Await_NoFuncClass
+| OptionalExpression_Await_NoFuncClass
+;
+
 OptionalLHS_Await_NoLet :
   MemberExpression_Await_NoLet
 | CallExpression_Await_NoLet
@@ -3213,6 +3263,20 @@ OptionalExpression_Await :
 | OptionalExpression_Await Arguments_Await
 | OptionalExpression_Await /*.noLineBreak*/ EXCL
 | OptionalExpression_Await TemplateLiteral_Await
+;
+
+OptionalExpression_Await_NoFuncClass :
+  OptionalLHS_Await_NoFuncClass QUESTDOT LBRACK Expression_In_Await RBRACK
+| OptionalLHS_Await_NoFuncClass QUESTDOT IdentifierNameRef
+| OptionalLHS_Await_NoFuncClass QUESTDOT ClassPrivateRef
+| OptionalLHS_Await_NoFuncClass QUESTDOT Arguments_Await
+| OptionalLHS_Await_NoFuncClass QUESTDOT TemplateLiteral_Await
+| OptionalExpression_Await_NoFuncClass LBRACK Expression_In_Await RBRACK
+| OptionalExpression_Await_NoFuncClass DOT IdentifierNameRef
+| OptionalExpression_Await_NoFuncClass DOT ClassPrivateRef
+| OptionalExpression_Await_NoFuncClass Arguments_Await
+| OptionalExpression_Await_NoFuncClass /*.noLineBreak*/ EXCL
+| OptionalExpression_Await_NoFuncClass TemplateLiteral_Await
 ;
 
 OptionalExpression_Await_NoLet :
@@ -3471,6 +3535,12 @@ LeftHandSideExpression_Await_NoAsync_NoLet :
 | OptionalExpression_Await_NoLet lookahead_notStartOfParametrizedCall
 ;
 
+LeftHandSideExpression_Await_NoFuncClass :
+  NewExpression_Await_NoFuncClass
+| CallExpression_Await_NoFuncClass lookahead_notStartOfParametrizedCall
+| OptionalExpression_Await_NoFuncClass lookahead_notStartOfParametrizedCall
+;
+
 LeftHandSideExpression_Await_NoLet :
   NewExpression_Await_NoLet
 | CallExpression_Await_NoLet lookahead_notStartOfParametrizedCall
@@ -3603,6 +3673,14 @@ UpdateExpression_Await :
   LeftHandSideExpression_Await
 | LeftHandSideExpression_Await /*.noLineBreak*/ PLUSPLUS
 | LeftHandSideExpression_Await /*.noLineBreak*/ MINUSMINUS
+| PLUSPLUS UnaryExpression_Await
+| MINUSMINUS UnaryExpression_Await
+;
+
+UpdateExpression_Await_NoFuncClass :
+  LeftHandSideExpression_Await_NoFuncClass
+| LeftHandSideExpression_Await_NoFuncClass /*.noLineBreak*/ PLUSPLUS
+| LeftHandSideExpression_Await_NoFuncClass /*.noLineBreak*/ MINUSMINUS
 | PLUSPLUS UnaryExpression_Await
 | MINUSMINUS UnaryExpression_Await
 ;
@@ -3749,6 +3827,19 @@ UnaryExpression :
 
 UnaryExpression_Await :
   UpdateExpression_Await
+| DELETE UnaryExpression_Await
+| VOID UnaryExpression_Await
+| TYPEOF UnaryExpression_Await
+| PLUS UnaryExpression_Await
+| MINUS UnaryExpression_Await
+| TILDE UnaryExpression_Await
+| EXCL UnaryExpression_Await
+| AwaitExpression
+| lookahead_notStartOfArrowFunction LT Type GT UnaryExpression_Await
+;
+
+UnaryExpression_Await_NoFuncClass :
+  UpdateExpression_Await_NoFuncClass
 | DELETE UnaryExpression_Await
 | VOID UnaryExpression_Await
 | TYPEOF UnaryExpression_Await
@@ -4152,6 +4243,38 @@ BinaryExpression_In_Await :
 | BinaryExpression_In_Await ANDAND BinaryExpression_In_Await
 | BinaryExpression_In_Await OROR BinaryExpression_In_Await
 | BinaryExpression_In_Await QUESTQUEST BinaryExpression_In_Await
+;
+
+BinaryExpression_In_Await_NoFuncClass :
+  UnaryExpression_Await_NoFuncClass
+| BinaryExpression_In_Await_NoFuncClass PLUS BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass MINUS BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass LTLT BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass GTGT BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass GTGTGT BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass MULT BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass DIV BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass REM BinaryExpression_In_Await
+| UpdateExpression_Await_NoFuncClass MULTMULT BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass LT BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass GT BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass LTASSIGN BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass GTASSIGN BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass INSTANCEOF BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass IN BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass /*.noLineBreak*/ AS Type_NoQuest
+| BinaryExpression_In_Await_NoFuncClass /*.noLineBreak*/ AS CONST
+| BinaryExpression_In_Await_NoFuncClass SATISFIES Type_NoQuest
+| BinaryExpression_In_Await_NoFuncClass ASSIGNASSIGN BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass EXCLASSIGN BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass ASSIGNASSIGNASSIGN BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass EXCLASSIGNASSIGN BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass AND BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass XOR BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass OR BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass ANDAND BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass OROR BinaryExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass QUESTQUEST BinaryExpression_In_Await
 ;
 
 BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies :
@@ -4735,6 +4858,11 @@ ConditionalExpression_In_Await :
 | BinaryExpression_In_Await QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
 ;
 
+ConditionalExpression_In_Await_NoFuncClass :
+  BinaryExpression_In_Await_NoFuncClass
+| BinaryExpression_In_Await_NoFuncClass QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
+;
+
 ConditionalExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies :
   BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies
 | BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
@@ -4877,6 +5005,14 @@ AssignmentExpression_In_Await :
 | AsyncArrowFunction_In
 | LeftHandSideExpression_Await ASSIGN AssignmentExpression_In_Await
 | LeftHandSideExpression_Await AssignmentOperator AssignmentExpression_In_Await
+;
+
+AssignmentExpression_In_Await_NoFuncClass :
+  ConditionalExpression_In_Await_NoFuncClass
+| ArrowFunction_In
+| AsyncArrowFunction_In
+| LeftHandSideExpression_Await_NoFuncClass ASSIGN AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_NoFuncClass AssignmentOperator AssignmentExpression_In_Await
 ;
 
 AssignmentExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies :
@@ -6943,7 +7079,7 @@ ModuleItem :
   ImportDeclaration
 | ImportRequireDeclaration
 | ExportDeclaration
-| StatementListItem
+| StatementListItem_Await
 ;
 
 ImportDeclaration :
@@ -7059,14 +7195,14 @@ ExportDeclaration :
 | EXPORT ExportClause FromClause SEMICOLON
 | EXPORT TYPE ExportClause SEMICOLON
 | EXPORT ExportClause SEMICOLON
-| EXPORT VariableStatement
-| Modifiers EXPORT Declaration
-| EXPORT Declaration
+| EXPORT VariableStatement_Await
+| Modifiers EXPORT Declaration_Await
+| EXPORT Declaration_Await
 | EXPORT DEFAULT HoistableDeclaration
-| Modifiers EXPORT DEFAULT ClassDeclaration
-| EXPORT DEFAULT ClassDeclaration
-| EXPORT DEFAULT AssignmentExpression_In_NoFuncClass SEMICOLON
-| EXPORT ASSIGN AssignmentExpression_In_NoFuncClass SEMICOLON
+| Modifiers EXPORT DEFAULT ClassDeclaration_Await
+| EXPORT DEFAULT ClassDeclaration_Await
+| EXPORT DEFAULT AssignmentExpression_In_Await_NoFuncClass SEMICOLON
+| EXPORT ASSIGN AssignmentExpression_In_Await_NoFuncClass SEMICOLON
 | EXPORT AS NAMESPACE BindingIdentifier SEMICOLON
 ;
 

@@ -1414,7 +1414,7 @@ ModuleItem -> ModuleItem /* interface */:
     ImportDeclaration
   | ImportRequireDeclaration
   | ExportDeclaration
-  | StatementListItem<~Yield, ~Await>
+  | StatementListItem<~Yield, +Await>
 ;
 
 ImportDeclaration -> ImportDecl:
@@ -1480,12 +1480,12 @@ ExportDeclaration -> ModuleItem /* interface */:
     'export' ('type' -> TsTypeOnly)? '*' ('as' ImportedBinding)? FromClause (.noLineBreak AssertClause)? ';'  -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause FromClause (.noLineBreak AssertClause)? ';'                 -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause ';'                                                         -> ExportDecl
-  | 'export' VariableStatement<~Yield, ~Await>                                                                -> ExportDecl
-  | Modifiers? 'export' Declaration<~Yield, ~Await>                                                           -> ExportDecl
+  | 'export' VariableStatement<~Yield, +Await>                                                                -> ExportDecl
+  | Modifiers? 'export' Declaration<~Yield, +Await>                                                           -> ExportDecl
   | 'export' 'default' HoistableDeclaration                                                                   -> ExportDefault
-  | Modifiers? 'export' 'default' ClassDeclaration<~Yield, ~Await>                                            -> ExportDefault
-  | 'export' 'default' AssignmentExpression<+In, ~Yield, ~Await, +NoFuncClass> ';'                            -> ExportDefault
-  | 'export' '=' AssignmentExpression<+In, ~Yield, ~Await, +NoFuncClass> ';'                                  -> TsExportAssignment
+  | Modifiers? 'export' 'default' ClassDeclaration<~Yield, +Await>                                            -> ExportDefault
+  | 'export' 'default' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                            -> ExportDefault
+  | 'export' '=' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                                  -> TsExportAssignment
   | 'export' 'as' 'namespace' BindingIdentifier ';'                                                           -> TsNamespaceExportDecl
 ;
 

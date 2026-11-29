@@ -543,6 +543,7 @@ var parseTests = []struct {
 	{js.Javascript, js.ForOfStmt, []string{
 		`«for (a of b);»`,
 		`async function f() { «for await (a of b);» }`,
+		`«for await (a of b);»`,
 	}},
 	{js.Javascript, js.ForOfStmtWithVar, []string{
 		`«for (var {name:[name]} of b);»`,
@@ -842,7 +843,14 @@ var parseTests = []struct {
 		   return b + 1;
 		 }`,
 		`var f = async v => «await go()»
-		 await + 1`,
+		 «await + 1»`,
+
+		// Modules allow await at the top level.
+		`«await main()»;`,
+		`const {a} = «await import('a')», b = «await «await c»»;`,
+		`export default «await f()»;`,
+		`export const x = «await f()»;`,
+		`if (a) { «await b»; }`,
 	}},
 	{js.Javascript, js.Class, []string{
 		`«class A {}»`,
@@ -1738,6 +1746,9 @@ var parseTests = []struct {
 
 	// Error Recovery
 	{js.Javascript, js.SyntaxProblem, []string{
+		// await is a keyword at the top level of a module.
+		`«await §= 1;»`,
+
 		// Parenthesized expressions
 		`a = («5+»§)`,
 		`a = («a.b[10].»§)`,
