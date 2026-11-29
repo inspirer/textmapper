@@ -237,7 +237,7 @@ var parseTests = []struct {
 		`«super.me»();`,
 		`«foo?.foo.bar»();`,
 		`«foo?.foo.#bar»();`,
-		`««import.meta».bar»();`,
+		`«import.meta.bar»();`,
 	}},
 	{js.Javascript, js.OptionalPropertyAccess, []string{
 		`«foo?.foo»();`,
@@ -259,6 +259,13 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.NewTarget, []string{
 		`«new.target»;`,
+	}},
+	{js.Javascript, js.ImportMeta, []string{
+		`«import.meta»;`,
+		`x = «import.meta».url; new «import.meta».ctor();`,
+
+		// Phase imports call import.defer and import.source.
+		`«import.defer»("x"); «import.source»("y");`,
 	}},
 	{js.Javascript, js.CallExpr, []string{
 		`«a()»;`,
@@ -344,6 +351,11 @@ var parseTests = []struct {
 		`if («1 >= 1» && «1 <= 1» && a instanceof Window) alert('true');`,
 	}},
 	{js.Javascript, js.InExpr, []string{
+		// Private names can be tested with in (and only there in expressions).
+		`class A { #x; m(o) { return «#x in o» && ««#x in o» in p»; } }`,
+		`class A { #x; m(o) { return «#x in o» < 1; } }`,
+		// Precedence makes this invalid; it is left to a later pass.
+		`class A { #x; m(o) { return 1 + «#x in o»; } }`,
 		`«1 in {}»;`,
 	}},
 	{js.Javascript, js.InstanceOfExpr, []string{
@@ -432,6 +444,18 @@ var parseTests = []struct {
 		`«let a = 5;»`,
 		`«let [a] = [5];»`,
 		`«const {b: [c]} = a;»`,
+
+		// using declares resources disposed at the end of the block.
+		`«using a = f(), b = g();»`,
+		`async function f() { «await using a = g();» }`,
+		`«await using a = g();»`,
+		`/*no expectations*/ using(a); using = 1; using[0]; using.x; await using;`,
+
+		// No line break may follow using (nor separate await from using).
+		`/*no expectations*/ using
+		 a = 1; using
+		 .x; using
+		 in x;`,
 	}},
 	{js.Javascript, js.LexicalBinding, []string{
 		`let «a»;`,
@@ -474,6 +498,9 @@ var parseTests = []struct {
 	{js.Javascript, js.BindingRestElement, []string{
 		`let [x, «...rest»] = y;`,
 		`let [«...oth»] = y;`,
+		`let [«...[a, «...b»]»] = y;`,
+		`function f([«...{length}»], ...[«...c»]) {}`,
+		`for (const [«...[x]»] of y) {}`,
 	}},
 	{js.Javascript, js.EmptyStmt, []string{
 		`«;»`,
@@ -492,6 +519,10 @@ var parseTests = []struct {
 		`«if (a in b); else continue;»`,
 		`«if (a in b); else «if (true) a(); else b();»»`,
 		`«if (a in b) {«if(a);»} else continue;»`,
+
+		// Function declarations in branches (non-strict code only).
+		`«if (a) function f() {} else function g() {}»`,
+		`«if (a) b; else function g() {}»`,
 	}},
 	{js.Javascript, js.DoWhileStmt, []string{
 		`«do {} while(a < 5);»`,
@@ -526,6 +557,19 @@ var parseTests = []struct {
 		`for («let» a in b) continue;`,
 		`for («let» a of b);`,
 		`declare «let» a = 5;`,
+	}},
+	{js.Javascript, js.Using, []string{
+		`«using» a = f();`,
+		`for («using» a of b);`,
+		`for («using» a = f(); ;);`,
+		`/*no expectations*/ for (using of b);`,
+	}},
+	{js.Javascript, js.AwaitUsing, []string{
+		`«await using» a = f();`,
+		`for await («await using» a of b);`,
+		`for await («await using» of of b);`,
+		`/*no expectations*/ await using; await using
+		 .x;`,
 	}},
 	{js.Javascript, js.Const, []string{
 		`for («const» a in b) continue; for (var a in b) continue;`,
@@ -941,6 +985,14 @@ var parseTests = []struct {
 		`«import aaa from './aaa'»`,
 		`«import aaa, {t} from './aaa'»`,
 		`«import aaa, * as oth from './aaa'»`,
+
+		// Import phases: defer evaluation, or import the source of a module.
+		`«import defer * as ns from "x";» «import source s from "y";»`,
+		`«import defer from "x";» «import source, {a} from "y";»`,
+	}},
+	{js.Javascript, js.ImportPhase, []string{
+		`import «defer» * as ns from "x"; import «source» s from "y";`,
+		`/*no expectations*/ import defer from "x"; import source from "y";`,
 	}},
 	{js.Javascript, js.NameSpaceImport, []string{
 		`import «* as aaa» from './aaa'`,
@@ -953,6 +1005,9 @@ var parseTests = []struct {
 	{js.Javascript, js.ImportSpec, []string{
 		`import {«q»,«o»,} from './aaa'`,
 		`import aaa, {«t as b»} from './aaa'`,
+
+		// Exported names can be strings (but they must be renamed on import).
+		`import {«"☿" as a», «default as b»} from './aaa'`,
 	}},
 	{js.Javascript, js.ModuleSpec, []string{
 		`import «'./aaa'»`,
@@ -962,6 +1017,11 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.AssertClause, []string{
 		`import json from "./foo.json" «assert { type: "json" }»;`,
+		`import json from "./foo.json" «with { type: "json" }»;`,
+		`import "./foo.css" «with {}»;`,
+		`export * from "x" «with { type: "json" }»;`,
+		`import json from "./foo.json"
+		 «with { type: "json" }»;`,
 		`export { val } from './foo.js' «assert { type: "javascript" }»;`,
 		`/*no expectations*/
          let assert = 0;
@@ -978,6 +1038,7 @@ var parseTests = []struct {
 		`«export * from "aa/bb"»`,
 		`«export * as ns from "foo";»`,      // TS
 		`«export type * as ns from "foo";»`, // TS
+		`«export * as default from "foo";» «export * as "a b" from "foo";» «export * as class from "foo";»`,
 		`«export {} from "aa/bb"»`,
 		`«export type {} from "aa/bb"»`, // TS
 		`«export {a, b as c} from "aa/bb"»`,
@@ -1005,9 +1066,9 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.ExportSpec, []string{
 		`export {«a as b», «c», }`,
+		`export {«a as "☿"», «b as default»}`,
+		`export {«"☿"», «"a" as b», «"c" as "d"», «default»} from "x"`,
 	}},
-
-	// TODO: https://github.com/tc39/proposal-template-literal-revision (ES '18)
 
 	// JS next: https://tc39.github.io/proposal-object-rest-spread/
 	{js.Javascript, js.SpreadProperty, []string{
@@ -1175,9 +1236,14 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.DecoratorExpr, []string{
 		`«@a» «@b.c» class C {};`,
+
+		// A parenthesized decorator can be any expression; private names can end a path.
+		`«@(a[0])» «@(yield)» class C { «@C.#x» m() {} }`,
+		`x = «@(f())» class {};`,
 	}},
 	{js.Javascript, js.DecoratorCall, []string{
 		`«@foo()» «@foo.bar()» class C {};`,
+		`class C { static #d() {} «@C.#d(1)» m() {} }`,
 	}},
 
 	// Typescript
@@ -1600,6 +1666,10 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsDynamicImport, []string{
 		`const foo = «import('foo')»;`,
+
+		// A specifier and optional options, without spread.
+		`«import('foo', { with: { type: "json" } },)»; «import(a,)»;`,
+
 		`async function getFoo(): Promise<Foo> {
     		const foo = await «import('./foo')»;
     		return foo;
@@ -1774,6 +1844,11 @@ var parseTests = []struct {
 	{js.Javascript, js.SyntaxProblem, []string{
 		// await is a keyword at the top level of a module.
 		`«await §= 1;»`,
+
+		// import() takes a specifier and optional options, without spread.
+		`«import(§);»`,
+		`«import(§...a);»`,
+		`«import(a, b, §c);»`,
 
 		// Scripts have no imports, and await is an identifier at their top level.
 		`/*asscript*/ «import x §from "x";»`,

@@ -42,6 +42,7 @@ func (n AsyncGeneratorMethod) JsNode() *Node      { return n.Node }
 func (n AsyncMethod) JsNode() *Node               { return n.Node }
 func (n Await) JsNode() *Node                     { return n.Node }
 func (n AwaitExpr) JsNode() *Node                 { return n.Node }
+func (n AwaitUsing) JsNode() *Node                { return n.Node }
 func (n BindingRestElement) JsNode() *Node        { return n.Node }
 func (n BitwiseAND) JsNode() *Node                { return n.Node }
 func (n BitwiseOR) JsNode() *Node                 { return n.Node }
@@ -101,6 +102,8 @@ func (n Getter) JsNode() *Node                    { return n.Node }
 func (n IdentExpr) JsNode() *Node                 { return n.Node }
 func (n IfStmt) JsNode() *Node                    { return n.Node }
 func (n ImportDecl) JsNode() *Node                { return n.Node }
+func (n ImportMeta) JsNode() *Node                { return n.Node }
+func (n ImportPhase) JsNode() *Node               { return n.Node }
 func (n ImportSpec) JsNode() *Node                { return n.Node }
 func (n InExpr) JsNode() *Node                    { return n.Node }
 func (n IndexAccess) JsNode() *Node               { return n.Node }
@@ -267,6 +270,7 @@ func (n TsUnionType) JsNode() *Node               { return n.Node }
 func (n TsUniqueType) JsNode() *Node              { return n.Node }
 func (n TsVarianceModifier) JsNode() *Node        { return n.Node }
 func (n UnaryExpr) JsNode() *Node                 { return n.Node }
+func (n Using) JsNode() *Node                     { return n.Node }
 func (n Var) JsNode() *Node                       { return n.Node }
 func (n VarDecl) JsNode() *Node                   { return n.Node }
 func (n VarStmt) JsNode() *Node                   { return n.Node }
@@ -417,6 +421,7 @@ func (ExponentiationExpr) exprNode()       {}
 func (FuncExpr) exprNode()                 {}
 func (GeneratorExpr) exprNode()            {}
 func (IdentExpr) exprNode()                {}
+func (ImportMeta) exprNode()               {}
 func (InExpr) exprNode()                   {}
 func (IndexAccess) exprNode()              {}
 func (InstanceOfExpr) exprNode()           {}
@@ -691,6 +696,7 @@ func (ForOfStmt) stmtNode()        {}
 func (ForOfStmtWithVar) stmtNode() {}
 func (ForStmt) stmtNode()          {}
 func (ForStmtWithVar) stmtNode()   {}
+func (Func) stmtNode()             {}
 func (IfStmt) stmtNode()           {}
 func (LabelledStmt) stmtNode()     {}
 func (ReturnStmt) stmtNode()       {}
@@ -949,7 +955,7 @@ type ArrayPattern struct {
 	*Node
 }
 
-var selectorArrayPatternList = selector.OneOf(js.AdditiveExpr, js.ArrayLiteral, js.ArrowFunc, js.AssignmentExpr, js.AsyncArrowFunc, js.AsyncFuncExpr, js.AsyncGeneratorExpression, js.AwaitExpr, js.BitwiseAND, js.BitwiseOR, js.BitwiseXOR, js.CallExpr, js.ClassExpr, js.CoalesceExpr, js.CommaExpr, js.ConditionalExpr, js.ElementBinding, js.EqualityExpr, js.ExponentiationExpr, js.FuncExpr, js.GeneratorExpr, js.IdentExpr, js.InExpr, js.IndexAccess, js.InstanceOfExpr, js.JSXElement, js.JSXFragment, js.Literal, js.LogicalAND, js.LogicalOR, js.MultiplicativeExpr, js.NewExpr, js.NewTarget, js.NoElement, js.NotExpr, js.ObjectLiteral, js.OptionalCallExpr, js.OptionalIndexAccess, js.OptionalPropertyAccess, js.OptionalTaggedTemplate, js.Parenthesized, js.PostDec, js.PostInc, js.PreDec, js.PreInc, js.PropertyAccess, js.Regexp, js.RelationalExpr, js.ShiftExpr, js.SingleNameBinding, js.SpreadElement, js.SuperExpr, js.SyntaxProblem, js.TaggedTemplate, js.TemplateLiteral, js.ThisExpr, js.TsAsConstExpr, js.TsAsExpr, js.TsCastExpr, js.TsDynamicImport, js.TsNonNull, js.TsSatisfiesExpr, js.UnaryExpr, js.Yield)
+var selectorArrayPatternList = selector.OneOf(js.AdditiveExpr, js.ArrayLiteral, js.ArrowFunc, js.AssignmentExpr, js.AsyncArrowFunc, js.AsyncFuncExpr, js.AsyncGeneratorExpression, js.AwaitExpr, js.BitwiseAND, js.BitwiseOR, js.BitwiseXOR, js.CallExpr, js.ClassExpr, js.CoalesceExpr, js.CommaExpr, js.ConditionalExpr, js.ElementBinding, js.EqualityExpr, js.ExponentiationExpr, js.FuncExpr, js.GeneratorExpr, js.IdentExpr, js.ImportMeta, js.InExpr, js.IndexAccess, js.InstanceOfExpr, js.JSXElement, js.JSXFragment, js.Literal, js.LogicalAND, js.LogicalOR, js.MultiplicativeExpr, js.NewExpr, js.NewTarget, js.NoElement, js.NotExpr, js.ObjectLiteral, js.OptionalCallExpr, js.OptionalIndexAccess, js.OptionalPropertyAccess, js.OptionalTaggedTemplate, js.Parenthesized, js.PostDec, js.PostInc, js.PreDec, js.PreInc, js.PropertyAccess, js.Regexp, js.RelationalExpr, js.ShiftExpr, js.SingleNameBinding, js.SpreadElement, js.SuperExpr, js.SyntaxProblem, js.TaggedTemplate, js.TemplateLiteral, js.ThisExpr, js.TsAsConstExpr, js.TsAsExpr, js.TsCastExpr, js.TsDynamicImport, js.TsNonNull, js.TsSatisfiesExpr, js.UnaryExpr, js.Yield)
 
 func (n ArrayPattern) List() []JsNode {
 	nodes := n.Children(selectorArrayPatternList)
@@ -1284,13 +1290,22 @@ func (n AwaitExpr) Expr() Expr {
 	return ToJsNode(child).(Expr)
 }
 
+type AwaitUsing struct {
+	*Node
+}
+
 type BindingRestElement struct {
 	*Node
 }
 
-func (n BindingRestElement) NameIdent() NameIdent {
+func (n BindingRestElement) BindingPattern() (BindingPattern, bool) {
+	child := n.Child(selector.BindingPattern)
+	return ToJsNode(child).(BindingPattern), child.IsValid()
+}
+
+func (n BindingRestElement) NameIdent() (NameIdent, bool) {
 	child := n.Child(selector.NameIdent)
-	return NameIdent{child}
+	return NameIdent{child}, child.IsValid()
 }
 
 type BitwiseAND struct {
@@ -1637,6 +1652,11 @@ type DecoratorExpr struct {
 	*Node
 }
 
+func (n DecoratorExpr) Parenthesized() (Parenthesized, bool) {
+	child := n.Child(selector.Parenthesized)
+	return Parenthesized{child}, child.IsValid()
+}
+
 func (n DecoratorExpr) ReferenceIdent() []ReferenceIdent {
 	nodes := n.Children(selector.ReferenceIdent)
 	var ret = make([]ReferenceIdent, 0, len(nodes))
@@ -1807,6 +1827,11 @@ func (n ExportDecl) ExportClause() (ExportClause, bool) {
 	return ExportClause{child}, child.IsValid()
 }
 
+func (n ExportDecl) Literal() (Literal, bool) {
+	child := n.Child(selector.Literal)
+	return Literal{child}, child.IsValid()
+}
+
 func (n ExportDecl) NameIdent() (NameIdent, bool) {
 	child := n.Child(selector.NameIdent)
 	return NameIdent{child}, child.IsValid()
@@ -1859,9 +1884,18 @@ func (n ExportSpec) ReferenceIdent() (ReferenceIdent, bool) {
 	return ReferenceIdent{child}, child.IsValid()
 }
 
-func (n ExportSpec) NameIdent() NameIdent {
+func (n ExportSpec) Literal() []Literal {
+	nodes := n.Children(selector.Literal)
+	var ret = make([]Literal, 0, len(nodes))
+	for _, node := range nodes {
+		ret = append(ret, Literal{node})
+	}
+	return ret
+}
+
+func (n ExportSpec) NameIdent() (NameIdent, bool) {
 	child := n.Child(selector.NameIdent)
-	return NameIdent{child}
+	return NameIdent{child}, child.IsValid()
 }
 
 type ExprStmt struct {
@@ -2031,9 +2065,19 @@ func (n ForOfStmtWithVar) Await() (Await, bool) {
 	return Await{child}, child.IsValid()
 }
 
+func (n ForOfStmtWithVar) AwaitUsing() (AwaitUsing, bool) {
+	child := n.Child(selector.AwaitUsing)
+	return AwaitUsing{child}, child.IsValid()
+}
+
 func (n ForOfStmtWithVar) Const() (Const, bool) {
 	child := n.Child(selector.Const)
 	return Const{child}, child.IsValid()
+}
+
+func (n ForOfStmtWithVar) Using() (Using, bool) {
+	child := n.Child(selector.Using)
+	return Using{child}, child.IsValid()
 }
 
 func (n ForOfStmtWithVar) Var() (Var, bool) {
@@ -2089,9 +2133,19 @@ type ForStmtWithVar struct {
 	*Node
 }
 
+func (n ForStmtWithVar) AwaitUsing() (AwaitUsing, bool) {
+	child := n.Child(selector.AwaitUsing)
+	return AwaitUsing{child}, child.IsValid()
+}
+
 func (n ForStmtWithVar) Const() (Const, bool) {
 	child := n.Child(selector.Const)
 	return Const{child}, child.IsValid()
+}
+
+func (n ForStmtWithVar) Using() (Using, bool) {
+	child := n.Child(selector.Using)
+	return Using{child}, child.IsValid()
 }
 
 func (n ForStmtWithVar) Var() (Var, bool) {
@@ -2342,6 +2396,11 @@ type ImportDecl struct {
 	*Node
 }
 
+func (n ImportDecl) ImportPhase() (ImportPhase, bool) {
+	child := n.Child(selector.ImportPhase)
+	return ImportPhase{child}, child.IsValid()
+}
+
 func (n ImportDecl) TsTypeOnly() (TsTypeOnly, bool) {
 	child := n.Child(selector.TsTypeOnly)
 	return TsTypeOnly{child}, child.IsValid()
@@ -2372,8 +2431,26 @@ func (n ImportDecl) AssertClause() (AssertClause, bool) {
 	return AssertClause{child}, child.IsValid()
 }
 
+type ImportMeta struct {
+	*Node
+}
+
+func (n ImportMeta) ReferenceIdent() ReferenceIdent {
+	child := n.Child(selector.ReferenceIdent)
+	return ReferenceIdent{child}
+}
+
+type ImportPhase struct {
+	*Node
+}
+
 type ImportSpec struct {
 	*Node
+}
+
+func (n ImportSpec) Literal() (Literal, bool) {
+	child := n.Child(selector.Literal)
+	return Literal{child}, child.IsValid()
 }
 
 func (n ImportSpec) TsTypeOnly() (TsTypeOnly, bool) {
@@ -2395,13 +2472,15 @@ type InExpr struct {
 	*Node
 }
 
-func (n InExpr) Left() Expr {
-	child := n.Child(selector.Expr)
-	return ToJsNode(child).(Expr)
+var selectorInExprLeft = selector.OneOf(js.AdditiveExpr, js.ArrayLiteral, js.ArrowFunc, js.AssignmentExpr, js.AsyncArrowFunc, js.AsyncFuncExpr, js.AsyncGeneratorExpression, js.AwaitExpr, js.BitwiseAND, js.BitwiseOR, js.BitwiseXOR, js.CallExpr, js.ClassExpr, js.CoalesceExpr, js.CommaExpr, js.ConditionalExpr, js.EqualityExpr, js.ExponentiationExpr, js.FuncExpr, js.GeneratorExpr, js.IdentExpr, js.ImportMeta, js.InExpr, js.IndexAccess, js.InstanceOfExpr, js.JSXElement, js.JSXFragment, js.Literal, js.LogicalAND, js.LogicalOR, js.MultiplicativeExpr, js.NewExpr, js.NewTarget, js.NoElement, js.NotExpr, js.ObjectLiteral, js.OptionalCallExpr, js.OptionalIndexAccess, js.OptionalPropertyAccess, js.OptionalTaggedTemplate, js.Parenthesized, js.PostDec, js.PostInc, js.PreDec, js.PreInc, js.PropertyAccess, js.Regexp, js.RelationalExpr, js.ShiftExpr, js.SpreadElement, js.SuperExpr, js.SyntaxProblem, js.TaggedTemplate, js.TemplateLiteral, js.ThisExpr, js.TsAsConstExpr, js.TsAsExpr, js.TsCastExpr, js.TsDynamicImport, js.TsNonNull, js.TsSatisfiesExpr, js.UnaryExpr, js.Yield)
+
+func (n InExpr) Left() JsNode {
+	child := n.Child(selectorInExprLeft)
+	return ToJsNode(child).(JsNode)
 }
 
 func (n InExpr) Right() Expr {
-	child := n.Child(selector.Expr).Next(selector.Expr)
+	child := n.Child(selectorInExprLeft).Next(selector.Expr)
 	return ToJsNode(child).(Expr)
 }
 
@@ -2608,14 +2687,9 @@ func (n LabelledStmt) LabelIdent() LabelIdent {
 	return LabelIdent{child}
 }
 
-func (n LabelledStmt) Func() (Func, bool) {
-	child := n.Child(selector.Func)
-	return Func{child}, child.IsValid()
-}
-
-func (n LabelledStmt) Stmt() (Stmt, bool) {
+func (n LabelledStmt) Stmt() Stmt {
 	child := n.Child(selector.Stmt)
-	return ToJsNode(child).(Stmt), child.IsValid()
+	return ToJsNode(child).(Stmt)
 }
 
 type Let struct {
@@ -2655,6 +2729,11 @@ type LexicalDecl struct {
 	*Node
 }
 
+func (n LexicalDecl) AwaitUsing() (AwaitUsing, bool) {
+	child := n.Child(selector.AwaitUsing)
+	return AwaitUsing{child}, child.IsValid()
+}
+
 func (n LexicalDecl) Const() (Const, bool) {
 	child := n.Child(selector.Const)
 	return Const{child}, child.IsValid()
@@ -2663,6 +2742,11 @@ func (n LexicalDecl) Const() (Const, bool) {
 func (n LexicalDecl) Let() (Let, bool) {
 	child := n.Child(selector.Let)
 	return Let{child}, child.IsValid()
+}
+
+func (n LexicalDecl) Using() (Using, bool) {
+	child := n.Child(selector.Using)
+	return Using{child}, child.IsValid()
 }
 
 func (n LexicalDecl) LexicalBinding() []LexicalBinding {
@@ -3074,9 +3158,9 @@ type PropertyAccess struct {
 	*Node
 }
 
-func (n PropertyAccess) Expr() (Expr, bool) {
+func (n PropertyAccess) Expr() Expr {
 	child := n.Child(selector.Expr)
-	return ToJsNode(child).(Expr), child.IsValid()
+	return ToJsNode(child).(Expr)
 }
 
 func (n PropertyAccess) Selector() ReferenceIdent {
@@ -4587,6 +4671,10 @@ type UnaryExpr struct {
 func (n UnaryExpr) Expr() Expr {
 	child := n.Child(selector.Expr)
 	return ToJsNode(child).(Expr)
+}
+
+type Using struct {
+	*Node
 }
 
 type Var struct {

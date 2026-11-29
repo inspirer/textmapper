@@ -218,6 +218,11 @@ restart:
 				rule = 61
 				break
 			}
+		case 4:
+			if hash == 0x6a69c84 && "using" == l.source[l.tokenOffset:l.offset] {
+				rule = 85
+				break
+			}
 		case 7:
 			if hash == 0x33c587 && "null" == l.source[l.tokenOffset:l.offset] {
 				rule = 43
@@ -274,6 +279,10 @@ restart:
 		case 27:
 			if hash == 0x1a21b && "let" == l.source[l.tokenOffset:l.offset] {
 				rule = 52
+				break
+			}
+			if hash == 0xca90681b && "source" == l.source[l.tokenOffset:l.offset] {
+				rule = 87
 				break
 			}
 		case 29:
@@ -428,7 +437,7 @@ restart:
 			}
 		case 66:
 			if hash == 0xcc56be42 && "readonly" == l.source[l.tokenOffset:l.offset] {
-				rule = 85
+				rule = 88
 				break
 			}
 		case 70:
@@ -466,7 +475,7 @@ restart:
 			}
 		case 78:
 			if hash == 0x5fb304e && "infer" == l.source[l.tokenOffset:l.offset] {
-				rule = 88
+				rule = 91
 				break
 			}
 			if hash == 0x1af4e && "out" == l.source[l.tokenOffset:l.offset] {
@@ -480,7 +489,7 @@ restart:
 			}
 		case 81:
 			if hash == 0xcde68bd1 && "unique" == l.source[l.tokenOffset:l.offset] {
-				rule = 87
+				rule = 90
 				break
 			}
 		case 86:
@@ -561,9 +570,14 @@ restart:
 				rule = 70
 				break
 			}
+		case 114:
+			if hash == 0x5b0a372 && "defer" == l.source[l.tokenOffset:l.offset] {
+				rule = 86
+				break
+			}
 		case 118:
 			if hash == 0x6139076 && "keyof" == l.source[l.tokenOffset:l.offset] {
-				rule = 86
+				rule = 89
 				break
 			}
 		case 120:
@@ -606,7 +620,7 @@ restart:
 		}
 	case 2: // WhiteSpace: /[\t\x0b\x0c\x20\xa0\ufeff\p{Zs}]/, WhiteSpace: /[\n\r\u2028\u2029]|\r\n/
 		space = true
-	case 125: // invalid_token: /\?\.[0-9]/
+	case 128: // invalid_token: /\?\.[0-9]/
 		{
 			l.rewind(l.tokenOffset + 1)
 			tok = token.QUEST

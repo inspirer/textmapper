@@ -164,6 +164,11 @@ invalid_token: /#?({identifierStart}{identifierPart}*)?{brokenEscapeSequence}/
 'type':        /type/
 'accessor':    /accessor/
 
+# ES2026+ soft keywords.
+'using':  /using/
+'defer':  /defer/
+'source': /source/
+
 # Typescript 2.0+
 'readonly': /readonly/
 'keyof': /keyof/
@@ -375,6 +380,7 @@ NamespaceNameSnippet -> TsNamespaceName:
 %flag WithoutAs = false;
 %flag WithoutSatisfies = false;
 %flag WithoutType = false;
+%flag WithoutOf = false;
 
 %lookahead flag NoLet = false;
 %lookahead flag NoLetSq = false;
@@ -455,6 +461,9 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
   | 'infer'
   | 'accessor'
   | [!WithoutSatisfies] 'satisfies'
+  | 'using'
+  | 'defer'
+  | 'source'
 ;
 
 IdentifierNameDecl<WithoutNew> -> NameIdent:
@@ -512,9 +521,12 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes, WithDefault> 
   | 'global'
   | 'accessor'
   | [!WithoutPredefinedTypes] ('keyof' | 'unique' | 'readonly' | 'infer')
+  | 'using'
+  | 'defer'
+  | 'source'
 ;
 
-BindingIdentifier<WithoutImplements> -> NameIdent:
+BindingIdentifier<WithoutImplements, WithoutAs, WithoutSatisfies, WithoutOf, WithoutFrom> -> NameIdent:
     Identifier
 
   # These are allowed or not, depending on the context.
@@ -522,13 +534,13 @@ BindingIdentifier<WithoutImplements> -> NameIdent:
   | 'await'
 
   # Soft keywords
-  | 'as'
+  | [!WithoutAs] 'as'
   | 'assert'
   | 'asserts'
-  | 'from'
+  | [!WithoutFrom] 'from'
   | 'get'
   | 'let'
-  | 'of'
+  | [!WithoutOf] 'of'
   | 'set'
   | 'static'
   | 'target'
@@ -565,8 +577,11 @@ BindingIdentifier<WithoutImplements> -> NameIdent:
   | 'keyof'
   | 'unique'
   | 'infer'
-  | 'satisfies'
+  | [!WithoutSatisfies] 'satisfies'
   | 'accessor'
+  | 'using'
+  | 'defer'
+  | 'source'
 ;
 
 LabelIdentifier -> LabelIdent:
@@ -620,6 +635,9 @@ LabelIdentifier -> LabelIdent:
   | 'infer'
   | 'satisfies'
   | 'accessor'
+  | 'using'
+  | 'defer'
+  | 'source'
 ;
 
 PrimaryExpression<Yield, Await, NoAsync> -> Expr /* interface */:
@@ -771,7 +789,13 @@ SuperProperty<Yield, Await> -> Expr /* interface */:
 ;
 
 MetaProperty:
-    NewTarget ;
+    NewTarget
+  | ImportMeta
+;
+
+# import.meta, and import.defer or import.source before the arguments of a phase import.
+ImportMeta -> ImportMeta:
+    'import' '.' IdentifierNameRef ;
 
 NewTarget -> NewTarget:
     'new' '.' 'target' ;
@@ -784,13 +808,11 @@ NewExpression<Yield, Await, NoAsync> -> Expr /* interface */:
 CallExpression<Yield, Await> -> Expr /* interface */:
     expr=MemberExpression Arguments                          -> CallExpr
   | [!StartWithLet] SuperCall                                -> CallExpr
-  | [!StartWithLet] 'import' Arguments                       -> TsDynamicImport
+  | [!StartWithLet] 'import' ImportArguments                 -> TsDynamicImport
   | expr=CallExpression Arguments                            -> CallExpr
   | expr=CallExpression '[' index=Expression<+In> ']'        -> IndexAccess
   | expr=CallExpression '.' selector=IdentifierNameRef       -> PropertyAccess
   | expr=CallExpression '.' selector=ClassPrivateRef         -> PropertyAccess
-  | [!StartWithLet] 'import' '.' selector=IdentifierNameRef  -> PropertyAccess
-  | [!StartWithLet] 'import' '.' selector=ClassPrivateRef    -> PropertyAccess
   | expr=CallExpression .noLineBreak '!'                     -> TsNonNull
   | tag=CallExpression literal=TemplateLiteral               -> TaggedTemplate
 ;
@@ -803,6 +825,10 @@ Arguments<Yield, Await> -> Arguments:
   | (?= StartOfParametrizedCall) TypeArguments (?= !StartLParen)
   | '(' (list=ArgumentList ','?)? ')'
 ;
+
+# A module specifier and optional options.
+ImportArguments<Yield, Await> -> Arguments:
+    '(' list+=AssignmentExpression<+In> (',' list+=AssignmentExpression<+In>)? ','? ')' ;
 
 StartLParen:
     '(' ;
@@ -902,6 +928,7 @@ BinaryExpression<In, Yield, Await> -> Expr /* interface */:
   | left=BinaryExpression '>=' right=BinaryExpression                     -> RelationalExpr
   | left=BinaryExpression 'instanceof' right=BinaryExpression             -> InstanceOfExpr
   | [In] left=BinaryExpression 'in' right=BinaryExpression                -> InExpr
+  | [In && !StartWithLet] left=(ClassPrivateRef -> IdentExpr) 'in' right=BinaryExpression  -> InExpr
   | [!NoAs] left=BinaryExpression .noLineBreak 'as' Type<+NoQuest>        -> TsAsExpr
   | [!NoAs] left=BinaryExpression .noLineBreak 'as' ('const' -> TsConst)  -> TsAsConstExpr  # TS 3.4
   | [!NoSatisfies] left=BinaryExpression 'satisfies' Type<+NoQuest>       -> TsSatisfiesExpr
@@ -1025,7 +1052,31 @@ StatementListItem<Yield, Await> -> StmtListItem /* interface */:
 ;
 
 LexicalDeclaration<In, Yield, Await> -> LexicalDecl:
-    LetOrConst BindingList ';' ;
+    LetOrConst BindingList ';'
+  | UsingKind UsingBindingList ';'
+;
+
+UsingKind<Await>:
+    UsingKeyword
+  | [Await] AwaitUsingKeyword
+;
+
+# No line break may follow using: "using\nx = 1" is two statements.
+UsingKeyword -> Using:
+    'using' .afterUsing ;
+
+AwaitUsingKeyword -> AwaitUsing:
+    'await' 'using' .afterUsing ;
+
+UsingBindingList<In, Yield, Await>:
+    UsingBinding
+  | UsingBindingList ',' UsingBinding
+;
+
+# Resources are bound to identifiers, never to patterns. The names as, satisfies and of would
+# make "using as T" and "for (using of x)" ambiguous; they are not accepted.
+UsingBinding<In, Yield, Await> -> LexicalBinding:
+    BindingIdentifier<+WithoutAs, +WithoutSatisfies, +WithoutOf> ExclToken? TypeAnnotationopt Initializeropt ;
 
 LetOrConst:
     'let'    -> Let
@@ -1074,9 +1125,9 @@ ElementElision:
 ;
 
 ArrayBindingPattern<Yield, Await> -> ArrayPattern:
-    '[' ElementElisionopt BindingRestElementopt ']'
+    '[' ElementElisionopt ArrayRestElementopt ']'
   | '[' ElementPatternList ']'
-  | '[' ElementPatternList ',' ElementElisionopt BindingRestElementopt ']'
+  | '[' ElementPatternList ',' ElementElisionopt ArrayRestElementopt ']'
 ;
 
 ElementPatternList<Yield, Await>:
@@ -1105,6 +1156,12 @@ SingleNameBinding<Yield, Await> -> SingleNameBinding:
 BindingRestElement -> BindingRestElement:
     '...' BindingIdentifier ;
 
+# In arrays, the rest element can be a pattern itself.
+ArrayRestElement<Yield, Await> -> BindingRestElement:
+    '...' BindingIdentifier
+  | '...' BindingPattern
+;
+
 EmptyStatement -> EmptyStmt:
     ';' .emptyStatement ;
 
@@ -1114,8 +1171,15 @@ ExpressionStatement<Yield, Await> -> ExprStmt:
 %right 'else';
 
 IfStatement<Yield, Await> -> IfStmt:
-    'if' '(' Expression<+In> ')' then=Statement 'else' else=Statement
-  | 'if' '(' Expression<+In> ')' then=Statement %prec 'else'
+    'if' '(' Expression<+In> ')' then=StatementOrFunction 'else' else=StatementOrFunction
+  | 'if' '(' Expression<+In> ')' then=StatementOrFunction %prec 'else'
+;
+
+# Function declarations as labelled items or if branches are only allowed in non-strict code,
+# which is checked by a later pass.
+StatementOrFunction<Yield, Await> -> Stmt /* interface */:
+    Statement
+  | ('function' BindingIdentifier? FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> -> Func as Stmt)
 ;
 
 %interface IterationStmt;
@@ -1130,6 +1194,10 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
   | 'for' '(' ('var' -> Var) VariableDeclarationList<~In> ';' .forSC ForCondition
           ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
   | 'for' '(' LetOrConst BindingList<~In> ';' .forSC ForCondition
+          ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
+  | 'for' '(' UsingKeyword UsingBindingList<~In> ';' .forSC ForCondition
+          ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
+  | [Await] 'for' '(' AwaitUsingKeyword UsingBindingList<~In> ';' .forSC ForCondition
           ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
   | 'for' '(' var=LeftHandSideExpression<+NoLet>
           'in' object=Expression<+In> ')' Statement -> ForInStmt
@@ -1146,6 +1214,10 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
   | 'for' ([Await] 'await' -> Await)? '(' ('var' -> Var) ForBinding
           'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
   | 'for' ([Await] 'await' -> Await)? '(' ForDeclaration
+          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
+  | 'for' ([Await] 'await' -> Await)? '(' UsingKeyword (BindingIdentifier<+WithoutAs, +WithoutSatisfies, +WithoutOf> -> ForBinding)
+          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
+  | [Await] 'for' ('await' -> Await)? '(' AwaitUsingKeyword (BindingIdentifier<+WithoutAs, +WithoutSatisfies> -> ForBinding)
           'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
 ;
 
@@ -1198,12 +1270,7 @@ CaseClause<Yield, Await> -> CaseClause /* interface */:
 ;
 
 LabelledStatement<Yield, Await> -> LabelledStmt:
-    LabelIdentifier ':' LabelledItem ;
-
-LabelledItem<Yield, Await>:
-    Statement
-  | FunctionDeclaration
-;
+    LabelIdentifier ':' StatementOrFunction ;
 
 ThrowStatement<Yield, Await> -> ThrowStmt:
     'throw' .noLineBreak Expression<+In> ';' ;
@@ -1440,11 +1507,16 @@ ModuleItem -> ModuleItem /* interface */:
 ImportDeclaration -> ImportDecl:
     'import' (?= !StartOfTypeImport) ImportClause FromClause (.noLineBreak AssertClause)? ';'
   | 'import' (?= StartOfTypeImport) ('type' -> TsTypeOnly) ImportClause FromClause (.noLineBreak AssertClause)? ';'
+  | 'import' (?= !StartOfTypeImport) ('defer' -> ImportPhase) NameSpaceImport FromClause (.noLineBreak AssertClause)? ';'
+  | 'import' (?= !StartOfTypeImport) ('source' -> ImportPhase) ImportedBinding<+WithoutFrom> FromClause (.noLineBreak AssertClause)? ';'
   | 'import' ModuleSpecifier (.noLineBreak AssertClause)? ';'
 ;
 
+# Import attributes; the older "assert" form has no line break before it.
 AssertClause -> AssertClause:
-    'assert' '{' ((AssertEntry separator ',')+ ','?)? '}' ;
+    'assert' '{' ((AssertEntry separator ',')+ ','?)? '}'
+  | 'with' '{' ((AssertEntry separator ',')+ ','?)? '}'
+;
 
 AssertEntry -> AssertEntry:
     AssertionKey ':' StringLiteral ;
@@ -1485,6 +1557,7 @@ NamedImports -> NamedImports:
 NamedImport -> NamedImport /* interface */:
     ('type' -> TsTypeOnly)? (IdentifierNameRef -> NameIdent)       -> ImportSpec
   | IdentifierNameRef<+WithoutType> 'as' ImportedBinding           -> ImportSpec
+  | (StringLiteral -> Literal) 'as' ImportedBinding                -> ImportSpec
   | ('type' -> TsTypeOnly) IdentifierNameRef 'as' ImportedBinding  -> ImportSpec
   | ('type' -> TsTypeOnly) 'as' ImportedBinding                    -> ImportSpec
   | error                                                          -> SyntaxProblem
@@ -1493,11 +1566,11 @@ NamedImport -> NamedImport /* interface */:
 ModuleSpecifier -> ModuleSpec:
     StringLiteral ;
 
-ImportedBinding:
+ImportedBinding<WithoutFrom>:
     BindingIdentifier ;
 
 ExportDeclaration -> ModuleItem /* interface */:
-    'export' ('type' -> TsTypeOnly)? '*' ('as' ImportedBinding)? FromClause (.noLineBreak AssertClause)? ';'  -> ExportDecl
+    'export' ('type' -> TsTypeOnly)? '*' ('as' ModuleExportName)? FromClause (.noLineBreak AssertClause)? ';'  -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause FromClause (.noLineBreak AssertClause)? ';'                 -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause ';'                                                         -> ExportDecl
   | 'export' VariableStatement<~Yield, +Await>                                                                -> ExportDecl
@@ -1516,10 +1589,18 @@ ExportClause -> ExportClause:
 
 ExportElement -> ExportElement /* interface */:
     ('type' -> TsTypeOnly)? (IdentifierNameRef -> NameIdent)          -> ExportSpec
-  | IdentifierNameRef<+WithoutType> 'as' IdentifierNameDecl           -> ExportSpec
-  | ('type' -> TsTypeOnly) IdentifierNameRef 'as' IdentifierNameDecl  -> ExportSpec
-  | ('type' -> TsTypeOnly) 'as' IdentifierNameDecl                    -> ExportSpec
+  | IdentifierNameRef<+WithoutType> 'as' ModuleExportName             -> ExportSpec
+  | ('type' -> TsTypeOnly) IdentifierNameRef 'as' ModuleExportName    -> ExportSpec
+  | ('type' -> TsTypeOnly) 'as' ModuleExportName                      -> ExportSpec
+  | (StringLiteral -> Literal) ('as' ModuleExportName)?               -> ExportSpec
   | error                                                             -> SyntaxProblem
+;
+
+# Strings name exports that are not identifiers. Only re-exports (with a from clause) can refer
+# to a string; a later pass checks that.
+ModuleExportName:
+    IdentifierNameDecl
+  | (StringLiteral -> Literal)
 ;
 
 # ES next: https://github.com/tc39/proposal-decorators
@@ -1527,13 +1608,15 @@ ExportElement -> ExportElement /* interface */:
 %interface Decorator;
 
 Decorator<Yield, Await> -> Decorator /* interface */:
-    '@' DecoratorMemberExpression  -> DecoratorExpr
-  | '@' DecoratorCallExpression    -> DecoratorCall
+    '@' DecoratorMemberExpression                            -> DecoratorExpr
+  | '@' ('(' Expression<+In> ')' -> Parenthesized)           -> DecoratorExpr
+  | '@' DecoratorCallExpression                              -> DecoratorCall
 ;
 
 DecoratorMemberExpression<Yield, Await>:
     IdentifierReference
   | DecoratorMemberExpression '.' (IdentifierName -> ReferenceIdent)
+  | DecoratorMemberExpression '.' ClassPrivateRef
 ;
 
 DecoratorCallExpression<Yield, Await>:

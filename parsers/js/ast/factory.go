@@ -50,6 +50,8 @@ func ToJsNode(n *Node) JsNode {
 		return &Await{n}
 	case js.AwaitExpr:
 		return &AwaitExpr{n}
+	case js.AwaitUsing:
+		return &AwaitUsing{n}
 	case js.BindingRestElement:
 		return &BindingRestElement{n}
 	case js.BitwiseAND:
@@ -168,6 +170,10 @@ func ToJsNode(n *Node) JsNode {
 		return &IfStmt{n}
 	case js.ImportDecl:
 		return &ImportDecl{n}
+	case js.ImportMeta:
+		return &ImportMeta{n}
+	case js.ImportPhase:
+		return &ImportPhase{n}
 	case js.ImportSpec:
 		return &ImportSpec{n}
 	case js.InExpr:
@@ -500,6 +506,8 @@ func ToJsNode(n *Node) JsNode {
 		return &TsVarianceModifier{n}
 	case js.UnaryExpr:
 		return &UnaryExpr{n}
+	case js.Using:
+		return &Using{n}
 	case js.Var:
 		return &Var{n}
 	case js.VarDecl:

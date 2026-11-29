@@ -109,6 +109,12 @@ restart:
 			// No reduce actions are expected, so we can take a shortcut and check
 			// the current state.
 			restricted = afterAsyncStates[int(stack[len(stack)-1].state)]
+		case token.USING:
+			// "using\nx" is two statements, but "using\n.x" or "using\nin x" is one.
+			if tok == token.IDENTIFIER || tok >= keywordStart && tok < keywordEnd &&
+				tok != token.IN && tok != token.INSTANCEOF && tok != token.AS && tok != token.SATISFIES {
+				restricted = afterUsingStates[int(stack[len(stack)-1].state)]
+			}
 		case token.STRINGLITERAL:
 			// Assert clauses should appear on the same line.
 			restricted = tok == token.ASSERT && noLineBreakStates[int(stack[len(stack)-1].state)]

@@ -109,6 +109,9 @@
 %token REQUIRE
 %token TYPE
 %token ACCESSOR
+%token USING
+%token DEFER
+%token SOURCE
 %token LBRACE
 %token RBRACE
 %token LPAREN
@@ -256,6 +259,9 @@ IdentifierName :
 | INFER
 | ACCESSOR
 | SATISFIES
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierName_WithoutAsserts :
@@ -340,6 +346,9 @@ IdentifierName_WithoutAsserts :
 | INFER
 | ACCESSOR
 | SATISFIES
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierName_WithoutFrom :
@@ -424,6 +433,9 @@ IdentifierName_WithoutFrom :
 | INFER
 | ACCESSOR
 | SATISFIES
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies :
@@ -470,6 +482,9 @@ IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies :
 | UNIQUE
 | INFER
 | ACCESSOR
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierName_WithoutNew :
@@ -554,6 +569,9 @@ IdentifierName_WithoutNew :
 | INFER
 | ACCESSOR
 | SATISFIES
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierName_WithoutType :
@@ -638,6 +656,9 @@ IdentifierName_WithoutType :
 | INFER
 | ACCESSOR
 | SATISFIES
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierNameDecl :
@@ -712,6 +733,9 @@ IdentifierReference :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Await :
@@ -761,6 +785,9 @@ IdentifierReference_Await :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Await_NoAsync_NoLet :
@@ -808,6 +835,9 @@ IdentifierReference_Await_NoAsync_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Await_NoLet :
@@ -856,6 +886,9 @@ IdentifierReference_Await_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_NoAsync_NoLet :
@@ -904,6 +937,9 @@ IdentifierReference_NoAsync_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_NoLet :
@@ -953,6 +989,9 @@ IdentifierReference_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_WithDefault :
@@ -1004,6 +1043,9 @@ IdentifierReference_WithDefault :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_WithoutPredefinedTypes :
@@ -1040,6 +1082,9 @@ IdentifierReference_WithoutPredefinedTypes :
 | TYPE
 | GLOBAL
 | ACCESSOR
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Yield :
@@ -1089,6 +1134,9 @@ IdentifierReference_Yield :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Yield_Await :
@@ -1137,6 +1185,9 @@ IdentifierReference_Yield_Await :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Yield_Await_NoAsync_NoLet :
@@ -1183,6 +1234,9 @@ IdentifierReference_Yield_Await_NoAsync_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Yield_Await_NoLet :
@@ -1230,6 +1284,9 @@ IdentifierReference_Yield_Await_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Yield_NoAsync_NoLet :
@@ -1277,6 +1334,9 @@ IdentifierReference_Yield_NoAsync_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 IdentifierReference_Yield_NoLet :
@@ -1325,6 +1385,9 @@ IdentifierReference_Yield_NoLet :
 | UNIQUE
 | READONLY
 | INFER
+| USING
+| DEFER
+| SOURCE
 ;
 
 // lookahead: !StartOfArrowFunction
@@ -1379,6 +1442,159 @@ BindingIdentifier :
 | INFER
 | SATISFIES
 | ACCESSOR
+| USING
+| DEFER
+| SOURCE
+;
+
+BindingIdentifier_WithoutAs_WithoutSatisfies :
+  IDENTIFIER
+| YIELD
+| AWAIT
+| ASSERT
+| ASSERTS
+| FROM
+| GET
+| LET
+| OF
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| TYPE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| ACCESSOR
+| USING
+| DEFER
+| SOURCE
+;
+
+BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf :
+  IDENTIFIER
+| YIELD
+| AWAIT
+| ASSERT
+| ASSERTS
+| FROM
+| GET
+| LET
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| TYPE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| ACCESSOR
+| USING
+| DEFER
+| SOURCE
+;
+
+BindingIdentifier_WithoutFrom :
+  IDENTIFIER
+| YIELD
+| AWAIT
+| AS
+| ASSERT
+| ASSERTS
+| GET
+| LET
+| OF
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| TYPE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| SATISFIES
+| ACCESSOR
+| USING
+| DEFER
+| SOURCE
 ;
 
 BindingIdentifier_WithoutImplements :
@@ -1427,6 +1643,9 @@ BindingIdentifier_WithoutImplements :
 | INFER
 | SATISFIES
 | ACCESSOR
+| USING
+| DEFER
+| SOURCE
 ;
 
 LabelIdentifier :
@@ -1474,6 +1693,9 @@ LabelIdentifier :
 | INFER
 | SATISFIES
 | ACCESSOR
+| USING
+| DEFER
+| SOURCE
 ;
 
 PrimaryExpression :
@@ -2605,6 +2827,11 @@ SuperProperty_Yield_Await :
 
 MetaProperty :
   NewTarget
+| ImportMeta
+;
+
+ImportMeta :
+  IMPORT DOT IdentifierNameRef
 ;
 
 NewTarget :
@@ -2735,13 +2962,11 @@ lookahead_notStartOfParametrizedCall :
 CallExpression :
   MemberExpression Arguments
 | SuperCall
-| IMPORT Arguments
+| IMPORT ImportArguments
 | CallExpression Arguments
 | CallExpression LBRACK Expression_In RBRACK
 | CallExpression DOT IdentifierNameRef
 | CallExpression DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression /*.noLineBreak*/ EXCL
 | CallExpression TemplateLiteral
 ;
@@ -2749,13 +2974,11 @@ CallExpression :
 CallExpression_Await :
   MemberExpression_Await Arguments_Await
 | SuperCall_Await
-| IMPORT Arguments_Await
+| IMPORT ImportArguments_Await
 | CallExpression_Await Arguments_Await
 | CallExpression_Await LBRACK Expression_In_Await RBRACK
 | CallExpression_Await DOT IdentifierNameRef
 | CallExpression_Await DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Await /*.noLineBreak*/ EXCL
 | CallExpression_Await TemplateLiteral_Await
 ;
@@ -2763,13 +2986,11 @@ CallExpression_Await :
 CallExpression_Await_NoFuncClass :
   MemberExpression_Await_NoFuncClass Arguments_Await
 | SuperCall_Await
-| IMPORT Arguments_Await
+| IMPORT ImportArguments_Await
 | CallExpression_Await_NoFuncClass Arguments_Await
 | CallExpression_Await_NoFuncClass LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Await_NoFuncClass DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Await_NoFuncClass /*.noLineBreak*/ EXCL
 | CallExpression_Await_NoFuncClass TemplateLiteral_Await
 ;
@@ -2777,13 +2998,11 @@ CallExpression_Await_NoFuncClass :
 CallExpression_Await_NoLet :
   MemberExpression_Await_NoLet Arguments_Await
 | SuperCall_Await
-| IMPORT Arguments_Await
+| IMPORT ImportArguments_Await
 | CallExpression_Await_NoLet Arguments_Await
 | CallExpression_Await_NoLet LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoLet DOT IdentifierNameRef
 | CallExpression_Await_NoLet DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Await_NoLet /*.noLineBreak*/ EXCL
 | CallExpression_Await_NoLet TemplateLiteral_Await
 ;
@@ -2791,13 +3010,11 @@ CallExpression_Await_NoLet :
 CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass :
   MemberExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass Arguments_Await
 | SuperCall_Await
-| IMPORT Arguments_Await
+| IMPORT ImportArguments_Await
 | CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass Arguments_Await
 | CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass TemplateLiteral_Await
 ;
@@ -2805,13 +3022,11 @@ CallExpression_Await_NoLetSq_NoObjLiteral_NoFuncClass :
 CallExpression_Await_NoObjLiteral :
   MemberExpression_Await_NoObjLiteral Arguments_Await
 | SuperCall_Await
-| IMPORT Arguments_Await
+| IMPORT ImportArguments_Await
 | CallExpression_Await_NoObjLiteral Arguments_Await
 | CallExpression_Await_NoObjLiteral LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoObjLiteral DOT IdentifierNameRef
 | CallExpression_Await_NoObjLiteral DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Await_NoObjLiteral /*.noLineBreak*/ EXCL
 | CallExpression_Await_NoObjLiteral TemplateLiteral_Await
 ;
@@ -2829,13 +3044,11 @@ CallExpression_Await_StartWithLet :
 CallExpression_NoFuncClass :
   MemberExpression_NoFuncClass Arguments
 | SuperCall
-| IMPORT Arguments
+| IMPORT ImportArguments
 | CallExpression_NoFuncClass Arguments
 | CallExpression_NoFuncClass LBRACK Expression_In RBRACK
 | CallExpression_NoFuncClass DOT IdentifierNameRef
 | CallExpression_NoFuncClass DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_NoFuncClass /*.noLineBreak*/ EXCL
 | CallExpression_NoFuncClass TemplateLiteral
 ;
@@ -2843,13 +3056,11 @@ CallExpression_NoFuncClass :
 CallExpression_NoLet :
   MemberExpression_NoLet Arguments
 | SuperCall
-| IMPORT Arguments
+| IMPORT ImportArguments
 | CallExpression_NoLet Arguments
 | CallExpression_NoLet LBRACK Expression_In RBRACK
 | CallExpression_NoLet DOT IdentifierNameRef
 | CallExpression_NoLet DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_NoLet /*.noLineBreak*/ EXCL
 | CallExpression_NoLet TemplateLiteral
 ;
@@ -2857,13 +3068,11 @@ CallExpression_NoLet :
 CallExpression_NoLetSq_NoObjLiteral_NoFuncClass :
   MemberExpression_NoLetSq_NoObjLiteral_NoFuncClass Arguments
 | SuperCall
-| IMPORT Arguments
+| IMPORT ImportArguments
 | CallExpression_NoLetSq_NoObjLiteral_NoFuncClass Arguments
 | CallExpression_NoLetSq_NoObjLiteral_NoFuncClass LBRACK Expression_In RBRACK
 | CallExpression_NoLetSq_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_NoLetSq_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_NoLetSq_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | CallExpression_NoLetSq_NoObjLiteral_NoFuncClass TemplateLiteral
 ;
@@ -2871,13 +3080,11 @@ CallExpression_NoLetSq_NoObjLiteral_NoFuncClass :
 CallExpression_NoObjLiteral :
   MemberExpression_NoObjLiteral Arguments
 | SuperCall
-| IMPORT Arguments
+| IMPORT ImportArguments
 | CallExpression_NoObjLiteral Arguments
 | CallExpression_NoObjLiteral LBRACK Expression_In RBRACK
 | CallExpression_NoObjLiteral DOT IdentifierNameRef
 | CallExpression_NoObjLiteral DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_NoObjLiteral /*.noLineBreak*/ EXCL
 | CallExpression_NoObjLiteral TemplateLiteral
 ;
@@ -2895,13 +3102,11 @@ CallExpression_StartWithLet :
 CallExpression_Yield :
   MemberExpression_Yield Arguments_Yield
 | SuperCall_Yield
-| IMPORT Arguments_Yield
+| IMPORT ImportArguments_Yield
 | CallExpression_Yield Arguments_Yield
 | CallExpression_Yield LBRACK Expression_In_Yield RBRACK
 | CallExpression_Yield DOT IdentifierNameRef
 | CallExpression_Yield DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Yield /*.noLineBreak*/ EXCL
 | CallExpression_Yield TemplateLiteral_Yield
 ;
@@ -2909,13 +3114,11 @@ CallExpression_Yield :
 CallExpression_Yield_Await :
   MemberExpression_Yield_Await Arguments_Yield_Await
 | SuperCall_Yield_Await
-| IMPORT Arguments_Yield_Await
+| IMPORT ImportArguments_Yield_Await
 | CallExpression_Yield_Await Arguments_Yield_Await
 | CallExpression_Yield_Await LBRACK Expression_In_Yield_Await RBRACK
 | CallExpression_Yield_Await DOT IdentifierNameRef
 | CallExpression_Yield_Await DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Yield_Await /*.noLineBreak*/ EXCL
 | CallExpression_Yield_Await TemplateLiteral_Yield_Await
 ;
@@ -2923,13 +3126,11 @@ CallExpression_Yield_Await :
 CallExpression_Yield_Await_NoLet :
   MemberExpression_Yield_Await_NoLet Arguments_Yield_Await
 | SuperCall_Yield_Await
-| IMPORT Arguments_Yield_Await
+| IMPORT ImportArguments_Yield_Await
 | CallExpression_Yield_Await_NoLet Arguments_Yield_Await
 | CallExpression_Yield_Await_NoLet LBRACK Expression_In_Yield_Await RBRACK
 | CallExpression_Yield_Await_NoLet DOT IdentifierNameRef
 | CallExpression_Yield_Await_NoLet DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Yield_Await_NoLet /*.noLineBreak*/ EXCL
 | CallExpression_Yield_Await_NoLet TemplateLiteral_Yield_Await
 ;
@@ -2937,13 +3138,11 @@ CallExpression_Yield_Await_NoLet :
 CallExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass :
   MemberExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass Arguments_Yield_Await
 | SuperCall_Yield_Await
-| IMPORT Arguments_Yield_Await
+| IMPORT ImportArguments_Yield_Await
 | CallExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass Arguments_Yield_Await
 | CallExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass LBRACK Expression_In_Yield_Await RBRACK
 | CallExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | CallExpression_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass TemplateLiteral_Yield_Await
 ;
@@ -2961,13 +3160,11 @@ CallExpression_Yield_Await_StartWithLet :
 CallExpression_Yield_NoLet :
   MemberExpression_Yield_NoLet Arguments_Yield
 | SuperCall_Yield
-| IMPORT Arguments_Yield
+| IMPORT ImportArguments_Yield
 | CallExpression_Yield_NoLet Arguments_Yield
 | CallExpression_Yield_NoLet LBRACK Expression_In_Yield RBRACK
 | CallExpression_Yield_NoLet DOT IdentifierNameRef
 | CallExpression_Yield_NoLet DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Yield_NoLet /*.noLineBreak*/ EXCL
 | CallExpression_Yield_NoLet TemplateLiteral_Yield
 ;
@@ -2975,13 +3172,11 @@ CallExpression_Yield_NoLet :
 CallExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass :
   MemberExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass Arguments_Yield
 | SuperCall_Yield
-| IMPORT Arguments_Yield
+| IMPORT ImportArguments_Yield
 | CallExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass Arguments_Yield
 | CallExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass LBRACK Expression_In_Yield RBRACK
 | CallExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
-| IMPORT DOT IdentifierNameRef
-| IMPORT DOT ClassPrivateRef
 | CallExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | CallExpression_Yield_NoLetSq_NoObjLiteral_NoFuncClass TemplateLiteral_Yield
 ;
@@ -3065,6 +3260,34 @@ lookahead_StartOfParametrizedCall :
 // lookahead: !StartLParen
 lookahead_notStartLParen :
   %empty
+;
+
+ImportArguments :
+  LPAREN AssignmentExpression_In COMMA AssignmentExpression_In COMMA RPAREN
+| LPAREN AssignmentExpression_In COMMA AssignmentExpression_In RPAREN
+| LPAREN AssignmentExpression_In COMMA RPAREN
+| LPAREN AssignmentExpression_In RPAREN
+;
+
+ImportArguments_Await :
+  LPAREN AssignmentExpression_In_Await COMMA AssignmentExpression_In_Await COMMA RPAREN
+| LPAREN AssignmentExpression_In_Await COMMA AssignmentExpression_In_Await RPAREN
+| LPAREN AssignmentExpression_In_Await COMMA RPAREN
+| LPAREN AssignmentExpression_In_Await RPAREN
+;
+
+ImportArguments_Yield :
+  LPAREN AssignmentExpression_In_Yield COMMA AssignmentExpression_In_Yield COMMA RPAREN
+| LPAREN AssignmentExpression_In_Yield COMMA AssignmentExpression_In_Yield RPAREN
+| LPAREN AssignmentExpression_In_Yield COMMA RPAREN
+| LPAREN AssignmentExpression_In_Yield RPAREN
+;
+
+ImportArguments_Yield_Await :
+  LPAREN AssignmentExpression_In_Yield_Await COMMA AssignmentExpression_In_Yield_Await COMMA RPAREN
+| LPAREN AssignmentExpression_In_Yield_Await COMMA AssignmentExpression_In_Yield_Await RPAREN
+| LPAREN AssignmentExpression_In_Yield_Await COMMA RPAREN
+| LPAREN AssignmentExpression_In_Yield_Await RPAREN
 ;
 
 StartLParen :
@@ -4199,6 +4422,7 @@ BinaryExpression_In :
 | BinaryExpression_In GTASSIGN BinaryExpression_In
 | BinaryExpression_In INSTANCEOF BinaryExpression_In
 | BinaryExpression_In IN BinaryExpression_In
+| ClassPrivateRef IN BinaryExpression_In
 | BinaryExpression_In /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In /*.noLineBreak*/ AS CONST
 | BinaryExpression_In SATISFIES Type_NoQuest
@@ -4231,6 +4455,7 @@ BinaryExpression_In_Await :
 | BinaryExpression_In_Await GTASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await INSTANCEOF BinaryExpression_In_Await
 | BinaryExpression_In_Await IN BinaryExpression_In_Await
+| ClassPrivateRef IN BinaryExpression_In_Await
 | BinaryExpression_In_Await /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Await /*.noLineBreak*/ AS CONST
 | BinaryExpression_In_Await SATISFIES Type_NoQuest
@@ -4263,6 +4488,7 @@ BinaryExpression_In_Await_NoFuncClass :
 | BinaryExpression_In_Await_NoFuncClass GTASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoFuncClass INSTANCEOF BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoFuncClass IN BinaryExpression_In_Await
+| ClassPrivateRef IN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoFuncClass /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Await_NoFuncClass /*.noLineBreak*/ AS CONST
 | BinaryExpression_In_Await_NoFuncClass SATISFIES Type_NoQuest
@@ -4295,6 +4521,7 @@ BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies :
 | BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies GTASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies INSTANCEOF BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies IN BinaryExpression_In_Await
+| ClassPrivateRef IN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies EXCLASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGNASSIGN BinaryExpression_In_Await
@@ -4324,6 +4551,7 @@ BinaryExpression_In_Await_NoObjLiteral :
 | BinaryExpression_In_Await_NoObjLiteral GTASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoObjLiteral INSTANCEOF BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoObjLiteral IN BinaryExpression_In_Await
+| ClassPrivateRef IN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoObjLiteral /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Await_NoObjLiteral /*.noLineBreak*/ AS CONST
 | BinaryExpression_In_Await_NoObjLiteral SATISFIES Type_NoQuest
@@ -4356,6 +4584,7 @@ BinaryExpression_In_NoFuncClass :
 | BinaryExpression_In_NoFuncClass GTASSIGN BinaryExpression_In
 | BinaryExpression_In_NoFuncClass INSTANCEOF BinaryExpression_In
 | BinaryExpression_In_NoFuncClass IN BinaryExpression_In
+| ClassPrivateRef IN BinaryExpression_In
 | BinaryExpression_In_NoFuncClass /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_NoFuncClass /*.noLineBreak*/ AS CONST
 | BinaryExpression_In_NoFuncClass SATISFIES Type_NoQuest
@@ -4388,6 +4617,7 @@ BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies :
 | BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies GTASSIGN BinaryExpression_In
 | BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies INSTANCEOF BinaryExpression_In
 | BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies IN BinaryExpression_In
+| ClassPrivateRef IN BinaryExpression_In
 | BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGN BinaryExpression_In
 | BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies EXCLASSIGN BinaryExpression_In
 | BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGNASSIGN BinaryExpression_In
@@ -4417,6 +4647,7 @@ BinaryExpression_In_NoObjLiteral :
 | BinaryExpression_In_NoObjLiteral GTASSIGN BinaryExpression_In
 | BinaryExpression_In_NoObjLiteral INSTANCEOF BinaryExpression_In
 | BinaryExpression_In_NoObjLiteral IN BinaryExpression_In
+| ClassPrivateRef IN BinaryExpression_In
 | BinaryExpression_In_NoObjLiteral /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_NoObjLiteral /*.noLineBreak*/ AS CONST
 | BinaryExpression_In_NoObjLiteral SATISFIES Type_NoQuest
@@ -4449,6 +4680,7 @@ BinaryExpression_In_Yield :
 | BinaryExpression_In_Yield GTASSIGN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield INSTANCEOF BinaryExpression_In_Yield
 | BinaryExpression_In_Yield IN BinaryExpression_In_Yield
+| ClassPrivateRef IN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Yield /*.noLineBreak*/ AS CONST
 | BinaryExpression_In_Yield SATISFIES Type_NoQuest
@@ -4481,6 +4713,7 @@ BinaryExpression_In_Yield_Await :
 | BinaryExpression_In_Yield_Await GTASSIGN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await INSTANCEOF BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await IN BinaryExpression_In_Yield_Await
+| ClassPrivateRef IN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Yield_Await /*.noLineBreak*/ AS CONST
 | BinaryExpression_In_Yield_Await SATISFIES Type_NoQuest
@@ -4513,6 +4746,7 @@ BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfie
 | BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies GTASSIGN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies INSTANCEOF BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies IN BinaryExpression_In_Yield_Await
+| ClassPrivateRef IN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies EXCLASSIGN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGNASSIGN BinaryExpression_In_Yield_Await
@@ -4542,6 +4776,7 @@ BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies :
 | BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies GTASSIGN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies INSTANCEOF BinaryExpression_In_Yield
 | BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies IN BinaryExpression_In_Yield
+| ClassPrivateRef IN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies EXCLASSIGN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies ASSIGNASSIGNASSIGN BinaryExpression_In_Yield
@@ -5557,18 +5792,119 @@ StatementListItem_Yield_Await :
 
 LexicalDeclaration_In :
   LetOrConst BindingList_In SEMICOLON
+| UsingKind UsingBindingList_In SEMICOLON
 ;
 
 LexicalDeclaration_In_Await :
   LetOrConst BindingList_In_Await SEMICOLON
+| UsingKind_Await UsingBindingList_In_Await SEMICOLON
 ;
 
 LexicalDeclaration_In_Yield :
   LetOrConst BindingList_In_Yield SEMICOLON
+| UsingKind UsingBindingList_In_Yield SEMICOLON
 ;
 
 LexicalDeclaration_In_Yield_Await :
   LetOrConst BindingList_In_Yield_Await SEMICOLON
+| UsingKind_Await UsingBindingList_In_Yield_Await SEMICOLON
+;
+
+UsingKind :
+  UsingKeyword
+;
+
+UsingKind_Await :
+  UsingKeyword
+| AwaitUsingKeyword
+;
+
+UsingKeyword :
+  USING /*.afterUsing*/
+;
+
+AwaitUsingKeyword :
+  AWAIT USING /*.afterUsing*/
+;
+
+UsingBindingList :
+  UsingBinding
+| UsingBindingList COMMA UsingBinding
+;
+
+UsingBindingList_Await :
+  UsingBinding_Await
+| UsingBindingList_Await COMMA UsingBinding_Await
+;
+
+UsingBindingList_In :
+  UsingBinding_In
+| UsingBindingList_In COMMA UsingBinding_In
+;
+
+UsingBindingList_In_Await :
+  UsingBinding_In_Await
+| UsingBindingList_In_Await COMMA UsingBinding_In_Await
+;
+
+UsingBindingList_In_Yield :
+  UsingBinding_In_Yield
+| UsingBindingList_In_Yield COMMA UsingBinding_In_Yield
+;
+
+UsingBindingList_In_Yield_Await :
+  UsingBinding_In_Yield_Await
+| UsingBindingList_In_Yield_Await COMMA UsingBinding_In_Yield_Await
+;
+
+UsingBindingList_Yield :
+  UsingBinding_Yield
+| UsingBindingList_Yield COMMA UsingBinding_Yield
+;
+
+UsingBindingList_Yield_Await :
+  UsingBinding_Yield_Await
+| UsingBindingList_Yield_Await COMMA UsingBinding_Yield_Await
+;
+
+UsingBinding :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt
+;
+
+UsingBinding_Await :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt_Await
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt_Await
+;
+
+UsingBinding_In :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt_In
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt_In
+;
+
+UsingBinding_In_Await :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt_In_Await
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt_In_Await
+;
+
+UsingBinding_In_Yield :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt_In_Yield
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt_In_Yield
+;
+
+UsingBinding_In_Yield_Await :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt_In_Yield_Await
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt_In_Yield_Await
+;
+
+UsingBinding_Yield :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt_Yield
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt_Yield
+;
+
+UsingBinding_Yield_Await :
+  BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf ExclToken TypeAnnotationopt Initializeropt_Yield_Await
+| BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf TypeAnnotationopt Initializeropt_Yield_Await
 ;
 
 LetOrConst :
@@ -5858,27 +6194,27 @@ ElementElision :
 ;
 
 ArrayBindingPattern :
-  LBRACK ElementElisionopt BindingRestElementopt RBRACK
+  LBRACK ElementElisionopt ArrayRestElementopt RBRACK
 | LBRACK ElementPatternList RBRACK
-| LBRACK ElementPatternList COMMA ElementElisionopt BindingRestElementopt RBRACK
+| LBRACK ElementPatternList COMMA ElementElisionopt ArrayRestElementopt RBRACK
 ;
 
 ArrayBindingPattern_Await :
-  LBRACK ElementElisionopt BindingRestElementopt RBRACK
+  LBRACK ElementElisionopt ArrayRestElementopt_Await RBRACK
 | LBRACK ElementPatternList_Await RBRACK
-| LBRACK ElementPatternList_Await COMMA ElementElisionopt BindingRestElementopt RBRACK
+| LBRACK ElementPatternList_Await COMMA ElementElisionopt ArrayRestElementopt_Await RBRACK
 ;
 
 ArrayBindingPattern_Yield :
-  LBRACK ElementElisionopt BindingRestElementopt RBRACK
+  LBRACK ElementElisionopt ArrayRestElementopt_Yield RBRACK
 | LBRACK ElementPatternList_Yield RBRACK
-| LBRACK ElementPatternList_Yield COMMA ElementElisionopt BindingRestElementopt RBRACK
+| LBRACK ElementPatternList_Yield COMMA ElementElisionopt ArrayRestElementopt_Yield RBRACK
 ;
 
 ArrayBindingPattern_Yield_Await :
-  LBRACK ElementElisionopt BindingRestElementopt RBRACK
+  LBRACK ElementElisionopt ArrayRestElementopt_Yield_Await RBRACK
 | LBRACK ElementPatternList_Yield_Await RBRACK
-| LBRACK ElementPatternList_Yield_Await COMMA ElementElisionopt BindingRestElementopt RBRACK
+| LBRACK ElementPatternList_Yield_Await COMMA ElementElisionopt ArrayRestElementopt_Yield_Await RBRACK
 ;
 
 ElementPatternList :
@@ -5989,6 +6325,26 @@ BindingRestElement :
   DOTDOTDOT BindingIdentifier
 ;
 
+ArrayRestElement :
+  DOTDOTDOT BindingIdentifier
+| DOTDOTDOT BindingPattern
+;
+
+ArrayRestElement_Await :
+  DOTDOTDOT BindingIdentifier
+| DOTDOTDOT BindingPattern_Await
+;
+
+ArrayRestElement_Yield :
+  DOTDOTDOT BindingIdentifier
+| DOTDOTDOT BindingPattern_Yield
+;
+
+ArrayRestElement_Yield_Await :
+  DOTDOTDOT BindingIdentifier
+| DOTDOTDOT BindingPattern_Yield_Await
+;
+
 EmptyStatement :
   SEMICOLON /*.emptyStatement*/
 ;
@@ -6010,23 +6366,47 @@ ExpressionStatement_Yield_Await :
 ;
 
 IfStatement :
-  IF LPAREN Expression_In RPAREN Statement ELSE Statement
-| IF LPAREN Expression_In RPAREN Statement %prec ELSE
+  IF LPAREN Expression_In RPAREN StatementOrFunction ELSE StatementOrFunction
+| IF LPAREN Expression_In RPAREN StatementOrFunction %prec ELSE
 ;
 
 IfStatement_Await :
-  IF LPAREN Expression_In_Await RPAREN Statement_Await ELSE Statement_Await
-| IF LPAREN Expression_In_Await RPAREN Statement_Await %prec ELSE
+  IF LPAREN Expression_In_Await RPAREN StatementOrFunction_Await ELSE StatementOrFunction_Await
+| IF LPAREN Expression_In_Await RPAREN StatementOrFunction_Await %prec ELSE
 ;
 
 IfStatement_Yield :
-  IF LPAREN Expression_In_Yield RPAREN Statement_Yield ELSE Statement_Yield
-| IF LPAREN Expression_In_Yield RPAREN Statement_Yield %prec ELSE
+  IF LPAREN Expression_In_Yield RPAREN StatementOrFunction_Yield ELSE StatementOrFunction_Yield
+| IF LPAREN Expression_In_Yield RPAREN StatementOrFunction_Yield %prec ELSE
 ;
 
 IfStatement_Yield_Await :
-  IF LPAREN Expression_In_Yield_Await RPAREN Statement_Yield_Await ELSE Statement_Yield_Await
-| IF LPAREN Expression_In_Yield_Await RPAREN Statement_Yield_Await %prec ELSE
+  IF LPAREN Expression_In_Yield_Await RPAREN StatementOrFunction_Yield_Await ELSE StatementOrFunction_Yield_Await
+| IF LPAREN Expression_In_Yield_Await RPAREN StatementOrFunction_Yield_Await %prec ELSE
+;
+
+StatementOrFunction :
+  Statement
+| FUNCTION BindingIdentifier FormalParameters FunctionBody
+| FUNCTION FormalParameters FunctionBody
+;
+
+StatementOrFunction_Await :
+  Statement_Await
+| FUNCTION BindingIdentifier FormalParameters FunctionBody
+| FUNCTION FormalParameters FunctionBody
+;
+
+StatementOrFunction_Yield :
+  Statement_Yield
+| FUNCTION BindingIdentifier FormalParameters FunctionBody
+| FUNCTION FormalParameters FunctionBody
+;
+
+StatementOrFunction_Yield_Await :
+  Statement_Yield_Await
+| FUNCTION BindingIdentifier FormalParameters FunctionBody
+| FUNCTION FormalParameters FunctionBody
 ;
 
 IterationStatement :
@@ -6037,6 +6417,7 @@ IterationStatement :
 | FOR LPAREN Expression_NoAs_NoSatisfies_StartWithLet SEMICOLON /*.forSC*/ ForCondition SEMICOLON /*.forSC*/ ForFinalExpression RPAREN Statement
 | FOR LPAREN VAR VariableDeclarationList SEMICOLON /*.forSC*/ ForCondition SEMICOLON /*.forSC*/ ForFinalExpression RPAREN Statement
 | FOR LPAREN LetOrConst BindingList SEMICOLON /*.forSC*/ ForCondition SEMICOLON /*.forSC*/ ForFinalExpression RPAREN Statement
+| FOR LPAREN UsingKeyword UsingBindingList SEMICOLON /*.forSC*/ ForCondition SEMICOLON /*.forSC*/ ForFinalExpression RPAREN Statement
 | FOR LPAREN LeftHandSideExpression_NoLet IN Expression_In RPAREN Statement
 | FOR LPAREN LeftHandSideExpression_StartWithLet IN Expression_In RPAREN Statement
 | FOR LPAREN VAR ForBinding IN Expression_In RPAREN Statement
@@ -6045,6 +6426,7 @@ IterationStatement :
 | FOR LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In RPAREN Statement
 | FOR LPAREN VAR ForBinding OF AssignmentExpression_In RPAREN Statement
 | FOR LPAREN ForDeclaration OF AssignmentExpression_In RPAREN Statement
+| FOR LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In RPAREN Statement
 ;
 
 IterationStatement_Await :
@@ -6055,6 +6437,8 @@ IterationStatement_Await :
 | FOR LPAREN Expression_Await_NoAs_NoSatisfies_StartWithLet SEMICOLON /*.forSC*/ ForCondition_Await SEMICOLON /*.forSC*/ ForFinalExpression_Await RPAREN Statement_Await
 | FOR LPAREN VAR VariableDeclarationList_Await SEMICOLON /*.forSC*/ ForCondition_Await SEMICOLON /*.forSC*/ ForFinalExpression_Await RPAREN Statement_Await
 | FOR LPAREN LetOrConst BindingList_Await SEMICOLON /*.forSC*/ ForCondition_Await SEMICOLON /*.forSC*/ ForFinalExpression_Await RPAREN Statement_Await
+| FOR LPAREN UsingKeyword UsingBindingList_Await SEMICOLON /*.forSC*/ ForCondition_Await SEMICOLON /*.forSC*/ ForFinalExpression_Await RPAREN Statement_Await
+| FOR LPAREN AwaitUsingKeyword UsingBindingList_Await SEMICOLON /*.forSC*/ ForCondition_Await SEMICOLON /*.forSC*/ ForFinalExpression_Await RPAREN Statement_Await
 | FOR LPAREN LeftHandSideExpression_Await_NoLet IN Expression_In_Await RPAREN Statement_Await
 | FOR LPAREN LeftHandSideExpression_Await_StartWithLet IN Expression_In_Await RPAREN Statement_Await
 | FOR LPAREN VAR ForBinding_Await IN Expression_In_Await RPAREN Statement_Await
@@ -6067,6 +6451,10 @@ IterationStatement_Await :
 | FOR LPAREN VAR ForBinding_Await OF AssignmentExpression_In_Await RPAREN Statement_Await
 | FOR AWAIT LPAREN ForDeclaration_Await OF AssignmentExpression_In_Await RPAREN Statement_Await
 | FOR LPAREN ForDeclaration_Await OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR AWAIT LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR AWAIT LPAREN AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR LPAREN AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies OF AssignmentExpression_In_Await RPAREN Statement_Await
 ;
 
 IterationStatement_Yield :
@@ -6077,6 +6465,7 @@ IterationStatement_Yield :
 | FOR LPAREN Expression_Yield_NoAs_NoSatisfies_StartWithLet SEMICOLON /*.forSC*/ ForCondition_Yield SEMICOLON /*.forSC*/ ForFinalExpression_Yield RPAREN Statement_Yield
 | FOR LPAREN VAR VariableDeclarationList_Yield SEMICOLON /*.forSC*/ ForCondition_Yield SEMICOLON /*.forSC*/ ForFinalExpression_Yield RPAREN Statement_Yield
 | FOR LPAREN LetOrConst BindingList_Yield SEMICOLON /*.forSC*/ ForCondition_Yield SEMICOLON /*.forSC*/ ForFinalExpression_Yield RPAREN Statement_Yield
+| FOR LPAREN UsingKeyword UsingBindingList_Yield SEMICOLON /*.forSC*/ ForCondition_Yield SEMICOLON /*.forSC*/ ForFinalExpression_Yield RPAREN Statement_Yield
 | FOR LPAREN LeftHandSideExpression_Yield_NoLet IN Expression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN LeftHandSideExpression_Yield_StartWithLet IN Expression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN VAR ForBinding_Yield IN Expression_In_Yield RPAREN Statement_Yield
@@ -6085,6 +6474,7 @@ IterationStatement_Yield :
 | FOR LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN VAR ForBinding_Yield OF AssignmentExpression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN ForDeclaration_Yield OF AssignmentExpression_In_Yield RPAREN Statement_Yield
+| FOR LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In_Yield RPAREN Statement_Yield
 ;
 
 IterationStatement_Yield_Await :
@@ -6095,6 +6485,8 @@ IterationStatement_Yield_Await :
 | FOR LPAREN Expression_Yield_Await_NoAs_NoSatisfies_StartWithLet SEMICOLON /*.forSC*/ ForCondition_Yield_Await SEMICOLON /*.forSC*/ ForFinalExpression_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN VAR VariableDeclarationList_Yield_Await SEMICOLON /*.forSC*/ ForCondition_Yield_Await SEMICOLON /*.forSC*/ ForFinalExpression_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN LetOrConst BindingList_Yield_Await SEMICOLON /*.forSC*/ ForCondition_Yield_Await SEMICOLON /*.forSC*/ ForFinalExpression_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN UsingKeyword UsingBindingList_Yield_Await SEMICOLON /*.forSC*/ ForCondition_Yield_Await SEMICOLON /*.forSC*/ ForFinalExpression_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN AwaitUsingKeyword UsingBindingList_Yield_Await SEMICOLON /*.forSC*/ ForCondition_Yield_Await SEMICOLON /*.forSC*/ ForFinalExpression_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN LeftHandSideExpression_Yield_Await_NoLet IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN LeftHandSideExpression_Yield_Await_StartWithLet IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN VAR ForBinding_Yield_Await IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
@@ -6107,6 +6499,10 @@ IterationStatement_Yield_Await :
 | FOR LPAREN VAR ForBinding_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR AWAIT LPAREN ForDeclaration_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN ForDeclaration_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR AWAIT LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR AWAIT LPAREN AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
 ;
 
 ForDeclaration :
@@ -6304,39 +6700,19 @@ CaseClause_Yield_Await :
 ;
 
 LabelledStatement :
-  LabelIdentifier COLON LabelledItem
+  LabelIdentifier COLON StatementOrFunction
 ;
 
 LabelledStatement_Await :
-  LabelIdentifier COLON LabelledItem_Await
+  LabelIdentifier COLON StatementOrFunction_Await
 ;
 
 LabelledStatement_Yield :
-  LabelIdentifier COLON LabelledItem_Yield
+  LabelIdentifier COLON StatementOrFunction_Yield
 ;
 
 LabelledStatement_Yield_Await :
-  LabelIdentifier COLON LabelledItem_Yield_Await
-;
-
-LabelledItem :
-  Statement
-| FunctionDeclaration
-;
-
-LabelledItem_Await :
-  Statement_Await
-| FunctionDeclaration
-;
-
-LabelledItem_Yield :
-  Statement_Yield
-| FunctionDeclaration
-;
-
-LabelledItem_Yield_Await :
-  Statement_Yield_Await
-| FunctionDeclaration
+  LabelIdentifier COLON StatementOrFunction_Yield_Await
 ;
 
 ThrowStatement :
@@ -7102,6 +7478,10 @@ ImportDeclaration :
 | IMPORT lookahead_notStartOfTypeImport ImportClause FromClause SEMICOLON
 | IMPORT lookahead_StartOfTypeImport TYPE ImportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | IMPORT lookahead_StartOfTypeImport TYPE ImportClause FromClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport DEFER NameSpaceImport FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport DEFER NameSpaceImport FromClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE ImportedBinding_WithoutFrom FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE ImportedBinding_WithoutFrom FromClause SEMICOLON
 | IMPORT ModuleSpecifier /*.noLineBreak*/ AssertClause SEMICOLON
 | IMPORT ModuleSpecifier SEMICOLON
 ;
@@ -7120,6 +7500,9 @@ AssertClause :
   ASSERT LBRACE AssertEntry_list_Comma_separated COMMA RBRACE
 | ASSERT LBRACE AssertEntry_list_Comma_separated RBRACE
 | ASSERT LBRACE RBRACE
+| WITH LBRACE AssertEntry_list_Comma_separated COMMA RBRACE
+| WITH LBRACE AssertEntry_list_Comma_separated RBRACE
+| WITH LBRACE RBRACE
 ;
 
 AssertEntry_list_Comma_separated :
@@ -7182,6 +7565,7 @@ NamedImport :
   TYPE IdentifierNameRef
 | IdentifierNameRef
 | IdentifierNameRef_WithoutType AS ImportedBinding
+| STRINGLITERAL AS ImportedBinding
 | TYPE IdentifierNameRef AS ImportedBinding
 | TYPE AS ImportedBinding
 | ERROR
@@ -7195,13 +7579,17 @@ ImportedBinding :
   BindingIdentifier
 ;
 
+ImportedBinding_WithoutFrom :
+  BindingIdentifier_WithoutFrom
+;
+
 ExportDeclaration :
-  EXPORT TYPE MULT AS ImportedBinding FromClause /*.noLineBreak*/ AssertClause SEMICOLON
-| EXPORT TYPE MULT AS ImportedBinding FromClause SEMICOLON
+  EXPORT TYPE MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT TYPE MULT AS ModuleExportName FromClause SEMICOLON
 | EXPORT TYPE MULT FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | EXPORT TYPE MULT FromClause SEMICOLON
-| EXPORT MULT AS ImportedBinding FromClause /*.noLineBreak*/ AssertClause SEMICOLON
-| EXPORT MULT AS ImportedBinding FromClause SEMICOLON
+| EXPORT MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT MULT AS ModuleExportName FromClause SEMICOLON
 | EXPORT MULT FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | EXPORT MULT FromClause SEMICOLON
 | EXPORT TYPE ExportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
@@ -7235,20 +7623,29 @@ ExportElement_list_Comma_separated :
 ExportElement :
   TYPE IdentifierNameRef
 | IdentifierNameRef
-| IdentifierNameRef_WithoutType AS IdentifierNameDecl
-| TYPE IdentifierNameRef AS IdentifierNameDecl
-| TYPE AS IdentifierNameDecl
+| IdentifierNameRef_WithoutType AS ModuleExportName
+| TYPE IdentifierNameRef AS ModuleExportName
+| TYPE AS ModuleExportName
+| STRINGLITERAL AS ModuleExportName
+| STRINGLITERAL
 | ERROR
+;
+
+ModuleExportName :
+  IdentifierNameDecl
+| STRINGLITERAL
 ;
 
 Decorator :
   ATSIGN DecoratorMemberExpression
+| ATSIGN LPAREN Expression_In RPAREN
 | ATSIGN DecoratorCallExpression
 ;
 
 DecoratorMemberExpression :
   IdentifierReference
 | DecoratorMemberExpression DOT IdentifierName
+| DecoratorMemberExpression DOT ClassPrivateRef
 ;
 
 DecoratorCallExpression :
@@ -8453,6 +8850,26 @@ BindingRestElementopt :
 
 ElementElisionopt :
   ElementElision
+| %empty
+;
+
+ArrayRestElementopt :
+  ArrayRestElement
+| %empty
+;
+
+ArrayRestElementopt_Await :
+  ArrayRestElement_Await
+| %empty
+;
+
+ArrayRestElementopt_Yield :
+  ArrayRestElement_Yield
+| %empty
+;
+
+ArrayRestElementopt_Yield_Await :
+  ArrayRestElement_Yield_Await
 | %empty
 ;
 

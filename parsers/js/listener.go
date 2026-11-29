@@ -31,8 +31,9 @@ const (
 	AsyncGeneratorMethod      // PropertyName TsTypeParameters? Parameters TsTypeAnnotation? Body?
 	AsyncMethod               // PropertyName TsTypeParameters? Parameters TsTypeAnnotation? Body?
 	Await
-	AwaitExpr            // Expr
-	BindingRestElement   // NameIdent
+	AwaitExpr // Expr
+	AwaitUsing
+	BindingRestElement   // BindingPattern? NameIdent?
 	BitwiseAND           // left=Expr right=Expr
 	BitwiseOR            // left=Expr right=Expr
 	BitwiseXOR           // left=Expr right=Expr
@@ -55,7 +56,7 @@ const (
 	ContinueStmt // LabelIdent?
 	DebuggerStmt
 	DecoratorCall    // (ReferenceIdent)+ Arguments
-	DecoratorExpr    // (ReferenceIdent)+
+	DecoratorExpr    // Parenthesized? (ReferenceIdent)*
 	Default          // (StmtListItem)*
 	DefaultParameter // (Modifier)* BindingPattern? NameIdent? TsOptional? TsTypeAnnotation? Initializer?
 	DoWhileStmt      // Stmt Expr
@@ -65,9 +66,9 @@ const (
 	EqualityExpr       // left=Expr right=Expr
 	ExponentiationExpr // left=Expr right=Expr
 	ExportClause       // (ExportElement)*
-	ExportDecl         // (Modifier)* TsTypeOnly? VarStmt? Decl? ExportClause? NameIdent? ModuleSpec? AssertClause?
+	ExportDecl         // (Modifier)* TsTypeOnly? VarStmt? Decl? ExportClause? Literal? NameIdent? ModuleSpec? AssertClause?
 	ExportDefault      // Expr? (Modifier)* Decl?
-	ExportSpec         // TsTypeOnly? ReferenceIdent? NameIdent
+	ExportSpec         // TsTypeOnly? ReferenceIdent? (Literal)* NameIdent?
 	ExprStmt           // Expr
 	Extends            // Expr? TsTypeReference?
 	File               // (ModuleItem)*
@@ -79,9 +80,9 @@ const (
 	ForInStmt        // var=Expr object=Expr Stmt
 	ForInStmtWithVar // Const? Var? Let? ForBinding object=Expr Stmt
 	ForOfStmt        // Await? var=Expr iterable=Expr Stmt
-	ForOfStmtWithVar // Await? Const? Var? Let? ForBinding iterable=Expr Stmt
+	ForOfStmtWithVar // Await? AwaitUsing? Const? Using? Var? Let? ForBinding iterable=Expr Stmt
 	ForStmt          // var=Expr? ForCondition ForFinalExpr Stmt
-	ForStmtWithVar   // Const? Var? Let? (VarDecl)* (LexicalBinding)* ForCondition ForFinalExpr Stmt
+	ForStmtWithVar   // AwaitUsing? Const? Using? Var? Let? (VarDecl)* (LexicalBinding)* ForCondition ForFinalExpr Stmt
 	Func             // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
 	FuncExpr         // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
 	Generator        // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
@@ -90,12 +91,14 @@ const (
 	Getter           // (Modifier)* PropertyName TsTypeAnnotation? Body?
 	IdentExpr        // ReferenceIdent
 	IfStmt           // Expr then=Stmt else=Stmt?
-	ImportDecl       // TsTypeOnly? NameIdent? NameSpaceImport? NamedImports? ModuleSpec AssertClause?
-	ImportSpec       // TsTypeOnly? ReferenceIdent? NameIdent
-	InExpr           // left=Expr right=Expr
-	IndexAccess      // expr=Expr index=Expr
-	Initializer      // Expr
-	InstanceOfExpr   // left=Expr right=Expr
+	ImportDecl       // ImportPhase? TsTypeOnly? NameIdent? NameSpaceImport? NamedImports? ModuleSpec AssertClause?
+	ImportMeta       // ReferenceIdent
+	ImportPhase
+	ImportSpec     // Literal? TsTypeOnly? ReferenceIdent? NameIdent
+	InExpr         // left=(Expr | IdentExpr) right=Expr
+	IndexAccess    // expr=Expr index=Expr
+	Initializer    // Expr
+	InstanceOfExpr // left=Expr right=Expr
 	JSXAttributeName
 	JSXClosingElement // JSXElementName
 	JSXElement        // JSXOpeningElement? JSXSelfClosingElement? (JSXChild)* JSXClosingElement?
@@ -110,10 +113,10 @@ const (
 	JSXSpreadExpr         // Expr?
 	JSXText
 	LabelIdent
-	LabelledStmt // LabelIdent Func? Stmt?
+	LabelledStmt // LabelIdent Stmt
 	Let
 	LexicalBinding // BindingPattern? NameIdent? TsExclToken? TsTypeAnnotation? Initializer?
-	LexicalDecl    // Const? Let? (LexicalBinding)+
+	LexicalDecl    // AwaitUsing? Const? Let? Using? (LexicalBinding)+
 	Literal
 	LiteralPropertyName // Literal? NameIdent?
 	LogicalAND          // left=Expr right=Expr
@@ -145,7 +148,7 @@ const (
 	PreDec                 // Expr
 	PreInc                 // Expr
 	Property               // (Modifier)* PropertyName value=Expr
-	PropertyAccess         // expr=Expr? selector=ReferenceIdent
+	PropertyAccess         // expr=Expr selector=ReferenceIdent
 	PropertyBinding        // PropertyName ElementPattern
 	ReferenceIdent
 	Regexp
@@ -257,6 +260,7 @@ const (
 	TsUniqueType     // TsType
 	TsVarianceModifier
 	UnaryExpr // Expr
+	Using
 	Var
 	VarDecl   // BindingPattern? NameIdent? TsExclToken? TsTypeAnnotation? Initializer?
 	VarStmt   // (VarDecl)+
@@ -296,6 +300,7 @@ var nodeTypeStr = [...]string{
 	"AsyncMethod",
 	"Await",
 	"AwaitExpr",
+	"AwaitUsing",
 	"BindingRestElement",
 	"BitwiseAND",
 	"BitwiseOR",
@@ -355,6 +360,8 @@ var nodeTypeStr = [...]string{
 	"IdentExpr",
 	"IfStmt",
 	"ImportDecl",
+	"ImportMeta",
+	"ImportPhase",
 	"ImportSpec",
 	"InExpr",
 	"IndexAccess",
@@ -521,6 +528,7 @@ var nodeTypeStr = [...]string{
 	"TsUniqueType",
 	"TsVarianceModifier",
 	"UnaryExpr",
+	"Using",
 	"Var",
 	"VarDecl",
 	"VarStmt",
@@ -630,6 +638,7 @@ var Expr = []NodeType{
 	FuncExpr,
 	GeneratorExpr,
 	IdentExpr,
+	ImportMeta,
 	InExpr,
 	IndexAccess,
 	InstanceOfExpr,
@@ -826,6 +835,7 @@ var Stmt = []NodeType{
 	ForOfStmtWithVar,
 	ForStmt,
 	ForStmtWithVar,
+	Func,
 	IfStmt,
 	LabelledStmt,
 	ReturnStmt,

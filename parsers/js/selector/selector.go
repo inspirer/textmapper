@@ -30,6 +30,7 @@ var (
 	AsyncMethod               = func(t js.NodeType) bool { return t == js.AsyncMethod }
 	Await                     = func(t js.NodeType) bool { return t == js.Await }
 	AwaitExpr                 = func(t js.NodeType) bool { return t == js.AwaitExpr }
+	AwaitUsing                = func(t js.NodeType) bool { return t == js.AwaitUsing }
 	BindingRestElement        = func(t js.NodeType) bool { return t == js.BindingRestElement }
 	BitwiseAND                = func(t js.NodeType) bool { return t == js.BitwiseAND }
 	BitwiseOR                 = func(t js.NodeType) bool { return t == js.BitwiseOR }
@@ -89,6 +90,8 @@ var (
 	IdentExpr                 = func(t js.NodeType) bool { return t == js.IdentExpr }
 	IfStmt                    = func(t js.NodeType) bool { return t == js.IfStmt }
 	ImportDecl                = func(t js.NodeType) bool { return t == js.ImportDecl }
+	ImportMeta                = func(t js.NodeType) bool { return t == js.ImportMeta }
+	ImportPhase               = func(t js.NodeType) bool { return t == js.ImportPhase }
 	ImportSpec                = func(t js.NodeType) bool { return t == js.ImportSpec }
 	InExpr                    = func(t js.NodeType) bool { return t == js.InExpr }
 	IndexAccess               = func(t js.NodeType) bool { return t == js.IndexAccess }
@@ -255,6 +258,7 @@ var (
 	TsUniqueType              = func(t js.NodeType) bool { return t == js.TsUniqueType }
 	TsVarianceModifier        = func(t js.NodeType) bool { return t == js.TsVarianceModifier }
 	UnaryExpr                 = func(t js.NodeType) bool { return t == js.UnaryExpr }
+	Using                     = func(t js.NodeType) bool { return t == js.Using }
 	Var                       = func(t js.NodeType) bool { return t == js.Var }
 	VarDecl                   = func(t js.NodeType) bool { return t == js.VarDecl }
 	VarStmt                   = func(t js.NodeType) bool { return t == js.VarStmt }

@@ -97,6 +97,9 @@ const (
 	REQUIRE            // require
 	TYPE               // type
 	ACCESSOR           // accessor
+	USING              // using
+	DEFER              // defer
+	SOURCE             // source
 	READONLY           // readonly
 	KEYOF              // keyof
 	UNIQUE             // unique
@@ -260,6 +263,9 @@ var tokenStr = [...]string{
 	"require",
 	"type",
 	"accessor",
+	"using",
+	"defer",
+	"source",
 	"readonly",
 	"keyof",
 	"unique",

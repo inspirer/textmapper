@@ -180,6 +180,9 @@ var lexerTests = []struct {
 
 	// Soft (contextual) keywords.
 	{token.ACCESSOR, []string{`«accessor»`}},
+	{token.USING, []string{`«using»`}},
+	{token.DEFER, []string{`«defer»`}},
+	{token.SOURCE, []string{`«source»`}},
 	{token.AS, []string{`«as»`}},
 	{token.ASSERT, []string{`«assert»`}},
 	{token.ASSERTS, []string{`«asserts»`}},
