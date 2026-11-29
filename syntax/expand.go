@@ -125,6 +125,46 @@ func CcExpandOptions() *ExpandOptions {
 	}
 }
 
+// RustExpandOptions returns the ExpandOptions for generating Rust semantic actions.
+//
+// Optional symbols get Option types, lists get Vec types. The semantic actions follow the
+// conventions of the Rust templates: values referenced by an action are moved into local
+// variables, and $1 of an optional reference is already an Option.
+func RustExpandOptions() *ExpandOptions {
+	return &ExpandOptions{
+		OptionalType: func(t string) string {
+			if t == "" {
+				return ""
+			}
+			return "Option<" + t + ">"
+		},
+		OptionalCmd: func(t string) string {
+			return `{ $$ = $1; }`
+		},
+		ListType: func(t string) string {
+			if t == "" {
+				return ""
+			}
+			return "Vec<" + t + ">"
+		},
+		NewList: func(elemType string, elemPos int, listFlags ListFlags) string {
+			if listFlags&OneOrMore != 0 {
+				return fmt.Sprintf(`{ $$ = vec![$%v]; }`, elemPos)
+			}
+			return `{ $$ = Vec::new(); }`
+		},
+		Append: func(elemPos, listPos int, listFlags ListFlags) string {
+			return fmt.Sprintf(`{ $%v.push($%v); $$ = $%v; }`, listPos, elemPos, listPos)
+		},
+		DefaultValue: func(t string) string {
+			if t == "" {
+				return ""
+			}
+			return "Default::default()"
+		},
+	}
+}
+
 // Expand rewrites the grammar substituting extended notation clauses with equivalent
 // context-free production forms. Every nonterminal becomes a choice of sequences (production
 // rules), where each sequence can contain only StateMarker, Command, or Reference expressions.

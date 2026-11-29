@@ -420,6 +420,43 @@ func (i *instantiator) doExpr(context *instance, expr *Expr) *Expr {
 	return &ret
 }
 
+// updateArgRefSymbols gives the commands of an instantiated nonterminal their own copies of
+// CmdArgs, with ArgRefs pointing at the symbols of the instantiated rules (rather than at the
+// nonterminals of the template). A symbol that a condition removed from the rule gets one of
+// the instances of its nonterminal, which has the same type.
+func updateArgRefSymbols(val *Expr, terms int, someInstance map[int]int) {
+	rules := []*Expr{val}
+	if val.Kind == Choice {
+		rules = val.Sub
+	}
+	for _, rule := range rules {
+		syms := make(map[int]int) // position -> symbol
+		rule.ForEach(Reference, func(e *Expr) {
+			if e.Pos > 0 {
+				syms[e.Pos] = e.Symbol
+			}
+		})
+		rule.ForEach(Command, func(e *Expr) {
+			if e.CmdArgs == nil || len(e.CmdArgs.ArgRefs) == 0 {
+				return
+			}
+			args := *e.CmdArgs
+			args.ArgRefs = make(map[int]ArgRef, len(e.CmdArgs.ArgRefs))
+			for pos, ref := range e.CmdArgs.ArgRefs {
+				if sym, ok := syms[pos]; ok {
+					ref.Symbol = sym
+				} else if nt := ref.Symbol - terms; nt >= 0 {
+					if index, ok := someInstance[nt]; ok {
+						ref.Symbol = terms + index
+					}
+				}
+				args.ArgRefs[pos] = ref
+			}
+			e.CmdArgs = &args
+		})
+	}
+}
+
 func (i *instantiator) suffix(args []boundParam) string {
 	if len(args) == 0 {
 		return ""
@@ -472,6 +509,18 @@ func Instantiate(m *Model) error {
 		curr := inst.instances[i]
 		curr.val = inst.doExpr(curr, m.Nonterms[curr.nonterm].Value)
 		curr.suffix = inst.suffix(curr.args)
+	}
+
+	// Semantic actions refer to the symbols of their rules by position. Point them at the
+	// instantiated nonterminals.
+	someInstance := make(map[int]int) // nonterminal -> index of one of its instances
+	for _, instance := range inst.instances {
+		if _, ok := someInstance[instance.nonterm]; !ok {
+			someInstance[instance.nonterm] = instance.index
+		}
+	}
+	for _, instance := range inst.instances {
+		updateArgRefSymbols(instance.val, len(m.Terminals), someInstance)
 	}
 
 	// Sort the instances and move them over into the grammar.

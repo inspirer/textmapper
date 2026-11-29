@@ -56,6 +56,24 @@ var languages = map[string]*language{
 		},
 	},
 
+	"rust": {
+		SharedDefs: builtin(`rust_shared`),
+		CachedDefs: builtin(`rust_cached`),
+		Lexer: []file{
+			{"token.rs", builtin(`rust_token`)},
+			{"lexer.rs", builtin(`rust_lexer`)},
+		},
+		Parser: []file{
+			{"parser.rs", builtin(`rust_parser`)},
+		},
+		Stream: []file{
+			{"stream.rs", builtin(`rust_stream`)},
+		},
+		Types: []file{
+			{"listener.rs", builtin(`rust_listener`)},
+		},
+	},
+
 	"ts": {
 		SharedDefs: builtin(`ts_shared`),
 		CachedDefs: builtin(`ts_cached`),

@@ -1,0 +1,117 @@
+{{ template "header" . -}}
+#![allow(dead_code, non_upper_case_globals)]
+
+use std::fmt;
+
+use {{template "lexerMod" .}}::Location;
+{{ if .Parser.IsRecovering -}}
+use {{template "parserMod" .}}::SyntaxError;
+{{ end -}}
+
+{{ block "NodeEnum" . -}}
+/// NodeType is an enum of all node types reported by the parser.
+#[repr(u16)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum NodeType {
+{{ $variants := rust_list -}}
+{{ $variants.Add "#[default]\n    NoType" -}}
+{{ range .Parser.Types.RangeTypes -}}
+{{ $variants.Add (node_id .Name) -}}
+{{ end -}}
+{{ range .Options.ExtraTypes -}}
+{{ $variants.Add (node_id .Name) -}}
+{{ end -}}
+{{ $variants.Add "NodeTypeMax" -}}
+{{ $variants.Vertical 4 -}}
+}
+
+{{ $types := rust_list -}}
+{{ $names := rust_list -}}
+{{ $types.Add "NodeType::NoType" -}}
+{{ $names.Add `"NONE"` -}}
+{{ range .Parser.Types.RangeTypes -}}
+{{ $types.Add (printf "NodeType::%v" (node_id .Name)) -}}
+{{ $names.Add (rust_str .Name) -}}
+{{ end -}}
+{{ range .Options.ExtraTypes -}}
+{{ $types.Add (printf "NodeType::%v" (node_id .Name)) -}}
+{{ $names.Add (rust_str .Name) -}}
+{{ end -}}
+{{ $types.Add "NodeType::NodeTypeMax" -}}
+{{ $names.Add `"NodeTypeMax"` -}}
+{{ $types.Table (printf "static NODE_TYPES: [NodeType; %v]" $types.Len) }}
+
+{{ $names.Table (printf "static NODE_TYPE_STR: [&str; %v]" $names.Len) }}
+
+impl NodeType {
+    /// Returns the node type with the given index, or NoType if the index is out of range.
+    #[inline]
+    pub fn from_u16(v: u16) -> NodeType {
+        *NODE_TYPES.get(v as usize).unwrap_or(&NodeType::NoType)
+    }
+
+    /// Returns the name of the node type.
+    pub fn as_str(self) -> &'static str {
+        NODE_TYPE_STR[self as usize]
+    }
+}
+
+impl fmt::Display for NodeType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+{{ end -}}
+{{ block "NodeFlags" . -}}
+{{ if rust_node_flags . -}}
+/// NodeFlags is a set of flags reported together with a node.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct NodeFlags(pub u16);
+
+impl NodeFlags {
+{{ range $i, $flag := .AllFlags -}}
+    pub const {{$flag}}: NodeFlags = NodeFlags(1 << {{$i}});
+{{ end -}}
+
+    /// Reports whether all flags of other are set in self.
+    #[inline]
+    pub fn contains(self, other: NodeFlags) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+
+impl std::ops::BitOr for NodeFlags {
+    type Output = NodeFlags;
+
+    fn bitor(self, rhs: NodeFlags) -> NodeFlags {
+        NodeFlags(self.0 | rhs.0)
+    }
+}
+
+{{ end -}}
+{{ end -}}
+{{ block "Listener" . -}}
+/// Listener receives the nodes reported by the parser{{if .Parser.IsRecovering}} and the syntax errors it recovers
+/// from{{end}}. Nodes come in post-order: children before their parents.
+pub trait Listener {
+    /// Reports a node of the given type.
+    fn node(&mut self, t: NodeType, {{if rust_node_flags .}}flags: NodeFlags, {{end}}loc: Location);
+{{ if .Parser.IsRecovering -}}
+
+    /// Called for every syntax error. Returning true makes the parser recover from the error and
+    /// continue, false makes it return the error.
+    fn syntax_error(&mut self, _err: &SyntaxError) -> bool {
+        false
+    }
+{{ end -}}
+}
+
+impl<F: FnMut(NodeType, {{if rust_node_flags .}}NodeFlags, {{end}}Location)> Listener for F {
+    #[inline]
+    fn node(&mut self, t: NodeType, {{if rust_node_flags .}}flags: NodeFlags, {{end}}loc: Location) {
+        self(t, {{if rust_node_flags .}}flags, {{end}}loc)
+    }
+}
+
+{{ end -}}

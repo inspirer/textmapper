@@ -143,6 +143,15 @@ func Generate(g *grammar.Grammar, w Writer, opts Options) error {
 				t := tmpl.Lookup(name)
 				return t != nil && t.Tree != nil && t.Tree.Root != nil && len(t.Tree.Root.Nodes) > 0
 			},
+			// rust_indent_template executes a template and indents its output by n spaces, so
+			// that Rust templates can reuse code at different nesting levels.
+			"rust_indent_template": func(n int, name string, data any) (string, error) {
+				var sb strings.Builder
+				if err := tmpl.ExecuteTemplate(&sb, name, data); err != nil {
+					return "", err
+				}
+				return rustIndent(sb.String(), n), nil
+			},
 		})
 
 		var buf strings.Builder
@@ -159,6 +168,8 @@ func Generate(g *grammar.Grammar, w Writer, opts Options) error {
 			src = FormatGo(outName, ExtractGoImports(src))
 		case "ts":
 			src = ExtractTsImports(src)
+		case "rust":
+			src = FormatRust(src)
 		}
 		if err := w.Write(outName, src); err != nil {
 			return err
@@ -251,7 +262,7 @@ func extraFuncs(filename string, g *grammar.Grammar, cache *cache) template.Func
 		ret["is_file_node"] = c.isFileNode
 	case "cc":
 		ret["is_file_node"] = c.isFileNode
-	case "ts":
+	case "ts", "rust":
 		ret["node_id"] = cache.nodeID
 		ret["is_file_node"] = c.isFileNode
 	}

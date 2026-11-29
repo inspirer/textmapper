@@ -1,0 +1,1625 @@
+{{/*
+The Rust parser follows the C++ one: semantic actions are methods of the Parser, which keeps the
+parse parameters ("name: Type", with any lifetimes but 'a, which is the lifetime of the input) as
+fields. Values of typed symbols live in the StackValue enum. Final actions move the values they
+reference into local variables (_1, _2, ...) and set $$ (_lhs); mid-rule actions get references.
+
+Grammars customize the parser with these templates:
+
+  parserUses             the use declarations of the module (default: the generated modules)
+  parseError             the Error type of parse() and of semantic actions (needs From<SyntaxError>)
+  LexerType              the type of the lexer (default: Lexer<'a>; next(), location(), text(),
+                         line() and clone() are used)
+  symbol                 the Symbol struct (must have symbol and location fields)
+  parserVars             extra fields of the Parser ...
+  initParserVars         ... and their initializers in Parser::new()
+  parserMethods          extra methods of the Parser
+  createLocationFromRHS  the location of a nonterminal from its right-hand side
+  tokenValueTrait        the conversion of token text into the values of typed terminals
+  customReportNext       extra match arms (written without indentation) that report shifted tokens
+  fetchImpl, onAfterFetchNext, lookaheadFetch, onAfterShift, returnParserErr, onBeforeIgnore,
+  onBeforeParser, onAfterParser
+                         hooks in the middle of the generated code, as in the C++ templates
+
+The output follows the default style of rustfmt and passes Clippy, and so should the code in these
+templates: FormatRust only removes blank lines at the boundaries of blocks and splits signatures
+that do not fit into a line. The code of semantic actions gets one statement per line and is
+re-indented, but it is not formatted otherwise.
+*/ -}}
+{{ template "header" . -}}
+#![allow(dead_code)]
+
+use std::fmt;
+{{ if rust_has_values . -}}
+use std::marker::PhantomData;
+{{ end -}}
+
+{{ block "parserUses" . -}}
+{{ if .Options.TokenStream -}}
+use {{template "lexerMod" .}}::Location;
+{{ else -}}
+use {{template "lexerMod" .}}::{Lexer, Location};
+{{ end -}}
+{{ if .Parser.Types -}}
+use {{template "listenerMod" .}}::*;
+{{ end -}}
+{{ if .Options.TokenStream -}}
+use {{template "streamMod" .}}::TokenStream;
+{{ end -}}
+use {{template "tokenMod" .}}::{NUM_TOKENS, Token};
+{{ end -}}
+{{ block "onBeforeParser" .}}{{end -}}
+
+{{ template "parserConstants" . -}}
+{{ template "syntaxError" . -}}
+{{ template "parserListener" . -}}
+{{ template "parserSymbol" . -}}
+{{ template "stackValue" . -}}
+{{ template "stackEntry" . -}}
+{{ template "parserType" . -}}
+impl{{template "plt" .}} Parser{{template "plt" .}} {
+{{ template "parserNew" . -}}
+{{ template "parseEntryFuncs" . -}}
+{{ template "parseFunc" . -}}
+{{ if .Parser.IsRecovering -}}
+{{ template "skipBrokenCode" . -}}
+{{ template "recoverFromError" . -}}
+{{ end -}}
+{{ template "fetchNext" . -}}
+{{ template "lookaheadMethods" . -}}
+{{ template "lookaheadFunc" . -}}
+{{ template "applyRule" . -}}
+{{ template "reportRange" . -}}
+{{ if and (.ReportTokens true) (not .Options.TokenStream) -}}
+{{ template "reportIgnoredToken" . -}}
+{{ template "parserFlush" . -}}
+{{ end -}}
+{{ block "parserMethods" .}}{{end -}}
+}
+
+{{ if rust_has_action_code . -}}
+/// Semantic actions. They follow the grammar, so they get the locals of all symbols they refer to.
+#[allow(unused_mut, unused_variables, unused_assignments)]
+#[allow(clippy::just_underscores_and_digits)]
+#[allow(clippy::unnecessary_literal_unwrap)]
+impl{{template "plt" .}} Parser{{template "plt" .}} {
+{{ template "actionFuncs" . -}}
+}
+
+{{ end -}}
+{{ template "parserDefault" . -}}
+{{ if .Parser.IsRecovering -}}
+{{ template "reduceAll" . -}}
+{{ end -}}
+{{ template "locationFromRHS" . -}}
+{{ template "fixTrailingWS" . -}}
+{{ template "lookaheadNext" . -}}
+{{ template "lalr" . -}}
+{{ template "gotoState" . -}}
+{{ template "parserTables" . -}}
+{{ block "onAfterParser" .}}{{end -}}
+
+{{- define "plt"}}{{rust_struct_generics .}}{{end -}}
+{{- define "vlt"}}{{if rust_has_values .}}<'a>{{end}}{{end -}}
+{{- define "vltAnon"}}{{if rust_has_values .}}<'_>{{end}}{{end -}}
+{{- define "stateType"}}i{{bits_per_element .Parser.Tables.FromTo}}{{end -}}
+{{- define "tableAsI32"}}{{rust_cast (bits_per_element .Parser.Tables.Optimized.Table) 32}}{{end -}}
+{{- define "lexerT"}}{{if .Options.TokenStream}}TokenStream<'a>{{else}}{{template "LexerType" .}}{{end}}{{end -}}
+{{- define "lexerParam"}}{{if .Options.TokenStream}}stream{{else}}lexer{{end}}: &mut {{template "lexerT" .}}{{end -}}
+{{- define "lexerArg"}}{{if .Options.TokenStream}}stream{{else}}lexer{{end}}{{end -}}
+{{- define "listenerParam"}}{{if rust_listener .}}, listener: &mut L{{end}}{{end -}}
+{{- define "listenerArg"}}{{if rust_listener .}}, listener{{end}}{{end -}}
+{{- define "fetch"}}{{if .Options.TokenStream}}self.next = stream.next(Some(&stack[..]), end){{else}}self.fetch_next(lexer){{end}}{{end -}}
+
+{{- define "parserConstants" -}}
+/// Whether the parser prints its decisions to stderr.
+pub const DEBUG_SYNTAX: bool = {{ .Options.DebugParser }};
+
+const START_STACK_SIZE: usize = 256;
+{{ if .ReportTokens true -}}
+const START_TOKEN_BUFFER_SIZE: usize = 16;
+{{ end -}}
+pub(crate) const NO_TOKEN: i32 = -1;
+pub(crate) const EOI_TOKEN: i32 = Token::{{(index .Syms 0).ID}} as i32;
+{{ if .Parser.IsRecovering -}}
+pub(crate) const ERR_SYMBOL: i32 = {{ .Parser.ErrorSymbol }};
+{{ end -}}
+
+{{ end -}}
+
+{{- define "syntaxError" -}}
+{{ if .Options.IsEnabled "syntaxError" -}}
+/// SyntaxError is reported when the parser cannot process the next token.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SyntaxError {
+{{ if .Options.TokenLine -}}
+    /// The line of the unexpected token (1-based).
+    pub line: usize,
+{{ end -}}
+    /// The location of the unexpected token.
+    pub location: Location,
+}
+
+impl fmt::Display for SyntaxError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+{{ if .Options.TokenLine -}}
+        write!(f, "syntax error at line {}", self.line)
+{{ else -}}
+        f.write_str("syntax error")
+{{ end -}}
+    }
+}
+
+impl std::error::Error for SyntaxError {}
+
+{{ end -}}
+{{ block "parseError" . -}}
+/// The error type of the parser and of its semantic actions. Syntax errors are converted into it
+/// with From.
+pub type Error = SyntaxError;
+
+{{ end -}}
+/// Converts a syntax error into the error type of the parser.
+#[inline]
+#[allow(clippy::useless_conversion)]
+fn to_error(err: SyntaxError) -> Error {
+    err.into()
+}
+
+
+{{ end -}}
+
+{{- define "parserListener" -}}
+{{ if and .Parser.IsRecovering (not .Parser.Types) -}}
+/// Listener receives syntax errors from the parser.
+pub trait Listener {
+    /// Called for every syntax error. Returning true makes the parser recover from the error and
+    /// continue, false makes it return the error.
+    fn syntax_error(&mut self, _err: &SyntaxError) -> bool {
+        false
+    }
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "parserSymbol" -}}
+{{ block "symbol" . -}}
+/// Symbol is a terminal or nonterminal symbol of the grammar with its location.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Symbol {
+    pub symbol: i32,
+    pub location: Location,
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "stackValue" -}}
+{{ if rust_has_values . -}}
+/// StackValue holds the semantic value of a symbol on the parsing stack.
+#[derive(Default)]
+pub enum StackValue<'a> {
+    #[default]
+    None,
+{{ range $i, $t := rust_value_types . -}}
+    V{{$i}}({{$t}}),
+{{ end -}}
+    #[doc(hidden)]
+    Marker(PhantomData<&'a ()>),
+}
+
+#[allow(clippy::borrowed_box)]
+impl<'a> StackValue<'a> {
+{{ range $i, $t := rust_value_types . -}}
+    #[inline]
+    fn take_v{{$i}}(&mut self) -> {{$t}} {
+        match std::mem::take(self) {
+            StackValue::V{{$i}}(v) => v,
+            _ => {
+                debug_assert!(false, "a value of type {{$t}} was expected");
+                Default::default()
+            }
+        }
+    }
+
+    #[inline]
+    fn as_v{{$i}}(&self) -> &{{$t}} {
+        match self {
+            StackValue::V{{$i}}(v) => v,
+            _ => panic!("a value of type {{$t}} was expected"),
+        }
+    }
+
+{{ end -}}
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "stackEntry" -}}
+{{ block "stackEntryType" . -}}
+/// StackEntry is a symbol on the parsing stack with the state the parser goes to after it.
+#[derive({{if not (rust_has_values .)}}Clone, Copy, Debug, {{end}}Default)]
+pub struct StackEntry{{template "vlt" .}} {
+    pub sym: Symbol,
+    pub state: {{template "stateType" .}},
+{{ if rust_has_values . -}}
+    pub value: StackValue<'a>,
+{{ end -}}
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "parserType" -}}
+/// Parser is a table-driven LALR parser for {{.Name}}.
+pub struct Parser{{template "plt" .}} {
+    pub(crate) next: Symbol,
+    stack: Vec<StackEntry{{template "vlt" .}}>,
+{{ if .Parser.Tables.Lookaheads -}}
+    la_stack: Vec<StackEntry{{template "vlt" .}}>,
+{{ end -}}
+{{ if .Parser.IsRecovering -}}
+    pub(crate) recovering: usize,
+{{ if not .Options.TokenStream -}}
+    end_state: {{template "stateType" .}},
+{{ end -}}
+{{ end -}}
+{{ if and (.ReportTokens true) (not .Options.TokenStream) -}}
+    // Tokens to be reported with the next shift. Only non-empty when next.symbol != NO_TOKEN.
+    pending: Vec<Symbol>,
+{{ end -}}
+{{ if .Options.TrackReduces -}}
+    /// The states that have been reduced since the last shift.
+    pub reduced_states: Vec<i32>,
+{{ end -}}
+{{ range .Options.ParseParams -}}
+    pub(crate) {{.}},
+{{ end -}}
+{{ block "parserVars" .}}{{end -}}
+}
+
+{{ end -}}
+
+{{- define "parserNew" -}}
+    /// Creates a parser. Its buffers are allocated on first use and reused by later parses.
+    pub fn new({{range $i, $p := .Options.ParseParams}}{{if $i}}, {{end}}{{$p}}{{end}}) -> Self {
+        Parser {
+            next: Symbol::default(),
+            stack: Vec::new(),
+{{ if .Parser.Tables.Lookaheads -}}
+            la_stack: Vec::new(),
+{{ end -}}
+{{ if .Parser.IsRecovering -}}
+            recovering: 0,
+{{ if not .Options.TokenStream -}}
+            end_state: 0,
+{{ end -}}
+{{ end -}}
+{{ if and (.ReportTokens true) (not .Options.TokenStream) -}}
+            pending: Vec::new(),
+{{ end -}}
+{{ if .Options.TrackReduces -}}
+            reduced_states: Vec::new(),
+{{ end -}}
+{{ range .Options.ParseParams -}}
+            {{rust_param_name .}},
+{{ end -}}
+{{ block "initParserVars" .}}{{end -}}
+        }
+    }
+
+{{ end -}}
+
+{{- define "parserDefault" -}}
+{{ if not .Options.ParseParams -}}
+impl{{template "plt" .}} Default for Parser{{template "plt" .}} {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "parseEntryFuncs" -}}
+{{ range $index, $inp := .Parser.Inputs -}}
+{{ if $inp.Synthetic }}{{continue}}{{end -}}
+{{ $nt := index $.Parser.Nonterms $inp.Nonterm -}}
+    /// Parses the input{{if $.Parser.HasMultipleUserInputs}} as {{$.NontermID $inp.Nonterm}}{{end}}.
+    pub fn parse{{if $.Parser.HasMultipleUserInputs}}_{{snake_case ($.NontermID $inp.Nonterm)}}{{end}}{{rust_generics $ true true}}(&mut self, {{template "lexerParam" $}}{{template "listenerParam" $}}) -> Result<{{if $nt.Type}}{{$nt.Type}}{{else}}(){{end}}, Error> {
+{{ if and (rust_has_values $) $nt.Type -}}
+        let mut value = self.parse_impl({{$index}}, {{index $.Parser.Tables.FinalStates $index}}, {{template "lexerArg" $}}{{template "listenerArg" $}})?;
+        Ok(value.take_v{{rust_value_index $ $nt.Type}}())
+{{ else if rust_has_values $ -}}
+        self.parse_impl({{$index}}, {{index $.Parser.Tables.FinalStates $index}}, {{template "lexerArg" $}}{{template "listenerArg" $}})?;
+        Ok(())
+{{ else -}}
+        self.parse_impl({{$index}}, {{index $.Parser.Tables.FinalStates $index}}, {{template "lexerArg" $}}{{template "listenerArg" $}})
+{{ end -}}
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "parseFunc" -}}
+{{ $stateType := bits_per_element .Parser.Tables.FromTo -}}
+    fn parse_impl{{rust_generics . true true}}(&mut self, start: i{{$stateType}}, end: i{{$stateType}}, {{template "lexerParam" .}}{{template "listenerParam" .}}) -> Result<{{if rust_has_values .}}StackValue<'a>{{else}}(){{end}}, Error> {
+        let mut stack = std::mem::take(&mut self.stack);
+        if stack.capacity() == 0 {
+            stack.reserve(START_STACK_SIZE);
+        }
+        let ret = self.parse_loop(&mut stack, start, end, {{template "lexerArg" .}}{{template "listenerArg" .}});
+        stack.clear();
+        self.stack = stack;
+        ret
+    }
+
+    fn parse_loop{{rust_generics . true true}}(&mut self, stack: &mut Vec<StackEntry{{template "vlt" .}}>, start: i{{$stateType}}, end: i{{$stateType}}, {{template "lexerParam" .}}{{template "listenerParam" .}}) -> Result<{{if rust_has_values .}}StackValue<'a>{{else}}(){{end}}, Error> {
+{{ if and (.ReportTokens true) (not .Options.TokenStream) -}}
+        self.pending.clear();
+        if self.pending.capacity() == 0 {
+            self.pending.reserve(START_TOKEN_BUFFER_SIZE);
+        }
+{{ end -}}
+        let mut state = start;
+{{ if .Parser.IsRecovering -}}
+        let mut last_err = SyntaxError::default();
+        self.recovering = 0;
+{{ end -}}
+{{ if .Options.TrackReduces -}}
+        self.reduced_states.clear();
+{{ end -}}
+
+        stack.push(StackEntry {
+            state,
+            ..Default::default()
+        });
+{{ if and .Parser.IsRecovering (not .Options.TokenStream) -}}
+        self.end_state = end;
+{{ end -}}
+        {{template "fetch" .}};
+{{ if not .Options.EventBased -}}
+        // The location of this entry is used by the leading nonterminals that match the empty
+        // string, so it starts where the first token does.
+        let begin = self.next.location.begin;
+        stack[0].sym.location = Location::new(begin, begin);
+{{ end -}}
+
+        while state != end {
+            let mut action = TM_ACTION[state as usize];
+{{ if .Parser.Tables.Optimized -}}
+            if action > TM_ACTION_BASE {
+                // Lookahead is needed.
+                if self.next.symbol == NO_TOKEN {
+                    {{template "fetch" .}};
+                }
+                let pos = action + self.next.symbol;
+                {{ rust_if 16 "(0..TM_TABLE_LEN).contains(&pos)" (printf "TM_CHECK[pos as usize]%v == self.next.symbol" (rust_cast (bits_per_element .Parser.Tables.Optimized.Check) 32)) }}
+                    action = TM_TABLE[pos as usize]{{template "tableAsI32" .}};
+                } else {
+                    action = TM_DEF_ACT[state as usize];
+                }
+            } else {
+                action = TM_DEF_ACT[state as usize];
+            }
+{{ else if .Parser.Tables.Lalr -}}
+            if action < -2 {
+                // Lookahead is needed.
+                if self.next.symbol == NO_TOKEN {
+                    {{template "fetch" .}};
+                }
+                action = lalr(action, self.next.symbol);
+            }
+{{ end -}}
+{{ if not .Parser.Tables.Optimized -}}
+            if action == -1 {
+                // Find the state after the shift (a syntax error if there is none).
+{{ if .Options.TrackReduces -}}
+                self.reduced_states.clear();
+{{ end -}}
+                if self.next.symbol == NO_TOKEN {
+                    {{template "fetch" .}};
+                }
+                state = goto_state(state, self.next.symbol);
+                if state < 0 {
+                    action = -2;
+                }
+            }
+{{ end -}}
+
+            if action >= 0 {
+                // Reduce.
+{{ if .Options.TrackReduces -}}
+                let top = stack[stack.len() - 1].state;
+                self.reduced_states.push(top{{rust_cast $stateType 32}});
+{{ end -}}
+                let rule = action as usize;
+                let ln = TM_RULE_LEN[rule] as usize;
+                let rhs = stack.len() - ln;
+                let mut entry = StackEntry {
+                    sym: Symbol {
+                        symbol: TM_RULE_SYMBOL[rule],
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                };
+{{ if .Options.EventBased -}}
+                let {{if and .Options.FixWhitespace .Options.TokenStream}}mut {{end}}non_empty = ln;
+{{ if and .Options.FixWhitespace .Options.TokenStream -}}
+                while non_empty > 0 && {
+                    let loc = stack[rhs + non_empty - 1].sym.location;
+                    loc.begin == loc.end
+                } {
+                    non_empty -= 1;
+                }
+{{ end -}}
+                if non_empty == 0 {
+                    if self.next.symbol == NO_TOKEN {
+                        {{template "fetch" .}};
+                    }
+                    let begin = self.next.location.begin;
+                    entry.sym.location = Location::new(begin, begin);
+                } else {
+                    entry.sym.location = location_from_rhs(&stack[rhs..rhs + non_empty]);
+                }
+{{ else -}}
+                if ln == 0 {
+                    let at = stack[stack.len() - 1].sym.location.end;
+                    entry.sym.location = Location::new(at, at);
+                } else {
+                    entry.sym.location = location_from_rhs(&stack[rhs..]);
+                }
+{{ end -}}
+{{ $dispatch := rust_reduce_dispatch . -}}
+{{ if eq $dispatch "always" -}}
+                self.apply_rule(rule, ln, &mut entry, stack, {{template "lexerArg" .}}{{template "listenerArg" .}})?;
+{{ else if eq $dispatch "table" -}}
+                let act = TM_RULE_ACTION[rule];
+{{ if not .Parser.Types -}}
+                if act < 0 {
+                    self.apply_rule(rule, ln, &mut entry, stack, {{template "lexerArg" .}}{{template "listenerArg" .}})?;
+                }
+{{ else -}}
+                if act > 0 {
+{{ if .Parser.UsedFlags -}}
+                    listener.node(
+                        NodeType::from_u16((act & 0xffff) as u16),
+                        NodeFlags((act >> 16) as u16),
+                        entry.sym.location,
+                    );
+{{ else if rust_node_flags . -}}
+                    listener.node(
+                        NodeType::from_u16(act as u16),
+                        NodeFlags(0),
+                        entry.sym.location,
+                    );
+{{ else -}}
+                    listener.node(NodeType::from_u16(act as u16), entry.sym.location);
+{{ end -}}
+                } else if act < 0 {
+                    self.apply_rule(rule, ln, &mut entry, stack, {{template "lexerArg" .}}{{template "listenerArg" .}})?;
+                }
+{{ end -}}
+{{ end -}}
+                stack.truncate(rhs);
+                if DEBUG_SYNTAX {
+                    eprintln!("reduced to: {}", symbol_name(entry.sym.symbol));
+                }
+                state = goto_nt(stack[stack.len() - 1].state, entry.sym.symbol);
+                entry.state = state;
+                stack.push(entry);
+            } else if action {{if .Parser.Tables.Optimized}}<{{else}}=={{end}} -1 {
+                // Shift.
+{{ if .Parser.Tables.Optimized -}}
+{{ if .Options.TrackReduces -}}
+                self.reduced_states.clear();
+{{ end -}}
+                state = (-2 - action){{rust_cast 32 $stateType}};
+{{ end -}}
+{{ template "shift" . -}}
+            }
+
+            if action == {{if .Parser.Tables.Optimized}}-1{{else}}-2{{end}} || state == -1 {
+{{ if .Parser.IsRecovering -}}
+                if self.recovering == 0 {
+                    if self.next.symbol == NO_TOKEN {
+                        {{template "fetch" .}};
+                    }
+                    last_err = SyntaxError {
+{{ if .Options.TokenLine -}}
+                        line: {{if .Options.TokenStream}}stream.line(){{else}}lexer.line(){{end}},
+{{ end -}}
+                        location: self.next.location,
+                    };
+                    if !listener.syntax_error(&last_err) {
+{{ rust_indent_template 4 "flushPendingErr" . -}}
+                        return Err(to_error(last_err));
+                    }
+                }
+
+                self.recovering = 4;
+                if !self.recover_from_error({{template "lexerArg" .}}{{template "listenerArg" .}}, stack, end) {
+{{ template "flushPendingErr" . -}}
+                    return Err(to_error(last_err));
+                }
+                state = stack[stack.len() - 1].state;
+{{ else -}}
+                break;
+{{ end -}}
+            }
+        }
+
+{{ if not .Parser.IsRecovering -}}
+        if state != end {
+{{ block "returnParserErr" . -}}
+            if self.next.symbol == NO_TOKEN {
+                {{template "fetch" .}};
+            }
+            return Err(to_error(SyntaxError {
+{{ if .Options.TokenLine -}}
+                line: {{if .Options.TokenStream}}stream.line(){{else}}lexer.line(){{end}},
+{{ end -}}
+                location: self.next.location,
+            }));
+{{ end -}}
+        }
+
+{{ end -}}
+{{ if rust_has_values . -}}
+        // The input nonterminal is followed by the end of input, unless it is a no-eoi input.
+        let mut at = stack.len() - 1;
+        if stack[at].sym.symbol == EOI_TOKEN {
+            at -= 1;
+        }
+        Ok(std::mem::take(&mut stack[at].value))
+{{ else -}}
+        Ok(())
+{{ end -}}
+    }
+
+{{ end -}}
+
+{{- define "shift" -}}
+                stack.push(StackEntry {
+                    sym: self.next,
+                    state,
+{{ if rust_has_values . -}}
+                    value: token_value(self.next.symbol, {{if .Options.TokenStream}}stream.text(&self.next){{else}}lexer.text(){{end}}),
+{{ end -}}
+                });
+                if DEBUG_SYNTAX {
+                    let text = {{if .Options.TokenStream}}stream.text(&self.next){{else}}lexer.text(){{end}};
+                    eprintln!("shift: {} ({text})", symbol_name(self.next.symbol));
+                }
+{{ block "onAfterShift" .}}{{end -}}
+{{ template "flushPending" . -}}
+                if self.next.symbol != EOI_TOKEN {
+{{ template "reportConsumedNext" . -}}
+                    self.next.symbol = NO_TOKEN;
+                }
+{{ if .Parser.IsRecovering -}}
+                if self.recovering > 0 {
+                    self.recovering -= 1;
+                }
+{{ end -}}
+{{ end -}}
+
+{{- define "flushPending" -}}
+{{ if and .Options.TokenStream .Parser.MappedTokens -}}
+                stream.flush(listener, self.next);
+{{ else if .ReportTokens true -}}
+                self.flush(listener, self.next);
+{{ end -}}
+{{ end -}}
+
+{{- define "flushPendingErr" -}}
+{{ if and .Options.TokenStream .Parser.MappedTokens -}}
+                    stream.flush(listener, self.next);
+{{ else if .ReportTokens true -}}
+                    self.flush(listener, self.next);
+{{ end -}}
+{{ end -}}
+
+{{- define "customReportNext"}}{{end -}}
+
+{{- define "reportConsumedNext" -}}
+{{ if not .Options.TokenStream -}}
+{{ template "reportedTokens" (rust_tuple $ 20) -}}
+{{ end -}}
+{{ end -}}
+
+{{- define "reportedTokens" -}}
+{{/* Reports the shifted token if it is mapped to a node. Takes the grammar and the indentation. */ -}}
+{{ $g := index . 0 -}}
+{{ $in := index . 1 -}}
+{{ $sp := rust_spaces $in -}}
+{{ $arms := rust_list -}}
+{{ $single := "" -}}
+{{ range $g.Parser.MappedTokens -}}
+{{ $sym := index $g.Syms .Token -}}
+{{ if not (or $sym.Space (eq $sym.Name "invalid_token")) -}}
+{{ $args := rust_list }}{{ $args.Add (printf "NodeType::%v" (node_id .Name)) -}}
+{{ if rust_node_flags $g }}{{ $args.Add (rust_flags .Flags) }}{{ end -}}
+{{ $args.Add "self.next.location" -}}
+{{ $arms.AddRaw ($args.Call (sum $in 4) (printf "%v => listener.node" $sym.Index) ",") $sym.ID -}}
+{{ $single = printf "%vif self.next.symbol == %v {\n%v    %v\n%v}\n" $sp $sym.Index $sp ($args.Call (sum $in 4) "listener.node" ";") $sp -}}
+{{ end -}}
+{{ end -}}
+{{ if and (eq $arms.Len 1) (not (has_custom_template "customReportNext")) -}}
+{{ $single -}}
+{{ else if or $arms.Len (has_custom_template "customReportNext") -}}
+{{ $sp }}match self.next.symbol {
+{{ $arms.Vertical (sum $in 4) -}}
+{{ rust_indent_template (sum $in 4) "customReportNext" $g -}}
+{{ $sp }}    _ => {}
+{{ $sp }}}
+{{ end -}}
+{{ end -}}
+
+{{- define "skipBrokenCode" -}}
+{{ if .Options.IsEnabled "skipBrokenCode" -}}
+    /// Skips tokens until one that can follow a syntax error. Returns the end offset of the last
+    /// skipped token, or 0 if nothing was skipped.
+{{ $reports := or .Parser.MappedTokens (has_custom_template "customReportNext") -}}
+    fn skip_broken_code{{rust_generics . true true}}(&mut self, {{template "lexerParam" .}}, {{if not $reports}}_{{end}}listener: &mut L, recover_syms: &[u8]) -> usize {
+        let mut e = 0;
+        while self.next.symbol != EOI_TOKEN
+            && recover_syms[(self.next.symbol / 8) as usize] & (1 << (self.next.symbol % 8)) == 0
+        {
+            if DEBUG_SYNTAX {
+                let text = {{if .Options.TokenStream}}stream.text(&self.next){{else}}lexer.text(){{end}};
+                let sym = symbol_name(self.next.symbol);
+                eprintln!("skipped while recovering: {sym} ({text})");
+            }
+{{ template "flushPendingInSkip" . -}}
+{{ template "reportConsumedNextInSkip" . -}}
+            e = self.next.location.end;
+{{ if .Options.TokenStream -}}
+            self.next = stream.next(None, -1);
+{{ else -}}
+            self.fetch_next(lexer);
+{{ end -}}
+        }
+        e
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "flushPendingInSkip" -}}
+{{ if and .Options.TokenStream .Parser.MappedTokens -}}
+            stream.flush(listener, self.next);
+{{ else if .ReportTokens true -}}
+            self.flush(listener, self.next);
+{{ end -}}
+{{ end -}}
+
+{{- define "reportConsumedNextInSkip" -}}
+{{ if not .Options.TokenStream -}}
+{{ template "reportedTokens" (rust_tuple $ 12) -}}
+{{ end -}}
+{{ end -}}
+
+{{- define "recoverFromError" -}}
+{{ if .Options.IsEnabled "recoverFromError" -}}
+{{ $stateType := bits_per_element .Parser.Tables.FromTo -}}
+    /// Replaces the broken part of the input with the error symbol. Returns false if the parser
+    /// cannot recover.
+    fn recover_from_error{{rust_generics . true true}}(&mut self, {{template "lexerParam" .}}{{template "listenerParam" .}}, stack: &mut Vec<StackEntry{{template "vlt" .}}>, end_state: i{{$stateType}}) -> bool {
+        let mut recover_syms = [0u8; 1 + NUM_TOKENS / 8];
+        let mut recover_pos: Vec<usize> = Vec::new();
+
+        if DEBUG_SYNTAX {
+            eprintln!("broke at {}", symbol_name(self.next.symbol));
+        }
+        for size in (1..=stack.len()).rev() {
+            if goto_state(stack[size - 1].state, ERR_SYMBOL) == -1 {
+                continue;
+            }
+            recover_pos.push(size);
+{{ range .Parser.Tables.Markers -}}
+{{ if eq (lower .Name) "recoveryscope" -}}
+            if is_{{snake_case .Name}}_state(stack[size - 1].state) {
+                break;
+            }
+{{ end -}}
+{{ end -}}
+        }
+        if recover_pos.is_empty() {
+            return false;
+        }
+
+        for v in AFTER_ERR {
+            let v = v as usize;
+            recover_syms[v / 8] |= 1 << (v % 8);
+        }
+        if self.next.symbol == NO_TOKEN {
+{{ if .Options.TokenStream -}}
+            self.next = stream.next(Some(&stack[..]), end_state);
+{{ else -}}
+            self.fetch_next(lexer);
+{{ end -}}
+        }
+        // By default, insert 'error' in front of the next token.
+        let mut s = self.next.location.begin;
+        let mut e = s;
+{{ if .ReportsInvalidToken -}}
+        for tok in {{if .Options.TokenStream}}stream.pending.0.iter(){{else}}self.pending.iter(){{end}} {
+            // Try to cover all nearby invalid tokens.
+            if tok.symbol == Token::{{(index .Syms .Lexer.InvalidToken).ID}} as i32 {
+                if s > tok.location.begin {
+                    s = tok.location.begin;
+                }
+                e = tok.location.end;
+            }
+        }
+{{ end -}}
+        loop {
+            let end_offset = self.skip_broken_code({{template "lexerArg" .}}{{template "listenerArg" .}}, &recover_syms);
+            if end_offset > e {
+                e = end_offset;
+            }
+
+            let mut matching_pos = 0;
+            if DEBUG_SYNTAX {
+                eprintln!("trying to recover on {}", symbol_name(self.next.symbol));
+            }
+            for &pos in &recover_pos {
+                let state = goto_state(stack[pos - 1].state, ERR_SYMBOL);
+                if reduce_all(&stack[..pos], state, self.next.symbol, end_state).1 {
+                    matching_pos = pos;
+                    break;
+                }
+            }
+            if matching_pos == 0 {
+                if self.next.symbol == EOI_TOKEN {
+                    return false;
+                }
+                let sym = self.next.symbol as usize;
+                recover_syms[sym / 8] &= !(1 << (sym % 8));
+                continue;
+            }
+
+            if matching_pos < stack.len() {
+                if s == e {
+                    // Avoid producing syntax problems covering trailing whitespace.
+                    e = stack[stack.len() - 1].sym.location.end;
+                }
+                s = stack[matching_pos].sym.location.begin;
+            }
+{{ if .ReportsInvalidToken -}}
+            if s != e {
+                // Try to cover all trailing invalid tokens.
+                for tok in {{if .Options.TokenStream}}stream.pending.0.iter(){{else}}self.pending.iter(){{end}} {
+                    if tok.symbol == Token::{{(index .Syms .Lexer.InvalidToken).ID}} as i32 && tok.location.end > e {
+                        e = tok.location.end;
+                    }
+                }
+            }
+{{ end -}}
+            if DEBUG_SYNTAX {
+                for i in (matching_pos..stack.len()).rev() {
+                    eprintln!("dropped from stack: {}", symbol_name(stack[i].sym.symbol));
+                }
+                eprintln!("recovered");
+            }
+            let err = Symbol {
+                symbol: ERR_SYMBOL,
+                location: Location::new(s, e),
+            };
+{{ if and .Options.TokenStream .Parser.MappedTokens -}}
+            stream.flush(listener, err);
+{{ else if .ReportTokens true -}}
+            self.flush(listener, err);
+{{ end -}}
+            let state = goto_state(stack[matching_pos - 1].state, ERR_SYMBOL);
+            stack.truncate(matching_pos);
+{{ if rust_has_values . -}}
+            stack.push(StackEntry {
+                sym: err,
+                state,
+                ..Default::default()
+            });
+{{ else -}}
+            stack.push(StackEntry { sym: err, state });
+{{ end -}}
+            return true;
+        }
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "reduceAll" -}}
+{{ if .Options.IsEnabled "reduceAll" -}}
+{{ $stateType := bits_per_element .Parser.Tables.FromTo -}}
+/// Simulates all pending reductions and returns true if the parser can consume the next token
+/// in the `stack+[state]` parsing stack. It also returns the state of the parser after the
+/// reductions have been applied (but before the symbol is shifted).
+pub(crate) fn reduce_all(stack: &[StackEntry{{template "vltAnon" .}}], mut state: i{{$stateType}}, symbol: i32, end_state: i{{$stateType}}) -> (i{{$stateType}}, bool) {
+    assert!(symbol != NO_TOKEN, "a valid next token is expected");
+    if state < 0 {
+        return (0, false);
+    }
+
+    // The parsing stack is stack[..size] followed by stack2.
+    let mut stack2 = SmallStack::new(state);
+    let mut size = stack.len();
+    while state != end_state {
+        let mut action = TM_ACTION[state as usize];
+{{ if .Parser.Tables.Optimized -}}
+        if action > TM_ACTION_BASE {
+            let pos = action + symbol;
+            {{ rust_if 12 "(0..TM_TABLE_LEN).contains(&pos)" (printf "TM_CHECK[pos as usize]%v == symbol" (rust_cast (bits_per_element .Parser.Tables.Optimized.Check) 32)) }}
+                action = TM_TABLE[pos as usize]{{template "tableAsI32" .}};
+            } else {
+                action = TM_DEF_ACT[state as usize];
+            }
+        } else {
+            action = TM_DEF_ACT[state as usize];
+        }
+{{ else if .Parser.Tables.Lalr -}}
+        if action < -2 {
+            action = lalr(action, symbol);
+        }
+{{ end -}}
+
+        if action >= 0 {
+            // Reduce.
+            let rule = action as usize;
+            let ln = TM_RULE_LEN[rule] as usize;
+            let symbol = TM_RULE_SYMBOL[rule];
+
+            if ln > 0 {
+                if ln < stack2.len() {
+                    stack2.truncate(stack2.len() - ln);
+                    state = stack2.last();
+                } else {
+                    size -= ln - stack2.len();
+                    state = stack[size - 1].state;
+                    stack2.clear();
+                }
+            }
+            state = goto_nt(state, symbol);
+            stack2.push(state);
+        } else {
+{{ if .Parser.Tables.Optimized -}}
+            return (state, action < -1);
+{{ else -}}
+            return (state, action == -1 && goto_state(state, symbol) >= 0);
+{{ end -}}
+        }
+    }
+    (state, symbol == EOI_TOKEN)
+}
+
+/// A stack of states that lives on the native stack unless it grows large.
+struct SmallStack {
+    inline: [i{{$stateType}}; 16],
+    len: usize,
+    heap: Vec<i{{$stateType}}>,
+}
+
+impl SmallStack {
+    #[inline]
+    fn new(state: i{{$stateType}}) -> SmallStack {
+        let mut ret = SmallStack {
+            inline: [0; 16],
+            len: 1,
+            heap: Vec::new(),
+        };
+        ret.inline[0] = state;
+        ret
+    }
+
+    #[inline]
+    fn len(&self) -> usize {
+        self.len
+    }
+
+    #[inline]
+    fn last(&self) -> i{{$stateType}} {
+        let i = self.len - 1;
+        if i < 16 {
+            self.inline[i]
+        } else {
+            self.heap[i - 16]
+        }
+    }
+
+    #[inline]
+    fn push(&mut self, state: i{{$stateType}}) {
+        if self.len < 16 {
+            self.inline[self.len] = state;
+        } else {
+            self.heap.truncate(self.len - 16);
+            self.heap.push(state);
+        }
+        self.len += 1;
+    }
+
+    #[inline]
+    fn truncate(&mut self, len: usize) {
+        self.len = len;
+    }
+
+    #[inline]
+    fn clear(&mut self) {
+        self.len = 0;
+    }
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "fetchNext" -}}
+{{ if and (.Options.IsEnabled "fetchNext") (not .Options.TokenStream) -}}
+    pub(crate) fn fetch_next{{rust_generics . true false}}(&mut self, lexer: &mut {{template "LexerType" .}}) {
+{{ block "fetchImpl" . -}}
+        let tok = loop {
+            let tok = lexer.next();
+            match tok {
+{{ if .ReportTokens true -}}
+{{ $alts := rust_list -}}
+{{ range .ReportTokens true }}{{ $alts.Add (printf "Token::%v" .ID) }}{{ end -}}
+                {{ $alts.OrPattern 16 }} => {
+                    self.pending.push(Symbol {
+                        symbol: tok as i32,
+                        location: lexer.location(),
+                    });
+                    continue;
+                }
+{{ end -}}
+{{ if not .ReportsInvalidToken -}}
+                Token::{{(index .Syms .Lexer.InvalidToken).ID}} => continue,
+{{ end -}}
+                _ => break tok,
+            }
+        };
+{{ end -}}
+        self.next.symbol = tok as i32;
+        self.next.location = lexer.location();
+{{ block "onAfterFetchNext" .}}{{end -}}
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "lookaheadNext" -}}
+{{ if and .Parser.Tables.Lookaheads (.Options.IsEnabled "lookaheadNext") (not .Options.TokenStream) -}}
+#[allow(clippy::needless_lifetimes)]
+fn lookahead_next<'a>(lexer: &mut {{template "LexerType" .}}) -> Symbol {
+{{ block "lookaheadFetch" . -}}
+    let tok = loop {
+        let tok = lexer.next();
+        match tok {
+{{ if .ReportTokens true -}}
+{{ $alts := rust_list -}}
+{{ range .ReportTokens true }}{{ $alts.Add (printf "Token::%v" .ID) }}{{ end -}}
+            {{ $alts.OrPattern 12 }} => continue,
+{{ end -}}
+{{ if not .ReportsInvalidToken -}}
+            Token::{{(index .Syms .Lexer.InvalidToken).ID}} => continue,
+{{ end -}}
+            _ => break tok,
+        }
+    };
+{{ end -}}
+    Symbol {
+        symbol: tok as i32,
+        location: lexer.location(),
+    }
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "lookaheadMethods" -}}
+{{ if .Parser.Tables.Lookaheads -}}
+{{ range $ind, $inp := .Parser.Inputs -}}
+{{ if and .Synthetic .NoEoi -}}
+{{ $sym := index $.Syms (sum $.NumTokens .Nonterm) -}}
+    fn at_{{snake_case $sym.Name}}{{rust_generics $ true false}}(&mut self, {{if $.Options.TokenStream}}stream: &TokenStream<'a>{{else}}lexer: &{{template "LexerType" $}}{{end}}, next: Symbol) -> bool {
+        if DEBUG_SYNTAX {
+            let next = symbol_name(next.symbol);
+            eprintln!("lookahead {{$sym.Name}}, next: {next}");
+        }
+        self.lookahead({{if $.Options.TokenStream}}stream{{else}}lexer{{end}}, next, {{$ind}}, {{index $.Parser.Tables.FinalStates $ind}})
+    }
+
+{{ end -}}
+{{ end -}}
+{{ end -}}
+{{ end -}}
+
+{{- define "lookaheadFunc" -}}
+{{ if .Parser.Tables.Lookaheads -}}
+{{ $stateType := bits_per_element .Parser.Tables.FromTo -}}
+    fn lookahead{{rust_generics . true false}}(&mut self, {{if .Options.TokenStream}}ts: &TokenStream<'a>{{else}}l: &{{template "LexerType" .}}{{end}}, mut next: Symbol, start: i{{$stateType}}, end: i{{$stateType}}) -> bool {
+{{ if .Options.TokenStream -}}
+        let mut stream = ts.copy();
+{{ else -}}
+        let mut lexer = l.clone();
+{{ end -}}
+        let mut stack = std::mem::take(&mut self.la_stack);
+        stack.clear();
+        let mut state = start;
+        stack.push(StackEntry {
+            state,
+            ..Default::default()
+        });
+
+        while state != end {
+            let mut action = TM_ACTION[state as usize];
+{{ if .Parser.Tables.Optimized -}}
+            if action > TM_ACTION_BASE {
+                // Lookahead is needed.
+                if next.symbol == NO_TOKEN {
+                    next = {{if .Options.TokenStream}}stream.next(Some(&stack[..]), end){{else}}lookahead_next(&mut lexer){{end}};
+                }
+                let pos = action + next.symbol;
+                {{ rust_if 16 "(0..TM_TABLE_LEN).contains(&pos)" (printf "TM_CHECK[pos as usize]%v == next.symbol" (rust_cast (bits_per_element .Parser.Tables.Optimized.Check) 32)) }}
+                    action = TM_TABLE[pos as usize]{{template "tableAsI32" .}};
+                } else {
+                    action = TM_DEF_ACT[state as usize];
+                }
+            } else {
+                action = TM_DEF_ACT[state as usize];
+            }
+{{ else if .Parser.Tables.Lalr -}}
+            if action < -2 {
+                // Lookahead is needed.
+                if next.symbol == NO_TOKEN {
+                    next = {{if .Options.TokenStream}}stream.next(Some(&stack[..]), end){{else}}lookahead_next(&mut lexer){{end}};
+                }
+                action = lalr(action, next.symbol);
+            }
+{{ end -}}
+
+            if action >= 0 {
+                // Reduce.
+                let rule = action as usize;
+                let ln = TM_RULE_LEN[rule] as usize;
+                let symbol = TM_RULE_SYMBOL[rule];
+                stack.truncate(stack.len() - ln);
+                if DEBUG_SYNTAX {
+                    eprintln!("lookahead reduced to: {}", symbol_name(symbol));
+                }
+                state = goto_nt(stack[stack.len() - 1].state, symbol);
+                stack.push(StackEntry {
+                    sym: Symbol {
+                        symbol,
+                        ..Default::default()
+                    },
+                    state,
+{{ if rust_has_values . -}}
+                    ..Default::default()
+{{ end -}}
+                });
+            } else if action {{if .Parser.Tables.Optimized}}< -1{{else}}== -1{{end}} {
+                // Shift.
+{{ if .Parser.Tables.Optimized -}}
+                state = (-2 - action){{rust_cast 32 $stateType}};
+{{ else -}}
+                if next.symbol == NO_TOKEN {
+                    next = {{if .Options.TokenStream}}stream.next(Some(&stack[..]), end){{else}}lookahead_next(&mut lexer){{end}};
+                }
+                state = goto_state(state, next.symbol);
+{{ end -}}
+{{ if rust_has_values . -}}
+                stack.push(StackEntry {
+                    sym: next,
+                    state,
+                    ..Default::default()
+                });
+{{ else -}}
+                stack.push(StackEntry { sym: next, state });
+{{ end -}}
+                if DEBUG_SYNTAX {
+                    let text = {{if .Options.TokenStream}}stream.text(&next){{else}}lexer.text(){{end}};
+                    eprintln!("lookahead shift: {} ({text})", symbol_name(next.symbol));
+                }
+                if state != -1 && next.symbol != EOI_TOKEN {
+                    next.symbol = NO_TOKEN;
+                }
+            }
+
+            if action == {{if .Parser.Tables.Optimized}}-1{{else}}-2{{end}} || state == -1 {
+                break;
+            }
+        }
+
+        stack.clear();
+        self.la_stack = stack;
+        if DEBUG_SYNTAX {
+            eprintln!("lookahead done: {}", state == end);
+        }
+        state == end
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "applyRule" -}}
+{{ if ne (rust_reduce_dispatch .) "never" -}}
+{{ $uses := rust_apply_rule_usage . -}}
+    fn apply_rule{{rust_generics . true true}}(&mut self, rule: usize, {{if not $uses.Ln}}_{{end}}ln: usize, lhs: &mut StackEntry{{template "vlt" .}}, {{if not $uses.Stack}}_{{end}}stack: &mut [StackEntry{{template "vlt" .}}], {{if not $uses.Lexer}}_{{end}}{{template "lexerParam" .}}{{if rust_listener .}}, {{if not $uses.Listener}}_{{end}}listener: &mut L{{end}}) -> Result<(), Error> {
+{{ $cases := rust_apply_rule_cases . -}}
+{{ if $cases -}}
+{{ if $uses.N -}}
+        let n = stack.len();
+{{ end -}}
+{{ if gt $cases 1 -}}
+        match rule {
+{{ end -}}
+{{ range $index, $rule := .Parser.Rules -}}
+{{ if rust_rule_case $ $rule -}}
+{{ if eq $cases 1 -}}
+        if rule == {{$index}} {
+{{ template "ruleCase" (rust_tuple $ $index $rule 12) -}}
+        }
+{{ else -}}
+            {{$index}} => {
+{{ template "ruleCase" (rust_tuple $ $index $rule 16) -}}
+            }
+{{ end -}}
+{{ end -}}
+{{ end -}}
+{{ range $index, $rule := .Parser.Tables.Lookaheads -}}
+{{ if eq $cases 1 -}}
+        if rule == {{sum $index (len $.Parser.Rules)}} {
+{{ template "lookaheadCase" (rust_tuple $ $rule 12) -}}
+        }
+{{ else -}}
+            {{sum $index (len $.Parser.Rules)}} => {
+{{ template "lookaheadCase" (rust_tuple $ $rule 16) -}}
+            }
+{{ end -}}
+{{ end -}}
+{{ if gt $cases 1 -}}
+            _ => {}
+        }
+{{ end -}}
+{{ end -}}
+{{ if .Parser.Types -}}
+{{ if .Parser.UsedFlags -}}
+        let nt = TM_RULE_TYPE[rule];
+        if nt != 0 {
+            listener.node(
+                NodeType::from_u16((nt & 0xffff) as u16),
+                NodeFlags((nt >> 16) as u16),
+                lhs.sym.location,
+            );
+        }
+{{ else -}}
+        let nt = TM_RULE_TYPE[rule];
+        if nt != NodeType::NoType {
+            listener.node(nt, {{if rust_node_flags .}}NodeFlags(0), {{end}}lhs.sym.location);
+        }
+{{ end -}}
+{{ end -}}
+        Ok(())
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "ruleCase" -}}
+{{/* The body of the apply_rule case of a rule. Takes the grammar, the rule index, the rule and the indentation. */ -}}
+{{ $g := index . 0 }}{{ $index := index . 1 }}{{ $rule := index . 2 }}{{ $in := index . 3 }}{{ $sp := rust_spaces $in -}}
+{{ $rulelen := index $g.Parser.Tables.RuleLen $index -}}
+{{ $act := index $g.Parser.Actions $rule.Action -}}
+{{ $cast := needs_cast $g $rule -}}
+{{ $init := needs_init $g $rule -}}
+{{$sp}}// {{$g.RuleString $rule}}
+{{ if and $g.Options.FixWhitespace ($g.HasTrailingNulls $rule) (not $g.Options.TokenStream) -}}
+{{$sp}}fix_trailing_ws(lhs, &stack[n - {{$rulelen}}..]);
+{{ end -}}
+{{ range $act.Report -}}
+{{ $val := index $g.Parser.Types.RangeTypes .Type -}}
+{{ $args := rust_list -}}
+{{ if and $g.Options.FixWhitespace (ne .Start .End) }}{{ $args.Add "listener" }}{{ end -}}
+{{ $args.Add (printf "NodeType::%v" (node_id $val.Name)) -}}
+{{ if rust_node_flags $g }}{{ $args.Add (rust_flags .Flags) }}{{ end -}}
+{{ if eq .Start .End -}}
+{{$sp}}let at = stack[n - {{sub $rulelen .End}}].sym.location.begin;
+{{ $args.Add "Location::new(at, at)" -}}
+{{$sp}}{{ $args.Call $in "listener.node" ";" }}
+{{ else if $g.Options.FixWhitespace -}}
+{{ $args.Add (printf "&stack[n - %v..%v]" (sub $rulelen .Start) (rust_stack_end (sub $rulelen .End))) -}}
+{{$sp}}{{ $args.Call $in "self.report_range" ";" }}
+{{ else -}}
+{{$sp}}let begin = stack[n - {{sub $rulelen .Start}}].sym.location.begin;
+{{$sp}}let end = stack[n - {{sub $rulelen (minus1 .End)}}].sym.location.end;
+{{ $args.Add "Location::new(begin, end)" -}}
+{{$sp}}{{ $args.Call $in "listener.node" ";" }}
+{{ end -}}
+{{ end -}}
+{{ if $act.Code -}}
+{{$sp}}self.{{rust_action_func $index $act}}(lhs, stack)?;
+{{ else if $cast -}}
+{{$sp}}lhs.value = StackValue::V{{rust_value_index $g $cast.LHS}}(stack[n - ln].value.take_v{{rust_value_index $g $cast.RHS}}().into());
+{{ else if $init -}}
+{{$sp}}lhs.value = StackValue::V{{rust_value_index $g $init}}(Default::default());
+{{ else if rust_needs_move $g $rule -}}
+{{$sp}}lhs.value = std::mem::take(&mut stack[n - ln].value);
+{{ end -}}
+{{ end -}}
+
+{{- define "lookaheadCase" -}}
+{{/* The body of the apply_rule case of a lookahead rule. Takes the grammar, the rule and the indentation. */ -}}
+{{ $g := index . 0 }}{{ $rule := index . 1 }}{{ $sp := rust_spaces (index . 2) -}}
+{{ range $i, $case := $rule.Cases -}}
+{{ $sym := index $g.Syms (sum $g.NumTokens (index $g.Parser.Inputs .Predicate.Input).Nonterm) -}}
+{{$sp}}{{ if $i }}} else {{ end }}if {{if .Predicate.Negated}}!{{end}}self.at_{{snake_case $sym.Name}}({{template "lexerArg" $g}}, self.next) {
+{{$sp}}    lhs.sym.symbol = {{.Target}}; // {{(index $g.Syms .Target).Name}}
+{{ end -}}
+{{$sp}}} else {
+{{$sp}}    lhs.sym.symbol = {{$rule.DefaultTarget}}; // {{(index $g.Syms $rule.DefaultTarget).Name}}
+{{$sp}}}
+{{$sp}}return Ok(());
+{{ end -}}
+
+{{- define "actionFuncs" -}}
+{{ range $index, $rule := .Parser.Rules -}}
+{{ $act := index $.Parser.Actions $rule.Action -}}
+{{ if (ne $act.Code "") -}}
+    fn {{rust_action_func $index $act}}(&mut self, lhs: &mut StackEntry{{template "vlt" $}}, stack: &mut [StackEntry{{template "vlt" $}}]) -> Result<(), Error> {
+{{rust_parser_action $act.Code $act.Vars $act.Origin $ -}}
+        Ok(())
+    }
+
+{{ end -}}
+{{ end -}}
+{{ end -}}
+
+{{- define "reportRange" -}}
+{{ if and .Options.FixWhitespace (.Options.IsEnabled "reportRange") .Parser.HasActionsWithReport -}}
+    fn report_range<L: Listener>(&mut self, listener: &mut L, t: NodeType, {{if rust_node_flags .}}flags: NodeFlags, {{end}}rhs: &[StackEntry{{template "vlt" .}}]) {
+        let mut last = rhs.len() - 1;
+        while last > 0 && rhs[last].sym.location.begin == rhs[last].sym.location.end {
+            last -= 1;
+        }
+        let loc = Location::new(rhs[0].sym.location.begin, rhs[last].sym.location.end);
+        listener.node(t, {{if rust_node_flags .}}flags, {{end}}loc);
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "reportIgnoredToken" -}}
+    fn report_ignored_token<L: Listener>(&mut self, listener: &mut L, tok: Symbol) {
+{{ block "onBeforeIgnore" .}}{{end -}}
+{{ $arms := rust_list -}}
+{{ range .Parser.MappedTokens -}}
+{{ $sym := index $.Syms .Token -}}
+{{ if or $sym.Space (eq $sym.Name "invalid_token") -}}
+{{ if $.Lexer.UsedFlags -}}
+{{ $pair := rust_list }}{{ $pair.Add (printf "NodeType::%v" (node_id .Name)) }}{{ $pair.Add (rust_flags .Flags) -}}
+{{ $arms.AddRaw ($pair.Call 12 (printf "%v => " $sym.Index) ",") $sym.ID -}}
+{{ else -}}
+{{ $arms.AddRaw (printf "%v => NodeType::%v," $sym.Index (node_id .Name)) $sym.ID -}}
+{{ end -}}
+{{ end -}}
+{{ end -}}
+        let {{ if .Lexer.UsedFlags }}(t, flags){{ else }}t{{ end }} = match tok.symbol {
+{{ $arms.Vertical 12 -}}
+            _ => return,
+        };
+        if DEBUG_SYNTAX {
+            eprintln!("ignored: {} as {t}", symbol_name(tok.symbol));
+        }
+        listener.node(t, {{if rust_node_flags .}}{{if .Lexer.UsedFlags}}flags{{else}}NodeFlags(0){{end}}, {{end}}tok.location);
+    }
+
+{{ end -}}
+
+{{- define "parserFlush" -}}
+{{ if .Options.IsEnabled "streamFlush" -}}
+    /// Reports all pending tokens up to the given symbol.
+    fn flush<L: Listener>(&mut self, listener: &mut L, sym: Symbol) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let mut pending = std::mem::take(&mut self.pending);
+        let mut consumed = 0;
+        for tok in pending.iter() {
+            if tok.location.end > sym.location.end {
+                // Note: this should not happen during normal operation, only during error
+                // recovery.
+                break;
+            }
+            self.report_ignored_token(listener, *tok);
+            consumed += 1;
+        }
+        pending.drain(..consumed);
+        self.pending = pending;
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "locationFromRHS" -}}
+{{ block "createLocationFromRHS" . -}}
+/// Returns the location of a nonterminal from the locations of its right-hand side symbols
+/// (rhs is never empty).
+#[inline]
+fn location_from_rhs(rhs: &[StackEntry{{template "vltAnon" .}}]) -> Location {
+    let last = rhs.len() - 1;
+    Location::new(rhs[0].sym.location.begin, rhs[last].sym.location.end)
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "fixTrailingWS" -}}
+{{ if and .Options.FixWhitespace (not .Options.TokenStream) -}}
+fn fix_trailing_ws(lhs: &mut StackEntry{{template "vltAnon" .}}, rhs: &[StackEntry{{template "vltAnon" .}}]) {
+    let mut last = rhs.len();
+    while last > 0 && rhs[last - 1].sym.location.begin == rhs[last - 1].sym.location.end {
+        last -= 1;
+    }
+    if last > 0 {
+        lhs.sym.location.end = rhs[last - 1].sym.location.end;
+    } else {
+        lhs.sym.location.end = lhs.sym.location.begin;
+    }
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "lalr" -}}
+{{ if and .Parser.Tables.Lalr (not .Parser.Tables.Optimized) -}}
+fn lalr(action: i32, next: i32) -> i32 {
+    let mut a = (-action - 3) as usize;
+    while TM_LALR[a] >= 0 {
+        if TM_LALR[a] == next {
+            break;
+        }
+        a += 2;
+    }
+    TM_LALR[a + 1]
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "gotoState" -}}
+{{ $stateType := bits_per_element .Parser.Tables.FromTo -}}
+{{ if .Parser.Tables.Optimized -}}
+{{ $checkType := bits_per_element .Parser.Tables.Optimized.Check -}}
+/// Returns the state to go to after reducing to a nonterminal.
+#[inline]
+pub(crate) fn goto_nt(state: i{{$stateType}}, symbol: i32) -> i{{$stateType}} {
+    let pos = TM_GOTO[(symbol - NUM_TOKENS as i32) as usize] + state as i32;
+    {{ rust_if 4 "(0..TM_TABLE_LEN).contains(&pos)" (printf "TM_CHECK[pos as usize] == state%v" (rust_cast $stateType $checkType)) }}
+        return TM_TABLE[pos as usize]{{rust_cast (bits_per_element .Parser.Tables.Optimized.Table) $stateType}};
+    }
+    TM_DEF_GOTO[(symbol - NUM_TOKENS as i32) as usize]{{rust_cast 32 $stateType}}
+}
+
+/// Returns the state to go to after shifting or reducing to a symbol, or -1 if the symbol cannot
+/// follow in the given state.
+pub(crate) fn goto_state(state: i{{$stateType}}, symbol: i32) -> i{{$stateType}} {
+    if symbol >= NUM_TOKENS as i32 {
+        return goto_nt(state, symbol);
+    }
+
+    // Shifting a token.
+    let mut action = TM_ACTION[state as usize];
+    if action == TM_ACTION_BASE {
+        return -1;
+    }
+    let pos = action + symbol;
+    {{ rust_if 4 "(0..TM_TABLE_LEN).contains(&pos)" (printf "TM_CHECK[pos as usize] == symbol%v" (rust_cast 32 $checkType)) }}
+        action = TM_TABLE[pos as usize]{{template "tableAsI32" .}};
+    } else {
+        action = TM_DEF_ACT[state as usize];
+    }
+    if action < -1 {
+        return (-2 - action){{rust_cast 32 $stateType}};
+    }
+    -1
+}
+
+{{ else -}}
+/// Returns the state to go to after reducing to a nonterminal.
+#[inline]
+pub(crate) fn goto_nt(state: i{{$stateType}}, symbol: i32) -> i{{$stateType}} {
+    goto_state(state, symbol)
+}
+
+/// Returns the state to go to after shifting or reducing to a symbol, or -1 if the symbol cannot
+/// follow in the given state.
+pub(crate) fn goto_state(state: i{{$stateType}}, symbol: i32) -> i{{$stateType}} {
+    let mut min = TM_GOTO[symbol as usize] as usize;
+    let mut max = TM_GOTO[symbol as usize + 1] as usize;
+
+    if max - min < 32 {
+        let mut i = min;
+        while i < max {
+            if TM_FROM_TO[i] == state {
+                return TM_FROM_TO[i + 1];
+            }
+            i += 2;
+        }
+    } else {
+        while min < max {
+            let e = ((min + max) >> 1) & !1;
+            let i = TM_FROM_TO[e];
+            if i == state {
+                return TM_FROM_TO[e + 1];
+            } else if i < state {
+                min = e + 2;
+            } else {
+                max = e;
+            }
+        }
+    }
+    -1
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "parserTables" -}}
+{{ $stateType := bits_per_element .Parser.Tables.FromTo -}}
+{{ range .Parser.Tables.Markers -}}
+{{ if and (ne .Name "lr0") (ne .Name "greedy") -}}
+{{ rust_int_table (printf "static %v_STATES: [i%v; %v]" (screaming_snake .Name) $stateType (len .States)) .States }}
+
+/// Reports whether the parser state is marked with .{{.Name}} in the grammar.
+pub(crate) fn is_{{snake_case .Name}}_state(state: i{{$stateType}}) -> bool {
+    {{screaming_snake .Name}}_STATES.binary_search(&state).is_ok()
+}
+
+{{ end -}}
+{{ end -}}
+{{ $names := rust_list -}}
+{{ range .Parser.Nonterms }}{{ $names.Add (rust_str .Name) }}{{ end -}}
+{{ $names.Table (printf "static TM_NONTERMINALS: [&str; %v]" $names.Len) }}
+
+/// Returns the name of a terminal or nonterminal symbol (for debugging).
+pub(crate) fn symbol_name(sym: i32) -> &'static str {
+    if sym == NO_TOKEN {
+        return "<no-token>";
+    }
+    if let Some(tok) = Token::from_i32(sym) {
+        return tok.as_str();
+    }
+    match TM_NONTERMINALS.get((sym - NUM_TOKENS as i32) as usize) {
+        Some(name) => name,
+        None => "<unknown>",
+    }
+}
+
+{{ if rust_has_values . -}}
+{{ $typed := rust_typed_tokens . -}}
+{{ if $typed -}}
+{{ block "tokenValueTrait" . -}}
+/// TokenValue converts the text of a token into the semantic value of its type.
+pub trait TokenValue<'a> {
+    fn from_token(text: &'a str) -> Self;
+}
+
+impl<'a> TokenValue<'a> for &'a str {
+    #[inline]
+    fn from_token(text: &'a str) -> Self {
+        text
+    }
+}
+
+impl<'a> TokenValue<'a> for String {
+    #[inline]
+    fn from_token(text: &'a str) -> Self {
+        text.to_string()
+    }
+}
+
+{{ end -}}
+{{ end -}}
+/// Returns the semantic value of a shifted token.
+#[inline]
+fn token_value<'a>({{if not $typed}}_{{end}}symbol: i32, {{if not $typed}}_{{end}}text: &'a str) -> StackValue<'a> {
+{{ if $typed -}}
+{{ $arms := rust_list -}}
+{{ range $typed -}}
+{{ $arms.AddRaw (printf "%v => StackValue::V%v(<%v as TokenValue<'a>>::from_token(text))," .Index (rust_value_index $ .Type) .Type) .ID -}}
+{{ end -}}
+    match symbol {
+{{ $arms.Vertical 8 -}}
+        _ => StackValue::None,
+    }
+{{ else -}}
+    StackValue::None
+{{ end -}}
+}
+
+{{ end -}}
+{{ if .Parser.Tables.Optimized -}}
+{{ rust_int_table (printf "pub(crate) static TM_DEF_GOTO: [i32; %v]" (len .Parser.Tables.Optimized.DefGoto)) .Parser.Tables.Optimized.DefGoto }}
+
+{{ rust_int_table (printf "pub(crate) static TM_GOTO: [i32; %v]" (len .Parser.Tables.Optimized.Goto)) .Parser.Tables.Optimized.Goto }}
+
+{{ rust_int_table (printf "pub(crate) static TM_DEF_ACT: [i32; %v]" (len .Parser.Tables.Optimized.DefAct)) .Parser.Tables.Optimized.DefAct }}
+
+pub(crate) const TM_ACTION_BASE: i32 = {{.Parser.Tables.Optimized.Base}};
+
+{{ rust_int_table (printf "pub(crate) static TM_ACTION: [i32; %v]" (len .Parser.Tables.Optimized.Action)) .Parser.Tables.Optimized.Action }}
+
+pub(crate) const TM_TABLE_LEN: i32 = {{len .Parser.Tables.Optimized.Table}};
+
+{{ rust_int_table (printf "pub(crate) static TM_TABLE: [i%v; %v]" (bits_per_element .Parser.Tables.Optimized.Table) (len .Parser.Tables.Optimized.Table)) .Parser.Tables.Optimized.Table }}
+
+{{ rust_int_table (printf "pub(crate) static TM_CHECK: [i%v; %v]" (bits_per_element .Parser.Tables.Optimized.Check) (len .Parser.Tables.Optimized.Check)) .Parser.Tables.Optimized.Check }}
+
+{{ else -}}
+{{ rust_int_table (printf "pub(crate) static TM_ACTION: [i32; %v]" (len .Parser.Tables.Action)) .Parser.Tables.Action }}
+
+{{ if .Parser.Tables.Lalr -}}
+{{ rust_int_table (printf "pub(crate) static TM_LALR: [i32; %v]" (len .Parser.Tables.Lalr)) .Parser.Tables.Lalr }}
+
+{{ end -}}
+{{ rust_int_table (printf "pub(crate) static TM_GOTO: [i32; %v]" (len .Parser.Tables.Goto)) .Parser.Tables.Goto }}
+
+{{ rust_int_table (printf "pub(crate) static TM_FROM_TO: [i%v; %v]" $stateType (len .Parser.Tables.FromTo)) .Parser.Tables.FromTo }}
+
+{{ end -}}
+{{ rust_int_table (printf "pub(crate) static TM_RULE_LEN: [i%v; %v]" (bits_per_element .Parser.Tables.RuleLen) (len .Parser.Tables.RuleLen)) .Parser.Tables.RuleLen }}
+
+{{ rust_int_table (printf "pub(crate) static TM_RULE_SYMBOL: [i32; %v]" (len .Parser.Tables.RuleSymbol)) .Parser.Tables.RuleSymbol }}
+
+{{ if .Parser.Types -}}
+{{ if .Parser.UsedFlags -}}
+{{ $types := rust_list -}}
+{{ range .Parser.Rules -}}
+{{ if and (ne .Type -1) (not (is_file_node (index $.Parser.Types.RangeTypes .Type).Name)) -}}
+{{ $types.Add (rust_node_bits (node_id (index $.Parser.Types.RangeTypes .Type).Name) .Flags "u32") ($.RuleString .) -}}
+{{ else -}}
+{{ $types.Add "0" ($.RuleString .) -}}
+{{ end -}}
+{{ end -}}
+{{ $types.Table (printf "pub(crate) static TM_RULE_TYPE: [u32; %v]" $types.Len) }}
+
+{{ else -}}
+{{ $types := rust_list -}}
+{{ range .Parser.Rules -}}
+{{ if and (ne .Type -1) (not (is_file_node (index $.Parser.Types.RangeTypes .Type).Name)) -}}
+{{ $types.Add (printf "NodeType::%v" (node_id (index $.Parser.Types.RangeTypes .Type).Name)) ($.RuleString .) -}}
+{{ else -}}
+{{ $types.Add "NodeType::NoType" ($.RuleString .) -}}
+{{ end -}}
+{{ end -}}
+{{ $types.Table (printf "pub(crate) static TM_RULE_TYPE: [NodeType; %v]" $types.Len) }}
+
+{{ end -}}
+{{ end -}}
+{{ if eq (rust_reduce_dispatch .) "table" -}}
+// TM_RULE_ACTION[rule] is 0 when reducing the rule has no observable effect, -1 when apply_rule
+// has to be called, and a positive node type (with flags in the upper 16 bits when flags are
+// used) when the only effect is reporting that node.
+{{ $actions := rust_list -}}
+{{ range .Parser.Rules -}}
+{{ if $.NeedsApplyRule . -}}
+{{ $actions.Add "-1" ($.RuleString .) -}}
+{{ else if and $.Parser.Types (ne .Type -1) (not (is_file_node (index $.Parser.Types.RangeTypes .Type).Name)) -}}
+{{ $actions.Add (rust_node_bits (node_id (index $.Parser.Types.RangeTypes .Type).Name) .Flags "i32") ($.RuleString .) -}}
+{{ else -}}
+{{ $actions.Add "0" ($.RuleString .) -}}
+{{ end -}}
+{{ end -}}
+{{ range .Parser.Tables.Lookaheads }}{{ $actions.Add "-1" "lookahead rule" }}{{ end -}}
+{{ $actions.Table (printf "pub(crate) static TM_RULE_ACTION: [i32; %v]" $actions.Len) }}
+
+{{ end -}}
+{{ range .Sets -}}
+// {{.Expr}} = {{.ValueString $}}
+{{ $terms := rust_list -}}
+{{ range .Terminals }}{{ $terms.Add (printf "Token::%v" (index $.Syms .).ID) }}{{ end -}}
+{{ $terms.Table (printf "pub static %v: [Token; %v]" (screaming_snake .Name) (len .Terminals)) }}
+
+{{ end -}}
+{{ end -}}

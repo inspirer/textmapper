@@ -37,6 +37,8 @@ type Lexer struct {
 
 	inStatesSelector bool
 	prev             token.Type
+	header           int  // progress through the "language name(target);" header, 4 when done
+	rustCode         bool // the grammar targets Rust, where a quote can start a lifetime
 }
 
 var bomSeq = "\xef\xbb\xbf"
@@ -58,6 +60,8 @@ func (l *Lexer) Init(source string) {
 
 	l.inStatesSelector = false
 	l.prev = token.UNAVAILABLE
+	l.header = 0
+	l.rustCode = false
 
 	if strings.HasPrefix(source, bomSeq) {
 		l.offset += len(bomSeq)
@@ -387,6 +391,9 @@ recovered:
 		goto restart
 	}
 
+	if l.header < 4 {
+		l.trackHeader(tok)
+	}
 	switch tok {
 	case token.LT:
 		l.inStatesSelector = l.State == StateInitial || l.State == StateAfterColonOrEq

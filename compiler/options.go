@@ -92,7 +92,7 @@ func (p *optionsParser) parseFrom(file ast.File) {
 		case "recursiveLookaheads":
 			opts.RecursiveLookaheads = p.parseExpr(opt.Value(), opts.RecursiveLookaheads).(bool)
 		case "tokenStream":
-			p.validLangs(opt.Key(), "go", "ts")
+			p.validLangs(opt.Key(), "go", "ts", "rust")
 			opts.TokenStream = p.parseExpr(opt.Value(), opts.TokenStream).(bool)
 		case "eventBased":
 			opts.EventBased = p.parseExpr(opt.Value(), opts.EventBased).(bool)
@@ -100,7 +100,7 @@ func (p *optionsParser) parseFrom(file ast.File) {
 			p.validLangs(opt.Key(), "go", "ts")
 			opts.GenSelector = p.parseExpr(opt.Value(), opts.GenSelector).(bool)
 		case "fixWhitespace":
-			p.validLangs(opt.Key(), "go", "ts")
+			p.validLangs(opt.Key(), "go", "ts", "rust")
 			opts.FixWhitespace = p.parseExpr(opt.Value(), opts.FixWhitespace).(bool)
 		case "debugParser":
 			opts.DebugParser = p.parseExpr(opt.Value(), opts.DebugParser).(bool)
@@ -144,7 +144,7 @@ func (p *optionsParser) parseFrom(file ast.File) {
 			p.validLangs(opt.Key(), "cc")
 			opts.IncludeGuardPrefix = p.parseExpr(opt.Value(), opts.IncludeGuardPrefix).(string)
 		case "filenamePrefix":
-			p.validLangs(opt.Key(), "cc")
+			p.validLangs(opt.Key(), "cc", "rust")
 			opts.FilenamePrefix = p.parseExpr(opt.Value(), opts.FilenamePrefix).(string)
 		case "abseilIncludePrefix":
 			p.validLangs(opt.Key(), "cc")
@@ -153,13 +153,13 @@ func (p *optionsParser) parseFrom(file ast.File) {
 			p.validLangs(opt.Key(), "cc")
 			opts.DirIncludePrefix = p.parseExpr(opt.Value(), opts.DirIncludePrefix).(string)
 		case "parseParams":
-			p.validLangs(opt.Key(), "cc")
+			p.validLangs(opt.Key(), "cc", "rust")
 			opts.ParseParams = p.parseExpr(opt.Value(), opts.ParseParams).([]string)
 		case "variantStackEntry":
 			p.validLangs(opt.Key(), "cc")
 			opts.VariantStackEntry = p.parseExpr(opt.Value(), opts.VariantStackEntry).(bool)
 		case "trackReduces":
-			p.validLangs(opt.Key(), "cc")
+			p.validLangs(opt.Key(), "cc", "rust")
 			opts.TrackReduces = p.parseExpr(opt.Value(), opts.TrackReduces).(bool)
 		case "maxRuleSizeForOrdinalRef":
 			opts.MaxRuleSizeForOrdinalRef = p.parseExpr(opt.Value(), opts.MaxRuleSizeForOrdinalRef).(int)

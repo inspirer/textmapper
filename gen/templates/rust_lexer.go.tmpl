@@ -1,0 +1,716 @@
+{{ template "header" . -}}
+#![allow(dead_code)]
+
+{{ block "lexerUses" . -}}
+use {{template "tokenMod" .}}::Token;
+{{ end -}}
+{{ block "onBeforeLexer" .}}{{end -}}
+{{ if gt (len .Lexer.StartConditions) 1 }}
+// Lexer states.
+{{ range $index, $el := .Lexer.StartConditions -}}
+pub const STATE_{{screaming_snake .}}: usize = {{$index}};
+{{ end -}}
+{{ end }}
+{{ template "location" . -}}
+{{ template "lexerType" . -}}
+{{ template "lexerImpl" . -}}
+{{ template "lexerTables" . -}}
+{{ block "onAfterLexer" .}}{{end -}}
+
+{{- define "location" -}}
+{{ block "Location" . -}}
+/// Location is a range of byte offsets in the source text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Location {
+    pub begin: usize,
+    pub end: usize,
+}
+
+impl Location {
+    pub const fn new(begin: usize, end: usize) -> Location {
+        Location { begin, end }
+    }
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "lexerType" -}}
+/// Lexer uses a generated DFA to scan through a UTF-8 encoded input string.{{ if .Options.SkipByteOrderMark }} If
+/// the string starts with a byte order mark, it gets skipped.{{end}}
+#[derive(Clone, Default)]
+pub struct Lexer<'a> {
+    pub(crate) source: &'a str,
+
+    pub(crate) ch: i32,             // current character, -1 means EOI
+    pub(crate) offset: usize,       // character offset
+    pub(crate) scan_offset: usize,  // scanning offset
+    pub(crate) token_offset: usize, // last token byte offset
+{{ if .Options.TokenLine -}}
+    pub(crate) line: usize,         // current line number (1-based)
+    pub(crate) token_line: usize,   // last token line
+{{ end -}}
+{{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
+    pub(crate) line_offset: usize,  // current line offset
+{{ end -}}
+{{ if .Options.TokenColumn -}}
+    pub(crate) token_column: usize, // last token column (in bytes)
+{{ end -}}
+{{ if gt (len .Lexer.StartConditions) 1 -}}
+
+    /// The start condition of the lexer, one of the STATE_* constants.
+    pub state: usize,
+{{ end -}}
+
+{{ block "sharedStateVars" .}}{{end -}}
+{{ block "stateVars" .}}{{end -}}
+}
+
+{{ end -}}
+
+{{- define "lexerImpl" -}}
+{{ if .Options.SkipByteOrderMark -}}
+const BOM_SEQ: &str = "\u{feff}";
+
+{{ end -}}
+impl<'a> Lexer<'a> {
+    /// Creates a lexer for the given source.
+    pub fn new(source: &'a str) -> Lexer<'a> {
+        let mut l = Lexer::default();
+        l.init(source);
+        l
+    }
+
+    /// Prepares the lexer to tokenize source by performing the full reset of the internal state.
+    pub fn init(&mut self, source: &'a str) {
+        self.source = source;
+
+        self.ch = 0;
+        self.offset = 0;
+        self.scan_offset = 0;
+        self.token_offset = 0;
+{{ if .Options.TokenLine -}}
+        self.line = 1;
+        self.token_line = 1;
+{{ end -}}
+{{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
+        self.line_offset = 0;
+{{ end -}}
+{{ if .Options.TokenColumn -}}
+        self.token_column = 1;
+{{ end -}}
+{{ if gt (len .Lexer.StartConditions) 1 -}}
+        self.state = 0;
+{{ end -}}
+{{ block "sharedInitStateVars" .}}{{end -}}
+{{ block "initStateVars" .}}{{end -}}
+{{ if .Options.SkipByteOrderMark -}}
+        if source.starts_with(BOM_SEQ) {
+            self.offset += BOM_SEQ.len();
+        }
+{{ end -}}
+        self.rewind(self.offset);
+    }
+
+{{ template "lexerNext" . -}}
+    /// Returns the start and end offsets of the last token returned by next().
+    #[inline]
+    pub fn pos(&self) -> (usize, usize) {
+        (self.token_offset, self.offset)
+    }
+
+    /// Returns the location of the last token returned by next().
+    #[inline]
+    pub fn location(&self) -> Location {
+        Location::new(self.token_offset, self.offset)
+    }
+
+{{ if .Options.TokenLine -}}
+    /// Returns the line number of the last token returned by next() (1-based).
+    #[inline]
+    #[allow(clippy::misnamed_getters)]
+    pub fn line(&self) -> usize {
+        self.token_line
+    }
+
+{{ end -}}
+{{ if .Options.TokenColumn -}}
+    /// Returns the column of the last token returned by next() (in bytes, 1-based).
+    #[inline]
+    pub fn column(&self) -> usize {
+        self.token_column
+    }
+
+{{ end -}}
+    /// Returns the substring of the input corresponding to the last token.
+    #[inline]
+    pub fn text(&self) -> &'a str {
+        slice(self.source, self.token_offset, self.offset)
+    }
+
+    /// Returns the source text being tokenized.
+    #[inline]
+    pub fn source(&self) -> &'a str {
+        self.source
+    }
+
+{{ template "lexerRewind" . -}}
+
+    /// Reads the character at self.offset into self.ch and moves self.scan_offset past it (the
+    /// caller sets self.scan_offset to self.offset first).
+    #[inline(always)]
+    fn scan_next(&mut self) {
+{{ if .Options.ScanBytes -}}
+        if self.offset < self.source.len() {
+            self.ch = self.source.as_bytes()[self.offset] as i32;
+            self.scan_offset += 1;
+        } else {
+            self.ch = -1; // EOI
+        }
+{{ else -}}
+        let src = self.source.as_bytes();
+        if self.offset < src.len() {
+            let b = src[self.offset];
+            if b < 0x80 {
+                self.ch = b as i32;
+                self.scan_offset += 1;
+            } else {
+                let (r, w) = decode_rune(&src[self.offset..]);
+                self.ch = r;
+                self.scan_offset += w;
+            }
+        } else {
+            self.ch = -1; // EOI
+        }
+{{ end -}}
+    }
+}
+
+/// Returns source[start..end], widened to character boundaries if needed.
+#[inline]
+pub(crate) fn slice(source: &str, mut start: usize, mut end: usize) -> &str {
+    if let Some(s) = source.get(start..end) {
+        return s;
+    }
+    while !source.is_char_boundary(start) {
+        start -= 1;
+    }
+    while !source.is_char_boundary(end) {
+        end += 1;
+    }
+    &source[start..end]
+}
+
+{{ if not .Options.ScanBytes -}}
+/// Decodes the character at the start of s, which must not be empty. Returns the character and
+/// its length in bytes.
+#[inline]
+fn decode_rune(s: &[u8]) -> (i32, usize) {
+    let b0 = s[0] as i32;
+    if b0 < 0x80 {
+        return (b0, 1);
+    }
+    let cont = |i: usize| -> i32 {
+        match s.get(i) {
+            Some(&b) if b & 0xc0 == 0x80 => (b & 0x3f) as i32,
+            _ => -1,
+        }
+    };
+    let (r, w) = if b0 >= 0xf0 {
+        let (b1, b2, b3) = (cont(1), cont(2), cont(3));
+        if b1 < 0 || b2 < 0 || b3 < 0 {
+            return (0xfffd, 1);
+        }
+        (((b0 & 0x07) << 18) | (b1 << 12) | (b2 << 6) | b3, 4)
+    } else if b0 >= 0xe0 {
+        let (b1, b2) = (cont(1), cont(2));
+        if b1 < 0 || b2 < 0 {
+            return (0xfffd, 1);
+        }
+        (((b0 & 0x0f) << 12) | (b1 << 6) | b2, 3)
+    } else if b0 >= 0xc0 {
+        let b1 = cont(1);
+        if b1 < 0 {
+            return (0xfffd, 1);
+        }
+        (((b0 & 0x1f) << 6) | b1, 2)
+    } else {
+        return (0xfffd, 1);
+    };
+    (r, w)
+}
+
+{{ end -}}
+{{ if .Options.TokenLine -}}
+/// Returns the number of newline characters in s.
+#[inline]
+fn count_newlines(s: &[u8]) -> usize {
+    s.iter().filter(|&&c| c == b'\n').count()
+}
+
+{{ end -}}
+{{ if .Lexer.ClassActions -}}
+/// Computes the hash of a token's text, which the keyword switches use to narrow down the
+/// candidates before comparing strings.
+#[inline]
+fn tm_hash(s: &[u8]) -> u32 {
+    let mut hash: u32 = 0;
+    for &b in s {
+        hash = hash.wrapping_mul(31).wrapping_add(b as u32);
+    }
+    hash
+}
+
+{{ end -}}
+{{ end -}}
+
+{{- define "lexerNext" -}}
+{{ $spaceRules := .SpaceActions -}}
+    /// Finds and returns the next token in the source. The end of the source is indicated by
+    /// Token::{{(index .Syms 0).ID}}.
+    ///
+    /// The token text can be retrieved later by calling the text() method.
+{{ if not (or .Lexer.RuleToken $spaceRules) -}}
+    #[allow(clippy::should_implement_trait, clippy::never_loop, unused_labels)]
+{{ else if rust_lexer_overwrites_space . -}}
+    #[allow(clippy::should_implement_trait, unused_assignments)]
+{{ else -}}
+    #[allow(clippy::should_implement_trait)]
+{{ end -}}
+    pub fn next(&mut self) -> Token {
+{{ block "onBeforeNext" .}}{{end -}}
+        'restart: loop {
+{{ if .Lexer.Accel.HasSpaceSkip -}}
+{{ $state := "0" }}{{ if gt (len .Lexer.StartConditions) 1 }}{{ $state = "self.state" }}{{ end -}}
+            if (self.ch as u32) < 128
+                && TM_SPACE_SKIP[{{$state}}][(self.ch >> 6) as usize] & (1 << (self.ch & 63)) != 0
+            {
+                // Accelerator: skip a run of characters that each form a one-character space
+                // token in the current start condition.
+                let set = &TM_SPACE_SKIP[{{$state}}];
+                let src = self.source.as_bytes();
+                let mut o = self.offset;
+                loop {
+{{ if .Options.TokenLine -}}
+                    if src[o] == b'\n' {
+                        self.line += 1;
+{{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
+                        self.line_offset = o + 1;
+{{ end -}}
+                    }
+{{ end -}}
+                    o += 1;
+                    if o == src.len() {
+                        break;
+                    }
+                    let c = src[o];
+                    if c >= 128 || set[(c >> 6) as usize] & (1 << (c & 63)) == 0 {
+                        break;
+                    }
+                }
+                self.offset = o;
+                self.scan_offset = o;
+                self.scan_next();
+            }
+{{ end -}}
+{{ if .Options.TokenLine -}}
+            self.token_line = self.line;
+{{ end -}}
+{{ if .Options.TokenColumn -}}
+            self.token_column = self.offset - self.line_offset + 1;
+{{ end -}}
+            self.token_offset = self.offset;
+
+{{ if gt (len .Lexer.StartConditions) 1 -}}
+            let mut state: i32 = TM_STATE_MAP[self.state];
+{{ else -}}
+            let mut state: i32 = {{mul (index .Lexer.Tables.StateMap 0) (.Lexer.Tables.Stride .Lexer.Accel)}};
+{{ end -}}
+{{ if .Lexer.Tables.Backtrack -}}
+            let mut backup: i32 = -1;
+            let mut backup_offset: usize = 0;
+{{ end -}}
+            while state >= 0 {
+                let ch: usize = if (self.ch as u32) < TM_RUNE_CLASS_LEN {
+                    TM_RUNE_CLASS[self.ch as usize] as usize
+                } else if self.ch < 0 {
+                    state = TM_LEXER_ACTION[state as usize] as i32;
+{{ if .Lexer.Tables.Backtrack -}}
+                    if state > TM_FIRST_RULE && state < 0 {
+                        state = (-1 - state) * 2;
+                        backup = TM_BACKTRACKING[state as usize];
+                        backup_offset = self.offset;
+                        state = TM_BACKTRACKING[state as usize + 1];
+                    }
+{{ end -}}
+                    continue;
+                } else {
+{{ if gt .Lexer.Tables.LastMapEntry.Start 2048 -}}
+                    map_rune(self.ch)
+{{ else -}}
+                    {{.Lexer.Tables.LastMapEntry.Target}}
+{{ end -}}
+                };
+                state = TM_LEXER_ACTION[state as usize + ch] as i32;
+                if state > TM_FIRST_RULE {
+{{ if .Lexer.Tables.Backtrack -}}
+                    if state < 0 {
+                        state = (-1 - state) * 2;
+                        backup = TM_BACKTRACKING[state as usize];
+                        backup_offset = self.offset;
+                        state = TM_BACKTRACKING[state as usize + 1];
+                    }
+{{ end -}}
+{{ if .Options.TokenLine -}}
+                    if self.ch == '\n' as i32 {
+                        self.line += 1;
+{{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
+                        self.line_offset = self.offset + 1;
+{{ end -}}
+                    }
+{{ end -}}
+
+                    // Scan the next character.
+                    self.offset = self.scan_offset;
+                    self.scan_next();
+{{ if .Lexer.Accel.HasSelfLoops -}}
+
+                    let t = TM_LEXER_ACTION[state as usize + TM_NUM_CLASSES];
+                    if t != 0 {
+                        // Accelerator: consume the run of characters on which this state loops
+                        // back to itself, eight bytes at a time.
+                        let tbl = &TM_SCAN_TABLES[t as usize - 1];
+                        let src = self.source.as_bytes();
+                        let start = self.offset;
+                        let mut o = start;
+                        'scan: {
+                            while o + 8 <= src.len() {
+                                let w = (tbl[src[o] as usize] as u64)
+                                    | ((tbl[src[o + 1] as usize] as u64) << 8)
+                                    | ((tbl[src[o + 2] as usize] as u64) << 16)
+                                    | ((tbl[src[o + 3] as usize] as u64) << 24)
+                                    | ((tbl[src[o + 4] as usize] as u64) << 32)
+                                    | ((tbl[src[o + 5] as usize] as u64) << 40)
+                                    | ((tbl[src[o + 6] as usize] as u64) << 48)
+                                    | ((tbl[src[o + 7] as usize] as u64) << 56);
+                                if w != 0 {
+                                    o += (w.trailing_zeros() >> 3) as usize;
+                                    break 'scan;
+                                }
+                                o += 8;
+                            }
+                            while o < src.len() && tbl[src[o] as usize] == 0 {
+                                o += 1;
+                            }
+                        }
+                        if o != start {
+{{ if .Options.TokenLine -}}
+                            if TM_SCAN_NEWLINE[t as usize - 1] {
+                                let skipped = &src[start..o];
+                                self.line += count_newlines(skipped);
+{{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
+                                if let Some(i) = skipped.iter().rposition(|&c| c == b'\n') {
+                                    self.line_offset = start + i + 1;
+                                }
+{{ end -}}
+                            }
+{{ end -}}
+                            self.offset = o;
+                            self.scan_offset = o;
+                            self.scan_next();
+                        }
+                    }
+{{ end -}}
+                }
+            }
+
+{{ if .Lexer.RuleToken -}}
+            let mut rule = (TM_FIRST_RULE - state) as usize;
+{{ else -}}
+            let mut tok = Token::from_i32(TM_FIRST_RULE - state).unwrap_or(Token::{{(index $.Syms .Lexer.InvalidToken).ID}});
+{{ end -}}
+{{ if .Lexer.RuleToken -}}
+            let mut tok: Token;
+            let {{if rust_lexer_sets_space .}}mut {{end}}space = false;
+{{ else if $spaceRules -}}
+            let mut space = false;
+{{ end -}}
+{{ if .Lexer.Tables.Backtrack -}}
+            'recovered: loop {
+{{ else -}}
+            {
+{{ end -}}
+{{ if .Lexer.ClassActions -}}
+{{ if eq (len .Lexer.ClassActions) 1 -}}
+{{ with index .Lexer.ClassActions 0 -}}
+{{ if $.Lexer.RuleToken -}}
+                if rule == {{.Action}} {
+{{ else -}}
+                if tok == Token::{{(index $.Syms .Action).ID}} {
+{{ end -}}
+{{ rust_keyword_match $ .Custom $.Lexer.RuleToken 20 -}}
+                }
+{{ end -}}
+{{ else -}}
+                match {{ if .Lexer.RuleToken }}rule{{ else }}tok{{ end }} {
+{{ range .Lexer.ClassActions -}}
+{{ if $.Lexer.RuleToken -}}
+                    {{.Action}} => {
+{{ else -}}
+                    Token::{{(index $.Syms .Action).ID}} => {
+{{ end -}}
+{{ rust_keyword_match $ .Custom $.Lexer.RuleToken 24 -}}
+                    }
+{{ end -}}
+                    _ => {}
+                }
+{{ end -}}
+{{ end -}}
+{{ if .Lexer.RuleToken -}}
+                tok = TM_TOKEN[rule];
+{{ if .Lexer.Actions -}}
+                match rule {
+                    0 => {
+                        // no match
+{{ rust_indent_template 4 "handleInvalidToken" . -}}
+                    }
+{{ range .Lexer.Actions -}}
+                    {{.Action}} => {
+{{ if .Comments -}}
+                        // {{join .Comments ", "}}
+{{ end -}}
+{{ if .Space -}}
+                        space = true;
+{{ end -}}
+{{ if .Code -}}
+{{ rust_statements .Code 24 }}
+{{ end -}}
+                    }
+{{ end -}}
+                    _ => {}
+                }
+{{ else if .Lexer.Tables.Backtrack -}}
+                if rule == 0 {
+{{ template "handleInvalidToken" . -}}
+                }
+{{ else -}}
+                if rule == 0 && self.offset == self.token_offset {
+                    if self.ch == -1 {
+                        tok = Token::{{(index $.Syms 0).ID}};
+                    }
+                    self.rewind(self.scan_offset);
+                }
+{{ end -}}
+{{ else if $spaceRules -}}
+                match tok {
+                    Token::{{(index $.Syms .Lexer.InvalidToken).ID}} => {
+{{ rust_indent_template 4 "handleInvalidToken" . -}}
+                    }
+{{ $alts := rust_list -}}
+{{ range $spaceRules }}{{ $alts.Add (printf "Token::%v" (index $.Syms .).ID) }}{{ end -}}
+                    {{ $alts.OrPattern 20 }} => {
+                        space = true;
+                    }
+                    _ => {}
+                }
+{{ else if .Lexer.Tables.Backtrack -}}
+                if tok == Token::{{(index $.Syms .Lexer.InvalidToken).ID}} {
+{{ template "handleInvalidToken" . -}}
+                }
+{{ else -}}
+                {{ rust_if 16 (printf "tok == Token::%v" (index $.Syms .Lexer.InvalidToken).ID) "self.offset == self.token_offset" }}
+                    if self.ch == -1 {
+                        tok = Token::{{(index $.Syms 0).ID}};
+                    }
+                    self.rewind(self.scan_offset);
+                }
+{{ end -}}
+{{ if .Lexer.Tables.Backtrack -}}
+                break;
+{{ end -}}
+            }
+{{ if or .Lexer.RuleToken $spaceRules -}}
+            if space {
+                continue 'restart;
+            }
+{{ end -}}
+{{ block "onAfterNext" .}}{{end -}}
+            return tok;
+        }
+    }
+
+{{ end -}}
+
+{{- define "handleInvalidToken" -}}
+{{ if .Lexer.Tables.Backtrack -}}
+                    if backup >= 0 {
+{{ if .Lexer.RuleToken -}}
+                        rule = backup as usize;
+{{ else -}}
+                        tok = Token::from_i32(backup).unwrap_or(Token::{{(index $.Syms .Lexer.InvalidToken).ID}});
+{{ end -}}
+                        backup = -1;
+                        self.rewind(backup_offset);
+                    } else if self.offset == self.token_offset {
+                        if self.ch == -1 {
+                            tok = Token::{{(index $.Syms 0).ID}};
+                        }
+                        self.rewind(self.scan_offset);
+                    }
+{{ if .Lexer.RuleToken -}}
+                    if rule != 0 {
+{{ else -}}
+                    if tok != Token::{{(index $.Syms .Lexer.InvalidToken).ID}} && tok != Token::{{(index $.Syms 0).ID}} {
+{{ end -}}
+                        continue 'recovered;
+                    }
+{{ else -}}
+                    if self.offset == self.token_offset {
+                        if self.ch == -1 {
+                            tok = Token::{{(index $.Syms 0).ID}};
+                        }
+                        self.rewind(self.scan_offset);
+                    }
+{{ end -}}
+{{ end -}}
+
+{{- define "lexerRewind" -}}
+    /// Can be used in lexer actions to accept a portion of a scanned token, or to include more
+    /// text into it.
+    pub(crate) fn rewind(&mut self, mut offset: usize) {
+{{ if .Options.TokenLine -}}
+        let src = self.source.as_bytes();
+        if offset < self.offset {
+            self.line -= count_newlines(&src[offset..self.offset]);
+        } else {
+            if offset > src.len() {
+                offset = src.len();
+            }
+            self.line += count_newlines(&src[self.offset..offset]);
+        }
+{{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
+        self.line_offset = match src[..offset].iter().rposition(|&c| c == b'\n') {
+            Some(i) => i + 1,
+            None => 0,
+        };
+{{ end -}}
+{{ else -}}
+        if offset > self.source.len() {
+            offset = self.source.len();
+        }
+{{ end -}}
+
+        // Scan the next character.
+        self.scan_offset = offset;
+        self.offset = offset;
+        self.scan_next();
+    }
+{{ end -}}
+
+{{- define "lexerTables" -}}
+const TM_NUM_CLASSES: usize = {{.Lexer.Tables.NumSymbols}};
+
+{{ $runeType := bits .Lexer.Tables.NumSymbols -}}
+{{ if gt .Lexer.Tables.LastMapEntry.Start 2048 -}}
+struct MapRange {
+    lo: i32,
+    hi: i32,
+    default_val: u{{$runeType}},
+    val: &'static [u{{$runeType}}],
+}
+
+fn map_rune(c: i32) -> usize {
+    let mut lo = 0;
+    let mut hi = TM_RUNE_RANGES.len();
+    while lo < hi {
+        let m = lo + (hi - lo) / 2;
+        let r = &TM_RUNE_RANGES[m];
+        if c < r.lo {
+            hi = m;
+        } else if c >= r.hi {
+            lo = m + 1;
+        } else {
+            let i = (c - r.lo) as usize;
+            if i < r.val.len() {
+                return r.val[i] as usize;
+            }
+            return r.default_val as usize;
+        }
+    }
+    {{.Lexer.Tables.LastMapEntry.Target}}
+}
+
+// Latin-1 characters.
+{{ rust_int_table (printf "static TM_RUNE_CLASS: [u%v; 256]" $runeType) (.Lexer.Tables.SymbolArr 256) }}
+
+const TM_RUNE_CLASS_LEN: u32 = 256;
+const TM_FIRST_RULE: i32 = {{.Lexer.Tables.ActionStart}};
+
+{{ $ranges := .Lexer.Tables.CompressedMap 256 -}}
+{{ rust_rune_ranges (printf "static TM_RUNE_RANGES: [MapRange; %v]" (len $ranges)) $ranges }}
+
+{{ else -}}
+{{ $runeArr := .Lexer.Tables.SymbolArr 0 -}}
+{{ rust_int_table (printf "static TM_RUNE_CLASS: [u%v; %v]" $runeType (len $runeArr)) $runeArr }}
+
+const TM_RUNE_CLASS_LEN: u32 = {{len $runeArr}};
+const TM_FIRST_RULE: i32 = {{.Lexer.Tables.ActionStart}};
+
+{{ end -}}
+{{ if gt (len .Lexer.StartConditions) 1 -}}
+// TM_STATE_MAP maps start conditions to rows of TM_LEXER_ACTION.
+{{ $stateMap := .Lexer.Tables.StateMapRows (.Lexer.Tables.Stride .Lexer.Accel) -}}
+{{ rust_int_table (printf "static TM_STATE_MAP: [i32; %v]" (len $stateMap)) $stateMap }}
+
+{{ end -}}
+{{ if .Lexer.RuleToken -}}
+{{ $tokens := rust_list -}}
+{{ range .Lexer.RuleToken }}{{ $tokens.Add (printf "Token::%v" (index $.Syms .).ID) }}{{ end -}}
+{{ $tokens.Table (printf "static TM_TOKEN: [Token; %v]" $tokens.Len) }}
+
+{{ end -}}
+{{ $stride := .Lexer.Tables.Stride .Lexer.Accel -}}
+{{ $dfa := .Lexer.Tables.DfaRows $stride .Lexer.Accel.SelfLoop -}}
+// TM_LEXER_ACTION is the DFA transition table. Rows are indexed by state*{{$stride}} and hold either
+// the next row (>= 0) or an action (<= TM_FIRST_RULE, or a backtracking checkpoint in between).
+{{- if .Lexer.Accel.HasSelfLoops}} The
+// last column of each row is the 1-based index of the TM_SCAN_TABLES entry for the state, or 0.
+{{- end}}
+{{ rust_int_table (printf "static TM_LEXER_ACTION: [i%v; %v]" (bits_per_element $dfa) (len $dfa)) $dfa }}
+{{- if .Lexer.Tables.Backtrack}}
+
+{{ $backtrack := rust_list -}}
+{{ range .Lexer.Tables.Backtrack -}}
+{{ $backtrack.Add (printf "%v" .Action) -}}
+{{ $backtrack.Add (printf "%v" (mul .NextState $stride)) .Details -}}
+{{ end -}}
+{{ $backtrack.Table (printf "static TM_BACKTRACKING: [i32; %v]" $backtrack.Len) }}
+{{- end}}
+{{- if .Lexer.Accel.HasSpaceSkip}}
+
+// TM_SPACE_SKIP[start_condition] is a 128-bit set of ASCII bytes that always form a
+// one-character space token, so runs of them can be skipped without running the DFA.
+{{ $rows := rust_list -}}
+{{ range .Lexer.Accel.SpaceSkip -}}
+{{ $row := rust_list }}{{ $row.Add (printf "%#x" (index . 0)) }}{{ $row.Add (printf "%#x" (index . 1)) -}}
+{{ $rows.AddList $row -}}
+{{ end -}}
+{{ $rows.Table (printf "static TM_SPACE_SKIP: [[u64; 2]; %v]" $rows.Len) }}
+{{- end}}
+{{- if .Lexer.Accel.HasSelfLoops}}
+
+// TM_SCAN_TABLES[i][b] == 0 iff byte b keeps the DFA in the state(s) referring to table i,
+// which lets the lexer consume runs of such bytes without stepping the DFA.
+{{ $rows := rust_list -}}
+{{ range $i, $set := .Lexer.Accel.ByteSets -}}
+{{ $row := rust_list }}{{ $row.AddInts ($.Lexer.Accel.ByteSet $i) -}}
+{{ $rows.AddList $row -}}
+{{ end -}}
+{{ $rows.Table (printf "static TM_SCAN_TABLES: [[u8; 256]; %v]" $rows.Len) }}
+{{- if .Options.TokenLine}}
+
+// TM_SCAN_NEWLINE[i] reports whether TM_SCAN_TABLES[i] contains '\n'.
+{{ rust_int_table (printf "static TM_SCAN_NEWLINE: [bool; %v]" (len .Lexer.Accel.HasNewline)) .Lexer.Accel.HasNewline }}
+{{- end}}
+{{- end}}
+{{ end -}}

@@ -487,14 +487,21 @@ expression -> Expression:
 {{define "stateVars"}}
 	inStatesSelector bool
 	prev             token.Type
+	header           int  // progress through the "language name(target);" header, 4 when done
+	rustCode         bool // the grammar targets Rust, where a quote can start a lifetime
 {{end}}
 
 {{define "initStateVars"}}
 	l.inStatesSelector = false
 	l.prev = token.UNAVAILABLE
+	l.header = 0
+	l.rustCode = false
 {{end}}
 
 {{define "onAfterNext"}}
+	if l.header < 4 {
+		l.trackHeader(tok)
+	}
 	switch tok {
 	case token.LT:
 		l.inStatesSelector = l.State == StateInitial || l.State == StateAfterColonOrEq

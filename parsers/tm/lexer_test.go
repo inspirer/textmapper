@@ -79,6 +79,11 @@ var lexerTests = []struct {
 		`«{ skip(  // <-not closed }» `,
 		`«{ skip(  a/b }» `,
 		"language l(a); :: lexer\n<*> { error: /abc/ «{}» }",
+
+		// In Rust code, a quote can start a lifetime or a label rather than a character literal.
+		"language l(rust); a «{&'a str}»: /a/ b «{ 'l: loop { break 'l '}' } }»",
+		"# comment\nlanguage l(rust); a «{ x = b'{'; y = '\\''; z = 'α'; }»",
+		"language l(ts); a «{ x = 'a}b'; }»: /a/",
 	}},
 	{token.LBRACE, []string{
 		`<a> «{» error: }`,

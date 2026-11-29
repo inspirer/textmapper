@@ -1,0 +1,58 @@
+{{ template "header" . -}}
+use std::fmt;
+
+/// Token is an enum of all terminal symbols of the {{.Name}} language.
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Token {
+{{ $variants := rust_list -}}
+{{ $tokens := rust_list -}}
+{{ $ids := rust_list -}}
+{{ $strs := rust_list -}}
+{{ range $i, $tok := .Tokens -}}
+{{ if eq $i 0 -}}
+{{ $variants.Add (printf "#[default]\n    %v = %v" .ID $i) .Comment -}}
+{{ else -}}
+{{ $variants.Add (printf "%v = %v" .ID $i) .Comment -}}
+{{ end -}}
+{{ $tokens.Add (printf "Token::%v" .ID) -}}
+{{ $ids.Add (rust_str .ID) -}}
+{{ if .Comment }}{{ $strs.Add (rust_str .Comment) }}{{ else }}{{ $strs.Add (rust_str .ID) }}{{ end -}}
+{{ end -}}
+{{ $variants.Vertical 4 -}}
+}
+
+/// The number of terminal symbols.
+pub const NUM_TOKENS: usize = {{len .Tokens}};
+
+{{ $tokens.Table "static TOKENS: [Token; NUM_TOKENS]" }}
+
+{{ $ids.Table "static TOKEN_ID: [&str; NUM_TOKENS]" }}
+
+{{ $strs.Table "static TOKEN_STR: [&str; NUM_TOKENS]" }}
+
+impl Token {
+    /// Returns the token with the given index, or None if the index is out of range.
+    #[inline]
+    pub fn from_i32(v: i32) -> Option<Token> {
+        TOKENS.get(v as usize).copied()
+    }
+
+    /// Returns the identifier of the token, such as "{{(index .Syms 0).ID}}".
+    pub fn id(self) -> &'static str {
+        TOKEN_ID[self as usize]
+    }
+
+    /// Returns the text of the token if it has a fixed one, and its identifier otherwise.
+    pub fn as_str(self) -> &'static str {
+        TOKEN_STR[self as usize]
+    }
+}
+
+/// Displays the text of the token if it has a fixed one, and its identifier otherwise.
+impl fmt::Display for Token {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}

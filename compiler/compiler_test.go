@@ -415,6 +415,66 @@ func TestArgRef(t *testing.T) {
 	}
 }
 
+// TestArgRefTemplates checks that semantic actions refer to the instantiated nonterminals of
+// templates, which have their own indices (and types).
+func TestArgRefTemplates(t *testing.T) {
+	input := `
+		language medium(cc);
+
+		namespace = "medium"
+
+		:: lexer
+
+		KW_A: /a/
+		KW_B: /b/
+
+		:: parser
+
+		%input Z;
+
+		%flag F;
+
+		Z: T<+F> a b { } W<~F> W<+F> c? { } ;
+
+		T<F> {double}: [F] KW_A | [!F] KW_B ;
+		a {std::string}: KW_A ;
+		b {int}: KW_B ;
+		c {bool}: KW_A ;
+
+		W<F> {char}: T a { } ;
+	`
+	g, err := parseToGrammar(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range g.Parser.Rules {
+		act := g.Parser.Actions[r.Action]
+		if act.Code == "" || act.Vars == nil {
+			continue
+		}
+		var refs []string
+		for pos := 1; pos < act.Vars.MaxPos; pos++ {
+			ref, ok := act.Vars.ArgRefs[pos]
+			if !ok {
+				continue
+			}
+			refs = append(refs, fmt.Sprintf("$%v[%v %v]", pos, g.Syms[ref.Symbol].Name, act.Vars.Types[pos]))
+		}
+		got = append(got, fmt.Sprintf("%v => %v", g.RuleString(*r), strings.Join(refs, " ")))
+	}
+	want := []string{
+		"Z : T_F a b Z$1 W W_F c => $1[T_F double] $2[a std::string] $3[b int] $4[W char] $5[W_F char] $6[c bool]",
+		"Z : T_F a b Z$1 W W_F => $1[T_F double] $2[a std::string] $3[b int] $4[W char] $5[W_F char] $6[c bool]",
+		"W : T a => $1[T double] $2[a std::string]",
+		"W_F : T_F a => $1[T_F double] $2[a std::string]",
+		"Z$1 : => $1[T_F double] $2[a std::string] $3[b int]",
+	}
+	if diff := diff.LineDiff(strings.Join(want, "\n"), strings.Join(got, "\n")); diff != "" {
+		t.Errorf("ArgRefs mismatch (-want +got):\n%v", diff)
+	}
+}
+
 // A convenience function to parse a grammar string and return the corresponding model.
 func parseToGrammar(content string) (*grammar.Grammar, error) {
 	ctx := context.Background()

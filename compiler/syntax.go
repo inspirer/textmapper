@@ -48,6 +48,8 @@ func newSyntaxLoader(resolver *resolver, targetLang string, opts *grammar.Option
 	switch targetLang {
 	case "cc":
 		expandOpts = syntax.CcExpandOptions()
+	case "rust":
+		expandOpts = syntax.RustExpandOptions()
 	default:
 		expandOpts = syntax.DefaultExpandOptions()
 	}
