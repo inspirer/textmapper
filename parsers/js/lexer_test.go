@@ -92,6 +92,9 @@ var lexerTests = []struct {
 		"`aa ${ «/aaa/».lastIndex / 1 }q`",
 		"`aa ${ 'aa' }q${ «/aaa/» } `",
 		`const a = !«/foo/»;   /*ts*/`,
+		// In TS, non-null '!' cannot follow a line break, so tsc lexes '!' as unary before a regex.
+		`x
+		 !«/foo/»;   /*ts*/`,
 		`do !«/foo/».test(f); while(true);`,
 
 		// TODO if (a) /aaa/.compile()

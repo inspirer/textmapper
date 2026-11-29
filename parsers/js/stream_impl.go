@@ -33,7 +33,7 @@ restart:
 	if len(stack) > 0 && endState != -1 && lexState <= StateTemplateExprDiv && s.ambiguous(tok, lastToken) {
 		// The lexer guesses from the previous token alone whether an operator or an operand
 		// comes next, that is whether a slash starts a regular expression and whether '<'
-		// starts a JSX element. After ')', '}', await, yield, default and of, both are
+		// starts a JSX element. After ')', '}', '>', await, yield, default and of, both are
 		// possible: the parser knows.
 		_, wantOperator := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DIV), endState)
 		if wantOperator != (lexState&1 == 1) {
@@ -45,10 +45,10 @@ restart:
 		}
 	}
 	if len(stack) > 0 && endState != -1 && tok == token.LT && s.lexer.State == StateJsxTag && lexState <= StateTemplateExprDiv {
-		// JSX elements are expressions: in types, as in "x as (<T>() => T)", '<' starts type
-		// parameters.
-		// ('!' starts an expression, never a type.)
-		if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.EXCL), endState); !ok {
+		// JSX elements are expressions: in types, as in "x as (<T>() => T)" or "import('a')<T>",
+		// '<' starts type parameters or type arguments.
+		// ('~' starts an expression and never appears in a type.)
+		if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.TILDE), endState); !ok {
 			s.lexer.rewind(s.lexer.tokenOffset)
 			s.lexer.State = lexState | 1
 			s.lexer.Stack = s.lexer.Stack[:lexStack]
@@ -62,17 +62,35 @@ restart:
 		tok := symbol{int32(tok), start, end}
 		s.pending = append(s.pending, tok)
 		goto restart
-	case token.GTGT, token.GTGTGT:
+	case token.GTGT, token.GTGTGT, token.GTASSIGN, token.GTGTASSIGN, token.GTGTGTASSIGN:
 		if len(stack) == 0 || endState == -1 {
 			// If we are error recovering, we cannot rely on the current state of the parser.
 			break
 		}
 		if _, success := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(tok), endState); !success {
-			tok = token.GT
-			s.lexer.offset = s.lexer.tokenOffset + 1
-			s.lexer.scanOffset = s.lexer.offset + 1
-			s.lexer.ch = '>'
-			s.lexer.token = tok
+			// In types, '>' is scanned on its own: "A<B<C>>" and "let x: A<B>= 1". In expressions,
+			// "f<T>= 1" is a comparison, like in tsc.
+			state, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.GT), endState)
+			if ok && (tok == token.GTGT || tok == token.GTGTGT || state != typeArgumentsEndState) {
+				tok = token.GT
+				s.lexer.rewind(s.lexer.tokenOffset + 1)
+				s.lexer.token = tok
+			}
+		}
+	case token.LTLT:
+		if len(stack) == 0 || endState == -1 {
+			break
+		}
+		if _, success := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(tok), endState); !success {
+			// Split '<<' into two '<' tokens only in type contexts (e.g. "Foo<<T>() => T>"),
+			// not at expression start (e.g. "<<T>() => T>x").
+			if _, isExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.TILDE), endState); !isExpr {
+				if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.LT), endState); ok {
+					tok = token.LT
+					s.lexer.rewind(s.lexer.tokenOffset + 1)
+					s.lexer.token = tok
+				}
+			}
 		}
 	}
 	start, end := s.lexer.Pos()
@@ -114,7 +132,7 @@ restart:
 	if newLine {
 		// All but one of the restricted productions can be detected by looking
 		// at the last and current tokens.
-		restricted := tok == token.ASSIGNGT
+		restricted := false
 		switch lastToken {
 		case token.CONTINUE, token.BREAK, token.RETURN, token.THROW:
 			// Only a token that could start the label or the operand is restricted:
@@ -153,9 +171,16 @@ restart:
 			token.PROTECTED, token.PUBLIC, token.READONLY, token.INTERFACE, token.TYPE,
 			token.MODULE, token.NAMESPACE:
 			// A line break ends these modifiers and declaration keywords: "abstract\nclass A {}"
-			// is an expression statement followed by a class.
-			if startsName(tok) || tok == token.STRINGLITERAL {
-				restricted = afterModifierStates[int(stack[len(stack)-1].state)]
+			// is an expression statement followed by a class. Inside class/interface bodies
+			// (where '.' cannot continue an expression), computed/private/numeric/generator
+			// members and in/instanceof names also end the modifier.
+			if afterModifierStates[int(stack[len(stack)-1].state)] {
+				if startsName(tok) || tok == token.STRINGLITERAL {
+					restricted = true
+				} else if startsMemberName(tok) || tok == token.IN || tok == token.INSTANCEOF {
+					_, canExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DOT), endState)
+					restricted = !canExpr
+				}
 			}
 		case token.STRINGLITERAL:
 			// Assert clauses should appear on the same line.
@@ -171,7 +196,8 @@ restart:
 	// will be accepted by the parser.
 	state, success := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, ret.symbol, endState)
 
-	if newLine && success && (tok == token.PLUSPLUS || tok == token.MINUSMINUS || tok == token.AS || tok == token.EXCL) {
+	if newLine && success && (tok == token.PLUSPLUS || tok == token.MINUSMINUS || tok == token.AS ||
+		tok == token.SATISFIES || tok == token.EXCL || tok == token.ASSIGNGT) {
 		if noLineBreakStates[int(state)] {
 			return insertSC(state)
 		}
@@ -244,7 +270,7 @@ func (s *TokenStream) ambiguous(tok, lastToken token.Type) bool {
 	switch tok {
 	case token.DIV, token.DIVASSIGN, token.REGULAREXPRESSIONLITERAL:
 	case token.LT:
-		if s.lexer.Dialect == Typescript {
+		if s.lexer.Dialect == Typescript || lastToken == token.GT {
 			return false
 		}
 	case token.INVALID_TOKEN:
@@ -256,7 +282,7 @@ func (s *TokenStream) ambiguous(tok, lastToken token.Type) bool {
 		return false
 	}
 	switch lastToken {
-	case token.RPAREN, token.RBRACE, token.AWAIT, token.YIELD, token.DEFAULT, token.OF:
+	case token.RPAREN, token.RBRACE, token.GT, token.AWAIT, token.YIELD, token.DEFAULT, token.OF:
 		return true
 	}
 	return false
@@ -281,10 +307,10 @@ func hasLineTerminator(s string) bool {
 // expression across a line break).
 func startsName(tok token.Type) bool {
 	return tok == token.IDENTIFIER || tok >= keywordStart && tok < keywordEnd &&
-		tok != token.IN && tok != token.INSTANCEOF && tok != token.AS && tok != token.SATISFIES
+		tok != token.IN && tok != token.INSTANCEOF
 }
 
-// startsMemberName reports whether tok can start a non-identifier class member name.
+// startsMemberName reports whether tok can start a non-identifier class or interface member.
 func startsMemberName(tok token.Type) bool {
 	switch tok {
 	case token.LBRACK, token.PRIVATEIDENTIFIER, token.NUMERICLITERAL, token.MULT, token.STRINGLITERAL:

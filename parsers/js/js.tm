@@ -369,7 +369,6 @@ NamespaceNameSnippet -> TsNamespaceName:
 %flag Yield;
 %flag Await;
 %flag NoAsync = false;
-%flag WithDefault = false;
 
 %flag WithoutNew = false;
 %flag WithoutAsserts = false;
@@ -478,7 +477,7 @@ ClassPrivateRef -> ReferenceIdent:
 
 # A.2 Expressions
 
-IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes, WithDefault> -> ReferenceIdent:
+IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes> -> ReferenceIdent:
     # V8 runtime functions start with a percent sign.
 # See http://stackoverflow.com/questions/11202824/what-is-in-javascript
     Identifier
@@ -486,7 +485,6 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes, WithDefault> 
   | [!Yield] 'yield'
   | [!Await] 'await'
   | [!NoLet] 'let'
-  | [WithDefault] 'default'
   | [!NoAsync] 'async' (?= !StartOfArrowFunction)
 
   # Soft keywords
@@ -837,9 +835,18 @@ Arguments<Yield, Await> -> Arguments:
 # when followed by '(', a template, or a token that cannot start an expression or is a binary
 # operator other than '<', '>', '+' and '-'. Otherwise '<' is a comparison: "a < b > c".
 StartOfParametrizedCall:
-    TypeArguments ('(' | NoSubstitutionTemplate | TemplateHead | ')' | ']' | '}' | ',' | ';' | ':'
-        | '?' | '=' | '==' | '!=' | '===' | '!==' | '&&' | '||' | '??' | '&' | '|' | '^' | '*'
-        | '/' | '%' | '**' | '<<' | '<=' | 'in' | 'instanceof' | 'as' | 'satisfies' | '?.') ;
+    ExpressionTypeArguments ('(' | NoSubstitutionTemplate | TemplateHead | ')' | ']' | '}' | ','
+        | ';' | ':' | '?' | '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=' | '<<=' | '&=' | '^='
+        | '|=' | '&&=' | '||=' | '??=' | '==' | '!=' | '===' | '!==' | '&&' | '||' | '??'
+        | '&' | '|' | '^' | '*' | '/' | '%' | '**' | '<<' | '<=' | 'in' | 'instanceof' | 'as'
+        | 'satisfies' | '?.' | eoi | 'const' | 'var' | 'if' | 'for' | 'while' | 'do' | 'switch'
+        | 'try' | 'catch' | 'finally' | 'return' | 'break' | 'continue' | 'throw' | 'debugger'
+        | 'with' | 'case' | 'default' | 'else' | 'export' | 'enum') ;
+
+# Unlike in types, '>=' and '>>=' do not close type arguments in expressions: "a < b >= c" is a
+# comparison (the token stream does not split them before .typeArgumentsEnd).
+ExpressionTypeArguments:
+    '<' (Type separator ',')+ .typeArgumentsEnd '>' ;
 
 # A module specifier and optional options.
 ImportArguments<Yield, Await> -> Arguments:
@@ -946,7 +953,7 @@ BinaryExpression<In, Yield, Await> -> Expr /* interface */:
   | [In && !StartWithLet] left=(ClassPrivateRef -> IdentExpr as Expr) 'in' right=BinaryExpression  -> InExpr
   | [!NoAs] left=BinaryExpression .noLineBreak 'as' Type<+NoQuest>        -> TsAsExpr
   | [!NoAs] left=BinaryExpression .noLineBreak 'as' ('const' -> TsConst)  -> TsAsConstExpr  # TS 3.4
-  | [!NoSatisfies] left=BinaryExpression 'satisfies' Type<+NoQuest>       -> TsSatisfiesExpr
+  | [!NoSatisfies] left=BinaryExpression .noLineBreak 'satisfies' Type<+NoQuest>  -> TsSatisfiesExpr
   | left=BinaryExpression '==' right=BinaryExpression                     -> EqualityExpr
   | left=BinaryExpression '!=' right=BinaryExpression                     -> EqualityExpr
   | left=BinaryExpression '===' right=BinaryExpression                    -> EqualityExpr
@@ -1490,7 +1497,7 @@ ClassStaticBlockBody -> Body:
 %interface ModuleItem, NamedImport, ExportElement;
 
 Module -> File:
-    ModuleBodyopt ;
+    ModuleBodyopt<+Await> ;
 
 # Scripts have no imports or exports, and await is an identifier at their top level.
 Script -> File:
@@ -1504,19 +1511,19 @@ ScriptItemList:
 ScriptItem -> ModuleItem /* interface */:
     StatementListItem<~Yield, ~Await> ;
 
-ModuleBody:
+ModuleBody<Await>:
     ModuleItemList ;
 
-ModuleItemList:
+ModuleItemList<Await>:
     ModuleItem
   | ModuleItemList ModuleItem
 ;
 
-ModuleItem -> ModuleItem /* interface */:
+ModuleItem<Await> -> ModuleItem /* interface */:
     ImportDeclaration
   | ImportRequireDeclaration
   | ExportDeclaration
-  | StatementListItem<~Yield, +Await>
+  | StatementListItem<~Yield>
 ;
 
 ImportDeclaration -> ImportDecl:
@@ -1574,12 +1581,12 @@ NamedImports -> NamedImports:
 ;
 
 NamedImport -> NamedImport /* interface */:
-    ('type' -> TsTypeOnly)? (IdentifierNameRef -> NameIdent)       -> ImportSpec
-  | IdentifierNameRef<+WithoutType> 'as' ImportedBinding           -> ImportSpec
-  | (StringLiteral -> Literal) 'as' ImportedBinding                -> ImportSpec
-  | ('type' -> TsTypeOnly) IdentifierNameRef 'as' ImportedBinding  -> ImportSpec
-  | ('type' -> TsTypeOnly) 'as' ImportedBinding                    -> ImportSpec
-  | error                                                          -> SyntaxProblem
+    ('type' -> TsTypeOnly)? (IdentifierNameRef -> NameIdent)           -> ImportSpec
+  | IdentifierNameRef<+WithoutType> 'as' ImportedBinding               -> ImportSpec
+  | ('type' -> TsTypeOnly)? (StringLiteral -> Literal) 'as' ImportedBinding -> ImportSpec
+  | ('type' -> TsTypeOnly) IdentifierNameRef 'as' ImportedBinding      -> ImportSpec
+  | ('type' -> TsTypeOnly) 'as' ImportedBinding                        -> ImportSpec
+  | error                                                              -> SyntaxProblem
 ;
 
 ModuleSpecifier -> ModuleSpec:
@@ -1588,22 +1595,22 @@ ModuleSpecifier -> ModuleSpec:
 ImportedBinding<WithoutFrom, WithoutSource>:
     BindingIdentifier ;
 
-ExportDeclaration -> ModuleItem /* interface */:
+ExportDeclaration<Await> -> ModuleItem /* interface */:
     'export' ('type' -> TsTypeOnly)? '*' ('as' ModuleExportName)? FromClause (.noLineBreak AssertClause)? ';'  -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause FromClause (.noLineBreak AssertClause)? ';'                 -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause ';'                                                         -> ExportDecl
-  | 'export' VariableStatement<~Yield, +Await>                                                                -> ExportDecl
-  | Modifiers<~Yield, +Await>? 'export' Declaration<~Yield, +Await>                                          -> ExportDecl
+  | 'export' VariableStatement<~Yield>                                                                        -> ExportDecl
+  | Modifiers<~Yield>? 'export' Declaration<~Yield>                                                           -> ExportDecl
   | 'export' 'default' HoistableDeclaration                                                                   -> ExportDefault
-  | Modifiers<~Yield, +Await>? 'export' 'default' ClassDeclaration<~Yield, +Await>                           -> ExportDefault
+  | Modifiers<~Yield>? 'export' 'default' ClassDeclaration<~Yield>                                            -> ExportDefault
   | 'export' 'default' DefaultInterface                                                                       -> ExportDefault
-  | 'export' 'default' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                            -> ExportDefault
-  | 'export' '=' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                                  -> TsExportAssignment
+  | 'export' 'default' AssignmentExpression<+In, ~Yield, +NoFuncClass> ';'                                    -> ExportDefault
+  | 'export' '=' AssignmentExpression<+In, ~Yield, +NoFuncClass> ';'                                          -> TsExportAssignment
   | 'export' 'as' 'namespace' BindingIdentifier ';'                                                           -> TsNamespaceExportDecl
 ;
 
 DefaultInterface -> Decl /* interface */:
-    InterfaceDeclaration ;
+    'interface' BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType -> TsInterface ;
 
 ExportClause -> ExportClause:
     '{' '}'
@@ -1615,7 +1622,7 @@ ExportElement -> ExportElement /* interface */:
   | IdentifierNameRef<+WithoutType> 'as' ModuleExportName             -> ExportSpec
   | ('type' -> TsTypeOnly) IdentifierNameRef 'as' ModuleExportName    -> ExportSpec
   | ('type' -> TsTypeOnly) 'as' ModuleExportName                      -> ExportSpec
-  | (StringLiteral -> Literal) ('as' ModuleExportName)?               -> ExportSpec
+  | ('type' -> TsTypeOnly)? (StringLiteral -> Literal) ('as' ModuleExportName)? -> ExportSpec
   | error                                                             -> SyntaxProblem
 ;
 
@@ -1760,28 +1767,35 @@ Constraint -> TsTypeConstraint:
 TypeArguments -> TsTypeArguments:
     '<' (Type separator ',')+ '>' ;
 
-UnionOrIntersectionOrPrimaryType<NoQuest> -> TsType /* interface */:
+UnionOrIntersectionOrPrimaryType<NoQuest, NoConditional> -> TsType /* interface */:
     inner+=UnionOrIntersectionOrPrimaryType? '|' inner+=IntersectionOrPrimaryType -> TsUnionType
   | IntersectionOrPrimaryType %prec resolveShift
 ;
 
-IntersectionOrPrimaryType<NoQuest> -> TsType /* interface */:
+IntersectionOrPrimaryType<NoQuest, NoConditional> -> TsType /* interface */:
     inner+=IntersectionOrPrimaryType? '&' inner+=TypeOperator -> TsIntersectionType
   | TypeOperator
 ;
 
-TypeOperator<NoQuest> -> TsType /* interface */:
+TypeOperator<NoQuest, NoConditional> -> TsType /* interface */:
     PrimaryType
   | 'keyof' TypeOperator                   -> TsKeyOfType
   | 'unique' TypeOperator                  -> TsUniqueType
   | 'readonly' TypeOperator                -> TsReadonlyType
-  | 'infer' (IdentifierName -> NameIdent) %prec resolveShift  -> TsTypeVar
-  | 'infer' (IdentifierName -> NameIdent) InferConstraint     -> TsTypeVar
+  | [NoConditional] 'infer' (IdentifierName -> NameIdent) %prec resolveShift -> TsTypeVar
+  | [NoConditional] 'infer' (IdentifierName -> NameIdent) InferConstraint -> TsTypeVar
+  | [!NoConditional] 'infer' (IdentifierName -> NameIdent) (?= StartOfInferConditional) -> TsTypeVar
+  | [!NoConditional] 'infer' (IdentifierName -> NameIdent) (?= !StartOfInferConditional) %prec resolveShift -> TsTypeVar
+  | [!NoConditional] 'infer' (IdentifierName -> NameIdent) (?= !StartOfInferConditional) InferConstraint -> TsTypeVar
 ;
 
-# "T extends infer U extends X ? A : B" constrains U; a conditional type never starts with infer.
+# "T extends infer U extends X ? A : B" constrains U, while "(infer U extends X ? A : B)"
+# outside a conditional's extends clause is a conditional type.
 InferConstraint -> TsTypeConstraint:
     'extends' Type<+NoConditional, +NoQuest> ;
+
+StartOfInferConditional:
+    'extends' Type<+NoConditional, +NoQuest> '?' ;
 
 PrimaryType<NoQuest> -> TsType /* interface */:
     ParenthesizedType
@@ -1832,12 +1846,12 @@ TypeReference -> TsTypeReference:
 
 TypeName -> TsTypeName:
     ref+=IdentifierReference<+WithoutPredefinedTypes, ~Yield, ~Await>
-  | (NamespaceName -> TsNamespaceName) '.' ref+=IdentifierReference<~Yield, ~Await, +WithDefault>
+  | (NamespaceName -> TsNamespaceName) '.' ref+=IdentifierNameRef
 ;
 
 NamespaceName:
     ref+=IdentifierReference<~Yield, ~Await>
-  | NamespaceName '.' ref+=IdentifierReference<~Yield, ~Await, +WithDefault>
+  | NamespaceName '.' ref+=IdentifierNameRef
 ;
 
 ObjectType -> TsObjectType:
@@ -2040,7 +2054,7 @@ IdentifierPath:
 ;
 
 NamespaceBody -> TsNamespaceBody:
-    '{' .recoveryScope ModuleItemList? '}' ;
+    '{' .recoveryScope ModuleItemList<~Await>? '}' ;
 
 ImportAliasDeclaration -> TsImportAliasDecl:
     'import' (?= !StartOfTypeImport) BindingIdentifier '=' EntityName ';' ;
@@ -2068,6 +2082,8 @@ AmbientVariableDeclaration:
     ('var' -> Var) AmbientBindingList ';'
   | ('let' -> Let) AmbientBindingList ';'
   | ('const' -> Const) AmbientBindingList ';'
+  | UsingKeyword AmbientBindingList ';'
+  | AwaitUsingKeyword AmbientBindingList ';'
 ;
 
 AmbientBindingList:
@@ -2094,7 +2110,7 @@ AmbientNamespaceDeclaration:
     'namespace' IdentifierPath AmbientNamespaceBody ;
 
 AmbientGlobalDeclaration:
-    'global' ('{' .recoveryScope ModuleBodyopt '}' | ';') ;
+    'global' ('{' .recoveryScope ModuleBodyopt<~Await> '}' | ';') ;
 
 AmbientNamespaceBody:
     '{' .recoveryScope AmbientNamespaceElement+? '}' ;
@@ -2209,11 +2225,23 @@ const (
 				case TypescriptJsx:
 					copy := l.Copy()
 					copy.Dialect = Typescript
-					if copy.Next() == token.IDENTIFIER {
+					nextTok := func() token.Type {
+						for {
+							t := copy.Next()
+							if t != token.SINGLELINECOMMENT && t != token.MULTILINECOMMENT {
+								return t
+							}
+						}
+					}
+					first := nextTok()
+					if first == token.CONST {
+						first = nextTok()
+					}
+					if first == token.IDENTIFIER || (first >= keywordStart && first < keywordEnd) {
 						var isArrowFunc bool
-						switch copy.Next() {
+						switch nextTok() {
 						case token.EXTENDS:
-							fourth := copy.Next()
+							fourth := nextTok()
 							isArrowFunc = fourth != token.ASSIGN && fourth != token.GT
 						case token.COMMA, token.ASSIGN:
 							isArrowFunc = true
@@ -2223,9 +2251,9 @@ const (
 							l.pushState(StateJsxTag)
 						}
 					} else {
-					  l.State |= 1
-					  l.pushState(StateJsxTag)
-          }
+						l.State |= 1
+						l.pushState(StateJsxTag)
+					}
 				case Typescript:
 					// JSX is not allowed in pure TypeScript.
 				default:
@@ -2248,7 +2276,7 @@ const (
 		case token.SINGLELINECOMMENT, token.MULTILINECOMMENT:
 			break
 		case token.EXCL:
-			if l.Dialect != Javascript {
+			if l.Dialect != Javascript && prevLine == l.tokenLine {
 				switch l.token {
 				case token.RPAREN, token.RBRACK, token.RBRACE, token.PRIVATEIDENTIFIER,
           token.IDENTIFIER, token.NOSUBSTITUTIONTEMPLATE, token.THIS,

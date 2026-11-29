@@ -380,6 +380,8 @@ var parseTests = []struct {
 		`/*no expectations*/ 1;`,
 		`«1<2*4»;`,
 		`«1>2» != true;`,
+		// Unlike in types, '>=' does not close type arguments: these are comparisons (tsc).
+		`x = ««a < b» >= c»; if (««a<b»>=c») {} x = ««f<T»>= 1»;`,
 		`if («1 >= 1» && «1 <= 1» && a instanceof Window) alert('true');`,
 	}},
 	{js.Javascript, js.InExpr, []string{
@@ -1179,6 +1181,36 @@ var parseTests = []struct {
 		`/*no expectations*/ type
 		 .x; type
 		 + 1;`,
+		// tsc ends class member modifiers at a line break before any member name (computed,
+		// private, numeric, generator, or index signature), turning the modifier into a field.
+		`class C {
+		   public«»
+		   [x]() {}
+		   public«»
+		   #x = 1;
+		   public«»
+		   0 = 1;
+		   public«»
+		   *gen() {}
+		   readonly«»
+		   [x: string]: number;
+		 }`,
+		// tsc splits declaration keywords and modifiers across a line break even before as,
+		// satisfies, in, and instanceof (neither as nor satisfies allows a preceding line break).
+		`type«»
+		 as = 1;
+		 type«»
+		 satisfies = 1;
+		 class C {
+		   public«»
+		   as: number;
+		   public«»
+		   satisfies: number;
+		   public«»
+		   in: number;
+		   public«»
+		   instanceof: number;
+		 }`,
 		`interface I { a: B«»
 		   [x: string]: C }`,
 
@@ -1344,6 +1376,25 @@ var parseTests = []struct {
 	{js.Typescript, js.VarDecl, []string{
 		`	var «x = foo»  // <- inserted semicolon
 	    as (Bar)     // <- this is a function call`,
+		// Like as, satisfies does not allow a preceding line break in tsc.
+		`	var «x = foo»
+	    satisfies (Bar)`,
+	}},
+	{js.Typescript, js.Regexp, []string{
+		// tsc lexes '/' as a regex after type declarations ended by ASI, and after unary '!' on a
+		// new line (TS non-null '!' forbids a preceding line break).
+		`type T = number
+		 «/abc/g».test(s)`,
+		`let x: number
+		 «/abc/g».test(s)`,
+		`x
+		 !«/re/g»`,
+	}},
+	{js.Typescript, js.IdentExpr, []string{
+		// In tsc, await is a normal identifier inside namespace and declare global blocks even
+		// within a module.
+		`namespace N { const x = «await»; export const y = «await»; «await» = 1; }`,
+		`declare global { const x = «await»; }`,
 	}},
 	{js.Typescript, js.ImportDecl, []string{
 		`«import type * as Proto from '../protocol';»`,
@@ -1356,6 +1407,8 @@ var parseTests = []struct {
 		`export «type» * from "aa/bb"`,
 		`export «type» {} from "aa/bb"`,
 		`export «type» {A}`,
+		`import { «type» "foo" as bar } from "m";`,
+		`export { «type» "foo" as "bar" } from "m"; export { «type» "foo" } from "m";`,
 	}},
 	{js.Typescript, js.TsCastExpr, []string{
 		`var a = «<string>b»;`,
@@ -1465,6 +1518,9 @@ var parseTests = []struct {
 		`let x: {a: «new(private x : number) => never»};`,
 		`let x: {a: «new<Y extends C>(private x : number) => never»};`,
 		`let x: «abstract new () => HasArea» = Shape;`,
+		// Unlike arrow function expressions, tsc allows a line break before '=>' in constructor types.
+		`type C = «new (x: number)
+		 => void»;`,
 	}},
 	{js.Typescript, js.TsTypeParameters, []string{
 		`function identity«<T>»(arg: T): T {}`,
@@ -1481,10 +1537,16 @@ var parseTests = []struct {
 		`var a = loggingIdentity«<(private abc: number)=> number>» (num)`,
 		`var a = loggingIdentity«<()=>()=>(number)>» (num)`,
 		`var a = loggingIdentity«< <T>(abc: number) => number>» (num)`,
+		// tsc rescans '<<', '>=' and '>>=' as '<'+'<' and '>'+'=' / '>'+'>>' in type contexts.
+		`type Bar = ReturnType«<<T>(x: T) => number>»;`,
+		`let x: A«<B>»= 1; let y: A«<B«<C>»>»= 1;`,
 	}},
 	{js.Typescript, js.NewExpr, []string{
 		// Type arguments without arguments.
 		`x = «new Set<string>»; f(«new Map<K, V>»);`,
+		`const g = «new Foo<string>»`,
+		`const g = «new Foo<string>»
+		 const h = 1`,
 	}},
 	{js.Typescript, js.TsInstantiationExpr, []string{
 		// Type arguments without a call instantiate a generic function.
@@ -1492,6 +1554,14 @@ var parseTests = []struct {
 		`x = «g<T>» || «h<U>»; x = «g<T>» ? 1 : 2; x = { a: «g<T>» };`,
 		`x = «g<T>» as G; x = «g<T>» satisfies G; x = «g<T>» == null;`,
 		`x = «a()<T>»; call(«a<number>», x); const c = «A<boolean>»; «a<b>»?.();`,
+
+		// tsc rescans '/' after type arguments as division (not a regex), and accepts EOF,
+		// non-expression keywords, and compound assignment operators after type arguments.
+		`const g = «f<number>» / 2; const h = «f<Array<number>>» / 2; const k = «f<number>» / 2 / 1;`,
+		`const g = «f<number>»`,
+		`const g = «f<number>»
+		 const h = 1`,
+		`const g = «f<number>» += 1;`,
 
 		// Followed by '<', '>', '+', '-' or the start of an expression, these are comparisons.
 		`/*no expectations*/ x = a < b > c; x = a < b > +c; x = (a < b, c > d);`,
@@ -1505,6 +1575,9 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.ExportDefault, []string{
 		`«export default interface A {}»`,
+		// Unlike standalone "interface\nI {}", tsc parses export default interface across a line break.
+		`«export default interface
+		 I {}»`,
 	}},
 	{js.Typescript, js.TsTypeParameter, []string{
 		`function foo<«T», «Q extends T»>() {}`,
@@ -1533,6 +1606,7 @@ var parseTests = []struct {
 	{js.Typescript, js.TsTypeName, []string{
 		`function foo<T>() : «T» {}`,
 		`var x: «Foo.default»`,
+		`var x: «Bool.false»; var y: «x.void»;`,
 	}},
 	{js.Typescript, js.TsNamespaceName, []string{
 		`function foo<T>() : «M.N».T {}`,
@@ -1543,6 +1617,9 @@ var parseTests = []struct {
 		`function foo<T>() : «(abc,def)=>number» {}`,
 		`function foo<T>() : «(abc:any)=>number» {}`,
 		`function foo<T>() : «(abc?:"abc")=>«()=>any»» {}`,
+		// Unlike arrow function expressions, tsc allows a line break before '=>' in function types.
+		`type F = «(x: number)
+		 => void»;`,
 
 		// parse as type
 		` «(abc?:"abc")=>«()=>any»» /*astype*/ `,
@@ -1798,6 +1875,7 @@ var parseTests = []struct {
 		`«declare var a : int, b : string;»`,
 		`«declare const i;»`,
 		`declare namespace foo { «export const i;» }`,
+		`«declare using x: Disposable;» «declare await using y: AsyncDisposable;»`,
 	}},
 	{js.Typescript, js.TsAmbientBinding, []string{
 		`declare var «a : int», «b : string = "a"», «c = "foo"»;`,
@@ -1906,6 +1984,9 @@ var parseTests = []struct {
 	{js.Typescript, js.TsConditional, []string{
 		// Conditional types are allowed after as and satisfies.
 		`x = a as «T extends U ? A : B»; y = a satisfies «T extends U ? A : B» ? 1 : 2;`,
+		// Outside a conditional's extends clause, when '?' follows "infer U extends X", tsc
+		// parses "(infer U) extends X ? A : B" as a conditional type rather than a constrained infer.
+		`type X<T> = «T extends («infer U extends number ? 1 : 0») ? 1 : 0»;`,
 		`type TypeName<T> =
     «T extends string ? "string" :
     «T extends number ? "number" :
@@ -1928,16 +2009,57 @@ var parseTests = []struct {
 		"var a = «<input value={`test ${index/4|0}`} disabled={foo%10 ? null : true} />»",
 		// Type arguments.
 		`const x = «<GenericComponent<Props> a={10} b="hi"/>»;`, // TS 2.9
+
+		// tsc lexes '<' as JSX after export default, for-of's of, and statements ended by ASI.
+		`export default «<div />»;`,
+		`for (const x of «<div />») {}`,
+		`import "a"
+		 «<div />»`,
+		`type T = number
+		 «<div />»`,
+		`declare function C<T>(p: T): null
+		 «<C />»`,
 	}},
 	{js.TypescriptJsx, js.TsFuncType, []string{
 		// No JSX in types.
 		`x = y as («<C>(x: C) => C»); let z: («<T>() => T»);`,
+	}},
+	{js.TypescriptJsx, js.TsImportType, []string{
+		// In TSX (and JS), '<' after ')' in type position starts type arguments, not JSX (tsc).
+		`type T = «import("a")<number>»;`,
+		`let x: «import("a")<{ a: number }>»;`,
+		`type U = «typeof import("a")<number>»;`,
+		`const f = (x: «import("a")<number>») => 1;`,
+	}},
+	{js.Javascript, js.TsImportType, []string{
+		`type T = «import("a")<number>»;`,
+	}},
+	{js.TypescriptJsx, js.TsCallSignature, []string{
+		// In TSX, '<' after a type member ending in '}', ')', or void (without a semicolon) starts
+		// a generic call signature, not JSX (tsc).
+		`interface I {
+		   a: { b: number }
+		   «<T>(x: T): T»
+		 }`,
+		`interface I {
+		   a: (number)
+		   «<T>(x: T): T»
+		 }`,
+		`interface I {
+		   a: () => void
+		   «<T>(x: T): T»
+		 }`,
 	}},
 	{js.TypescriptJsx, js.TsTypeArguments, []string{
 		`const x = <GenericComponent«<Props, Foo>» a={10} b="hi"/>;`, // TS 2.9
 	}},
 	{js.TypescriptJsx, js.ArrowFunc, []string{
 		`const a = «<T extends object = {}>(opts: Foo<T>) => {}»;`,
+		// In TSX, tsc recognizes generic arrows with const or contextual-keyword type parameters
+		// when disambiguated by a trailing comma or extends clause.
+		`const f = «<const T,>(x: T) => x»;`,
+		`const f = «<const T extends string>(x: T) => x»;`,
+		`const f = «<type,>(x: type) => x»;`,
 	}},
 	{js.TypescriptJsx, js.JSXFragment, []string{
 		`var a = «<>ABC</>»;`,

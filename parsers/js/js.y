@@ -11,6 +11,7 @@
 %start StartOfExtendsTypeRef // no-eoi
 %start StartOfTypeImport // no-eoi
 %start StartOfIs // no-eoi
+%start StartOfInferConditional // no-eoi
 %start StartOfFunctionType // no-eoi
 %start StartOfMappedType // no-eoi
 %start StartOfTupleElementName // no-eoi
@@ -943,60 +944,6 @@ IdentifierReference_NoLet :
 | REM IDENTIFIER
 | YIELD
 | AWAIT
-| ASYNC lookahead_notStartOfArrowFunction
-| AS
-| ASSERT
-| ASSERTS
-| FROM
-| GET
-| OF
-| SET
-| STATIC
-| TARGET
-| OUT
-| IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
-| PRIVATE
-| PROTECTED
-| PUBLIC
-| SATISFIES
-| ANY
-| UNKNOWN
-| BOOLEAN
-| NUMBER
-| STRING
-| SYMBOL
-| BIGINT
-| UNDEFINED
-| NEVER
-| OBJECT
-| ABSTRACT
-| CONSTRUCTOR
-| DECLARE
-| IS
-| MODULE
-| NAMESPACE
-| OVERRIDE
-| REQUIRE
-| TYPE
-| GLOBAL
-| ACCESSOR
-| KEYOF
-| UNIQUE
-| READONLY
-| INFER
-| USING
-| DEFER
-| SOURCE
-;
-
-IdentifierReference_WithDefault :
-  IDENTIFIER
-| REM IDENTIFIER
-| YIELD
-| AWAIT
-| LET
-| DEFAULT
 | ASYNC lookahead_notStartOfArrowFunction
 | AS
 | ASSERT
@@ -3414,38 +3361,82 @@ Arguments_Yield_Await :
 ;
 
 StartOfParametrizedCall :
-  TypeArguments LPAREN
-| TypeArguments NOSUBSTITUTIONTEMPLATE
-| TypeArguments TEMPLATEHEAD
-| TypeArguments RPAREN
-| TypeArguments RBRACK
-| TypeArguments RBRACE
-| TypeArguments COMMA
-| TypeArguments SEMICOLON
-| TypeArguments COLON
-| TypeArguments QUEST
-| TypeArguments ASSIGN
-| TypeArguments ASSIGNASSIGN
-| TypeArguments EXCLASSIGN
-| TypeArguments ASSIGNASSIGNASSIGN
-| TypeArguments EXCLASSIGNASSIGN
-| TypeArguments ANDAND
-| TypeArguments OROR
-| TypeArguments QUESTQUEST
-| TypeArguments AND
-| TypeArguments OR
-| TypeArguments XOR
-| TypeArguments MULT
-| TypeArguments DIV
-| TypeArguments REM
-| TypeArguments MULTMULT
-| TypeArguments LTLT
-| TypeArguments LTASSIGN
-| TypeArguments IN
-| TypeArguments INSTANCEOF
-| TypeArguments AS
-| TypeArguments SATISFIES
-| TypeArguments QUESTDOT
+  ExpressionTypeArguments LPAREN
+| ExpressionTypeArguments NOSUBSTITUTIONTEMPLATE
+| ExpressionTypeArguments TEMPLATEHEAD
+| ExpressionTypeArguments RPAREN
+| ExpressionTypeArguments RBRACK
+| ExpressionTypeArguments RBRACE
+| ExpressionTypeArguments COMMA
+| ExpressionTypeArguments SEMICOLON
+| ExpressionTypeArguments COLON
+| ExpressionTypeArguments QUEST
+| ExpressionTypeArguments ASSIGN
+| ExpressionTypeArguments PLUSASSIGN
+| ExpressionTypeArguments MINUSASSIGN
+| ExpressionTypeArguments MULTASSIGN
+| ExpressionTypeArguments DIVASSIGN
+| ExpressionTypeArguments REMASSIGN
+| ExpressionTypeArguments MULTMULTASSIGN
+| ExpressionTypeArguments LTLTASSIGN
+| ExpressionTypeArguments ANDASSIGN
+| ExpressionTypeArguments XORASSIGN
+| ExpressionTypeArguments ORASSIGN
+| ExpressionTypeArguments ANDANDASSIGN
+| ExpressionTypeArguments ORORASSIGN
+| ExpressionTypeArguments QUESTQUESTASSIGN
+| ExpressionTypeArguments ASSIGNASSIGN
+| ExpressionTypeArguments EXCLASSIGN
+| ExpressionTypeArguments ASSIGNASSIGNASSIGN
+| ExpressionTypeArguments EXCLASSIGNASSIGN
+| ExpressionTypeArguments ANDAND
+| ExpressionTypeArguments OROR
+| ExpressionTypeArguments QUESTQUEST
+| ExpressionTypeArguments AND
+| ExpressionTypeArguments OR
+| ExpressionTypeArguments XOR
+| ExpressionTypeArguments MULT
+| ExpressionTypeArguments DIV
+| ExpressionTypeArguments REM
+| ExpressionTypeArguments MULTMULT
+| ExpressionTypeArguments LTLT
+| ExpressionTypeArguments LTASSIGN
+| ExpressionTypeArguments IN
+| ExpressionTypeArguments INSTANCEOF
+| ExpressionTypeArguments AS
+| ExpressionTypeArguments SATISFIES
+| ExpressionTypeArguments QUESTDOT
+| ExpressionTypeArguments EOI
+| ExpressionTypeArguments CONST
+| ExpressionTypeArguments VAR
+| ExpressionTypeArguments IF
+| ExpressionTypeArguments FOR
+| ExpressionTypeArguments WHILE
+| ExpressionTypeArguments DO
+| ExpressionTypeArguments SWITCH
+| ExpressionTypeArguments TRY
+| ExpressionTypeArguments CATCH
+| ExpressionTypeArguments FINALLY
+| ExpressionTypeArguments RETURN
+| ExpressionTypeArguments BREAK
+| ExpressionTypeArguments CONTINUE
+| ExpressionTypeArguments THROW
+| ExpressionTypeArguments DEBUGGER
+| ExpressionTypeArguments WITH
+| ExpressionTypeArguments CASE
+| ExpressionTypeArguments DEFAULT
+| ExpressionTypeArguments ELSE
+| ExpressionTypeArguments EXPORT
+| ExpressionTypeArguments ENUM
+;
+
+ExpressionTypeArguments :
+  LT Type_list_Comma_separated /*.typeArgumentsEnd*/ GT
+;
+
+Type_list_Comma_separated :
+  Type_list_Comma_separated COMMA Type
+| Type
 ;
 
 ImportArguments :
@@ -4486,7 +4477,7 @@ BinaryExpression :
 | BinaryExpression INSTANCEOF BinaryExpression
 | BinaryExpression /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression /*.noLineBreak*/ AS CONST
-| BinaryExpression SATISFIES Type_NoQuest
+| BinaryExpression /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression ASSIGNASSIGN BinaryExpression
 | BinaryExpression EXCLASSIGN BinaryExpression
 | BinaryExpression ASSIGNASSIGNASSIGN BinaryExpression
@@ -4517,7 +4508,7 @@ BinaryExpression_Await :
 | BinaryExpression_Await INSTANCEOF BinaryExpression_Await
 | BinaryExpression_Await /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_Await /*.noLineBreak*/ AS CONST
-| BinaryExpression_Await SATISFIES Type_NoQuest
+| BinaryExpression_Await /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_Await ASSIGNASSIGN BinaryExpression_Await
 | BinaryExpression_Await EXCLASSIGN BinaryExpression_Await
 | BinaryExpression_Await ASSIGNASSIGNASSIGN BinaryExpression_Await
@@ -4576,7 +4567,7 @@ BinaryExpression_Await_NoLet :
 | BinaryExpression_Await_NoLet INSTANCEOF BinaryExpression_Await
 | BinaryExpression_Await_NoLet /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_Await_NoLet /*.noLineBreak*/ AS CONST
-| BinaryExpression_Await_NoLet SATISFIES Type_NoQuest
+| BinaryExpression_Await_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_Await_NoLet ASSIGNASSIGN BinaryExpression_Await
 | BinaryExpression_Await_NoLet EXCLASSIGN BinaryExpression_Await
 | BinaryExpression_Await_NoLet ASSIGNASSIGNASSIGN BinaryExpression_Await
@@ -4607,7 +4598,7 @@ BinaryExpression_Await_NoObjLiteral :
 | BinaryExpression_Await_NoObjLiteral INSTANCEOF BinaryExpression_Await
 | BinaryExpression_Await_NoObjLiteral /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_Await_NoObjLiteral /*.noLineBreak*/ AS CONST
-| BinaryExpression_Await_NoObjLiteral SATISFIES Type_NoQuest
+| BinaryExpression_Await_NoObjLiteral /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_Await_NoObjLiteral ASSIGNASSIGN BinaryExpression_Await
 | BinaryExpression_Await_NoObjLiteral EXCLASSIGN BinaryExpression_Await
 | BinaryExpression_Await_NoObjLiteral ASSIGNASSIGNASSIGN BinaryExpression_Await
@@ -4640,7 +4631,7 @@ BinaryExpression_In :
 | ClassPrivateRef IN BinaryExpression_In
 | BinaryExpression_In /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In /*.noLineBreak*/ AS CONST
-| BinaryExpression_In SATISFIES Type_NoQuest
+| BinaryExpression_In /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In ASSIGNASSIGN BinaryExpression_In
 | BinaryExpression_In EXCLASSIGN BinaryExpression_In
 | BinaryExpression_In ASSIGNASSIGNASSIGN BinaryExpression_In
@@ -4673,7 +4664,7 @@ BinaryExpression_In_Await :
 | ClassPrivateRef IN BinaryExpression_In_Await
 | BinaryExpression_In_Await /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Await /*.noLineBreak*/ AS CONST
-| BinaryExpression_In_Await SATISFIES Type_NoQuest
+| BinaryExpression_In_Await /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In_Await ASSIGNASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await EXCLASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await ASSIGNASSIGNASSIGN BinaryExpression_In_Await
@@ -4706,7 +4697,7 @@ BinaryExpression_In_Await_NoFuncClass :
 | ClassPrivateRef IN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoFuncClass /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Await_NoFuncClass /*.noLineBreak*/ AS CONST
-| BinaryExpression_In_Await_NoFuncClass SATISFIES Type_NoQuest
+| BinaryExpression_In_Await_NoFuncClass /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In_Await_NoFuncClass ASSIGNASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoFuncClass EXCLASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoFuncClass ASSIGNASSIGNASSIGN BinaryExpression_In_Await
@@ -4769,7 +4760,7 @@ BinaryExpression_In_Await_NoObjLiteral :
 | ClassPrivateRef IN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoObjLiteral /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Await_NoObjLiteral /*.noLineBreak*/ AS CONST
-| BinaryExpression_In_Await_NoObjLiteral SATISFIES Type_NoQuest
+| BinaryExpression_In_Await_NoObjLiteral /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In_Await_NoObjLiteral ASSIGNASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoObjLiteral EXCLASSIGN BinaryExpression_In_Await
 | BinaryExpression_In_Await_NoObjLiteral ASSIGNASSIGNASSIGN BinaryExpression_In_Await
@@ -4802,7 +4793,7 @@ BinaryExpression_In_NoFuncClass :
 | ClassPrivateRef IN BinaryExpression_In
 | BinaryExpression_In_NoFuncClass /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_NoFuncClass /*.noLineBreak*/ AS CONST
-| BinaryExpression_In_NoFuncClass SATISFIES Type_NoQuest
+| BinaryExpression_In_NoFuncClass /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In_NoFuncClass ASSIGNASSIGN BinaryExpression_In
 | BinaryExpression_In_NoFuncClass EXCLASSIGN BinaryExpression_In
 | BinaryExpression_In_NoFuncClass ASSIGNASSIGNASSIGN BinaryExpression_In
@@ -4865,7 +4856,7 @@ BinaryExpression_In_NoObjLiteral :
 | ClassPrivateRef IN BinaryExpression_In
 | BinaryExpression_In_NoObjLiteral /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_NoObjLiteral /*.noLineBreak*/ AS CONST
-| BinaryExpression_In_NoObjLiteral SATISFIES Type_NoQuest
+| BinaryExpression_In_NoObjLiteral /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In_NoObjLiteral ASSIGNASSIGN BinaryExpression_In
 | BinaryExpression_In_NoObjLiteral EXCLASSIGN BinaryExpression_In
 | BinaryExpression_In_NoObjLiteral ASSIGNASSIGNASSIGN BinaryExpression_In
@@ -4898,7 +4889,7 @@ BinaryExpression_In_Yield :
 | ClassPrivateRef IN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Yield /*.noLineBreak*/ AS CONST
-| BinaryExpression_In_Yield SATISFIES Type_NoQuest
+| BinaryExpression_In_Yield /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In_Yield ASSIGNASSIGN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield EXCLASSIGN BinaryExpression_In_Yield
 | BinaryExpression_In_Yield ASSIGNASSIGNASSIGN BinaryExpression_In_Yield
@@ -4931,7 +4922,7 @@ BinaryExpression_In_Yield_Await :
 | ClassPrivateRef IN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_In_Yield_Await /*.noLineBreak*/ AS CONST
-| BinaryExpression_In_Yield_Await SATISFIES Type_NoQuest
+| BinaryExpression_In_Yield_Await /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_In_Yield_Await ASSIGNASSIGN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await EXCLASSIGN BinaryExpression_In_Yield_Await
 | BinaryExpression_In_Yield_Await ASSIGNASSIGNASSIGN BinaryExpression_In_Yield_Await
@@ -5050,7 +5041,7 @@ BinaryExpression_NoLet :
 | BinaryExpression_NoLet INSTANCEOF BinaryExpression
 | BinaryExpression_NoLet /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_NoLet /*.noLineBreak*/ AS CONST
-| BinaryExpression_NoLet SATISFIES Type_NoQuest
+| BinaryExpression_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_NoLet ASSIGNASSIGN BinaryExpression
 | BinaryExpression_NoLet EXCLASSIGN BinaryExpression
 | BinaryExpression_NoLet ASSIGNASSIGNASSIGN BinaryExpression
@@ -5081,7 +5072,7 @@ BinaryExpression_NoObjLiteral :
 | BinaryExpression_NoObjLiteral INSTANCEOF BinaryExpression
 | BinaryExpression_NoObjLiteral /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_NoObjLiteral /*.noLineBreak*/ AS CONST
-| BinaryExpression_NoObjLiteral SATISFIES Type_NoQuest
+| BinaryExpression_NoObjLiteral /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_NoObjLiteral ASSIGNASSIGN BinaryExpression
 | BinaryExpression_NoObjLiteral EXCLASSIGN BinaryExpression
 | BinaryExpression_NoObjLiteral ASSIGNASSIGNASSIGN BinaryExpression
@@ -5112,7 +5103,7 @@ BinaryExpression_Yield :
 | BinaryExpression_Yield INSTANCEOF BinaryExpression_Yield
 | BinaryExpression_Yield /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_Yield /*.noLineBreak*/ AS CONST
-| BinaryExpression_Yield SATISFIES Type_NoQuest
+| BinaryExpression_Yield /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_Yield ASSIGNASSIGN BinaryExpression_Yield
 | BinaryExpression_Yield EXCLASSIGN BinaryExpression_Yield
 | BinaryExpression_Yield ASSIGNASSIGNASSIGN BinaryExpression_Yield
@@ -5143,7 +5134,7 @@ BinaryExpression_Yield_Await :
 | BinaryExpression_Yield_Await INSTANCEOF BinaryExpression_Yield_Await
 | BinaryExpression_Yield_Await /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_Yield_Await /*.noLineBreak*/ AS CONST
-| BinaryExpression_Yield_Await SATISFIES Type_NoQuest
+| BinaryExpression_Yield_Await /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_Yield_Await ASSIGNASSIGN BinaryExpression_Yield_Await
 | BinaryExpression_Yield_Await EXCLASSIGN BinaryExpression_Yield_Await
 | BinaryExpression_Yield_Await ASSIGNASSIGNASSIGN BinaryExpression_Yield_Await
@@ -5202,7 +5193,7 @@ BinaryExpression_Yield_Await_NoLet :
 | BinaryExpression_Yield_Await_NoLet INSTANCEOF BinaryExpression_Yield_Await
 | BinaryExpression_Yield_Await_NoLet /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_Yield_Await_NoLet /*.noLineBreak*/ AS CONST
-| BinaryExpression_Yield_Await_NoLet SATISFIES Type_NoQuest
+| BinaryExpression_Yield_Await_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_Yield_Await_NoLet ASSIGNASSIGN BinaryExpression_Yield_Await
 | BinaryExpression_Yield_Await_NoLet EXCLASSIGN BinaryExpression_Yield_Await
 | BinaryExpression_Yield_Await_NoLet ASSIGNASSIGNASSIGN BinaryExpression_Yield_Await
@@ -5261,7 +5252,7 @@ BinaryExpression_Yield_NoLet :
 | BinaryExpression_Yield_NoLet INSTANCEOF BinaryExpression_Yield
 | BinaryExpression_Yield_NoLet /*.noLineBreak*/ AS Type_NoQuest
 | BinaryExpression_Yield_NoLet /*.noLineBreak*/ AS CONST
-| BinaryExpression_Yield_NoLet SATISFIES Type_NoQuest
+| BinaryExpression_Yield_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
 | BinaryExpression_Yield_NoLet ASSIGNASSIGN BinaryExpression_Yield
 | BinaryExpression_Yield_NoLet EXCLASSIGN BinaryExpression_Yield
 | BinaryExpression_Yield_NoLet ASSIGNASSIGNASSIGN BinaryExpression_Yield
@@ -7748,7 +7739,7 @@ ClassStaticBlockBody :
 ;
 
 Module :
-  ModuleBodyopt
+  ModuleBodyopt_Await
 ;
 
 Script :
@@ -7769,15 +7760,31 @@ ModuleBody :
   ModuleItemList
 ;
 
+ModuleBody_Await :
+  ModuleItemList_Await
+;
+
 ModuleItemList :
   ModuleItem
 | ModuleItemList ModuleItem
+;
+
+ModuleItemList_Await :
+  ModuleItem_Await
+| ModuleItemList_Await ModuleItem_Await
 ;
 
 ModuleItem :
   ImportDeclaration
 | ImportRequireDeclaration
 | ExportDeclaration
+| StatementListItem
+;
+
+ModuleItem_Await :
+  ImportDeclaration
+| ImportRequireDeclaration
+| ExportDeclaration_Await
 | StatementListItem_Await
 ;
 
@@ -7893,6 +7900,7 @@ NamedImport :
   TYPE IdentifierNameRef
 | IdentifierNameRef
 | IdentifierNameRef_WithoutType AS ImportedBinding
+| TYPE STRINGLITERAL AS ImportedBinding
 | STRINGLITERAL AS ImportedBinding
 | TYPE IdentifierNameRef AS ImportedBinding
 | TYPE AS ImportedBinding
@@ -7930,6 +7938,33 @@ ExportDeclaration :
 | EXPORT ExportClause FromClause SEMICOLON
 | EXPORT TYPE ExportClause SEMICOLON
 | EXPORT ExportClause SEMICOLON
+| EXPORT VariableStatement
+| Modifiers EXPORT Declaration
+| EXPORT Declaration
+| EXPORT DEFAULT HoistableDeclaration
+| Modifiers EXPORT DEFAULT ClassDeclaration
+| EXPORT DEFAULT ClassDeclaration
+| EXPORT DEFAULT DefaultInterface
+| EXPORT DEFAULT AssignmentExpression_In_NoFuncClass SEMICOLON
+| EXPORT ASSIGN AssignmentExpression_In_NoFuncClass SEMICOLON
+| EXPORT AS NAMESPACE BindingIdentifier SEMICOLON
+;
+
+ExportDeclaration_Await :
+  EXPORT TYPE MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT TYPE MULT AS ModuleExportName FromClause SEMICOLON
+| EXPORT TYPE MULT FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT TYPE MULT FromClause SEMICOLON
+| EXPORT MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT MULT AS ModuleExportName FromClause SEMICOLON
+| EXPORT MULT FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT MULT FromClause SEMICOLON
+| EXPORT TYPE ExportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT TYPE ExportClause FromClause SEMICOLON
+| EXPORT ExportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT ExportClause FromClause SEMICOLON
+| EXPORT TYPE ExportClause SEMICOLON
+| EXPORT ExportClause SEMICOLON
 | EXPORT VariableStatement_Await
 | Modifiers_Await EXPORT Declaration_Await
 | EXPORT Declaration_Await
@@ -7943,7 +7978,8 @@ ExportDeclaration :
 ;
 
 DefaultInterface :
-  InterfaceDeclaration
+  INTERFACE BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
+| INTERFACE BindingIdentifier TypeParametersopt ObjectType
 ;
 
 ExportClause :
@@ -7963,6 +7999,8 @@ ExportElement :
 | IdentifierNameRef_WithoutType AS ModuleExportName
 | TYPE IdentifierNameRef AS ModuleExportName
 | TYPE AS ModuleExportName
+| TYPE STRINGLITERAL AS ModuleExportName
+| TYPE STRINGLITERAL
 | STRINGLITERAL AS ModuleExportName
 | STRINGLITERAL
 | ERROR
@@ -8275,7 +8313,7 @@ Type_NoQuest :
 ;
 
 Type_NoQuest_NoConditional :
-  UnionOrIntersectionOrPrimaryType_NoQuest %prec RESOLVESHIFT
+  UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional %prec RESOLVESHIFT
 | FunctionType_NoQuest
 | ConstructorType_NoQuest
 | TypePredicate_NoQuest
@@ -8352,11 +8390,6 @@ TypeArguments :
   LT Type_list_Comma_separated GT
 ;
 
-Type_list_Comma_separated :
-  Type_list_Comma_separated COMMA Type
-| Type
-;
-
 UnionOrIntersectionOrPrimaryType :
   UnionOrIntersectionOrPrimaryType OR IntersectionOrPrimaryType
 | OR IntersectionOrPrimaryType
@@ -8367,6 +8400,12 @@ UnionOrIntersectionOrPrimaryType_NoQuest :
   UnionOrIntersectionOrPrimaryType_NoQuest OR IntersectionOrPrimaryType_NoQuest
 | OR IntersectionOrPrimaryType_NoQuest
 | IntersectionOrPrimaryType_NoQuest %prec RESOLVESHIFT
+;
+
+UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional :
+  UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional OR IntersectionOrPrimaryType_NoQuest_NoConditional
+| OR IntersectionOrPrimaryType_NoQuest_NoConditional
+| IntersectionOrPrimaryType_NoQuest_NoConditional %prec RESOLVESHIFT
 ;
 
 IntersectionOrPrimaryType :
@@ -8381,13 +8420,20 @@ IntersectionOrPrimaryType_NoQuest :
 | TypeOperator_NoQuest
 ;
 
+IntersectionOrPrimaryType_NoQuest_NoConditional :
+  IntersectionOrPrimaryType_NoQuest_NoConditional AND TypeOperator_NoQuest_NoConditional
+| AND TypeOperator_NoQuest_NoConditional
+| TypeOperator_NoQuest_NoConditional
+;
+
 TypeOperator :
   PrimaryType
 | KEYOF TypeOperator
 | UNIQUE TypeOperator
 | READONLY TypeOperator
-| INFER IdentifierName %prec RESOLVESHIFT
-| INFER IdentifierName InferConstraint
+| INFER IdentifierName lookahead_StartOfInferConditional
+| INFER IdentifierName lookahead_notStartOfInferConditional %prec RESOLVESHIFT
+| INFER IdentifierName lookahead_notStartOfInferConditional InferConstraint
 ;
 
 TypeOperator_NoQuest :
@@ -8395,12 +8441,36 @@ TypeOperator_NoQuest :
 | KEYOF TypeOperator_NoQuest
 | UNIQUE TypeOperator_NoQuest
 | READONLY TypeOperator_NoQuest
+| INFER IdentifierName lookahead_StartOfInferConditional
+| INFER IdentifierName lookahead_notStartOfInferConditional %prec RESOLVESHIFT
+| INFER IdentifierName lookahead_notStartOfInferConditional InferConstraint
+;
+
+TypeOperator_NoQuest_NoConditional :
+  PrimaryType_NoQuest
+| KEYOF TypeOperator_NoQuest_NoConditional
+| UNIQUE TypeOperator_NoQuest_NoConditional
+| READONLY TypeOperator_NoQuest_NoConditional
 | INFER IdentifierName %prec RESOLVESHIFT
 | INFER IdentifierName InferConstraint
 ;
 
+// lookahead: StartOfInferConditional
+lookahead_StartOfInferConditional :
+  %empty
+;
+
+// lookahead: !StartOfInferConditional
+lookahead_notStartOfInferConditional :
+  %empty
+;
+
 InferConstraint :
   EXTENDS Type_NoQuest_NoConditional
+;
+
+StartOfInferConditional :
+  EXTENDS Type_NoQuest_NoConditional QUEST
 ;
 
 PrimaryType :
@@ -8476,12 +8546,12 @@ TypeReference :
 
 TypeName :
   IdentifierReference_WithoutPredefinedTypes
-| NamespaceName DOT IdentifierReference_WithDefault
+| NamespaceName DOT IdentifierNameRef
 ;
 
 NamespaceName :
   IdentifierReference
-| NamespaceName DOT IdentifierReference_WithDefault
+| NamespaceName DOT IdentifierNameRef
 ;
 
 ObjectType :
@@ -9097,6 +9167,8 @@ AmbientVariableDeclaration :
   VAR AmbientBindingList SEMICOLON
 | LET AmbientBindingList SEMICOLON
 | CONST AmbientBindingList SEMICOLON
+| UsingKeyword AmbientBindingList SEMICOLON
+| AwaitUsingKeyword AmbientBindingList SEMICOLON
 ;
 
 AmbientBindingList :
@@ -9342,6 +9414,11 @@ TypeParametersopt :
 
 ModuleBodyopt :
   ModuleBody
+| %empty
+;
+
+ModuleBodyopt_Await :
+  ModuleBody_Await
 | %empty
 ;
 

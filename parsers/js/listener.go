@@ -94,7 +94,7 @@ const (
 	ImportDecl       // ImportPhase? TsTypeOnly? NameIdent? NameSpaceImport? NamedImports? ModuleSpec AssertClause?
 	ImportMeta       // ReferenceIdent
 	ImportPhase
-	ImportSpec     // Literal? TsTypeOnly? ReferenceIdent? NameIdent
+	ImportSpec     // TsTypeOnly? Literal? ReferenceIdent? NameIdent
 	InExpr         // left=Expr right=Expr
 	IndexAccess    // expr=Expr index=Expr
 	Initializer    // Expr
@@ -184,7 +184,7 @@ const (
 	TsAmbientModule      // Literal? (NameIdent)* (TsAmbientElement)*
 	TsAmbientNamespace   // (NameIdent)+ (TsAmbientElement)*
 	TsAmbientTypeAlias   // TsTypeAliasDecl
-	TsAmbientVar         // Const? Let? Var? (TsAmbientBinding)+
+	TsAmbientVar         // AwaitUsing? Const? Let? Using? Var? (TsAmbientBinding)+
 	TsArrayType          // TsType
 	TsAsConstExpr        // left=Expr TsConst
 	TsAsExpr             // left=Expr TsType

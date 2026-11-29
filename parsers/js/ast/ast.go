@@ -2450,14 +2450,14 @@ type ImportSpec struct {
 	*Node
 }
 
-func (n ImportSpec) Literal() (Literal, bool) {
-	child := n.Child(selector.Literal)
-	return Literal{child}, child.IsValid()
-}
-
 func (n ImportSpec) TsTypeOnly() (TsTypeOnly, bool) {
 	child := n.Child(selector.TsTypeOnly)
 	return TsTypeOnly{child}, child.IsValid()
+}
+
+func (n ImportSpec) Literal() (Literal, bool) {
+	child := n.Child(selector.Literal)
+	return Literal{child}, child.IsValid()
 }
 
 func (n ImportSpec) ReferenceIdent() (ReferenceIdent, bool) {
@@ -3684,6 +3684,11 @@ type TsAmbientVar struct {
 	*Node
 }
 
+func (n TsAmbientVar) AwaitUsing() (AwaitUsing, bool) {
+	child := n.Child(selector.AwaitUsing)
+	return AwaitUsing{child}, child.IsValid()
+}
+
 func (n TsAmbientVar) Const() (Const, bool) {
 	child := n.Child(selector.Const)
 	return Const{child}, child.IsValid()
@@ -3692,6 +3697,11 @@ func (n TsAmbientVar) Const() (Const, bool) {
 func (n TsAmbientVar) Let() (Let, bool) {
 	child := n.Child(selector.Let)
 	return Let{child}, child.IsValid()
+}
+
+func (n TsAmbientVar) Using() (Using, bool) {
+	child := n.Child(selector.Using)
+	return Using{child}, child.IsValid()
 }
 
 func (n TsAmbientVar) Var() (Var, bool) {

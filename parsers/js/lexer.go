@@ -675,11 +675,23 @@ restart:
 				case TypescriptJsx:
 					copy := l.Copy()
 					copy.Dialect = Typescript
-					if copy.Next() == token.IDENTIFIER {
+					nextTok := func() token.Type {
+						for {
+							t := copy.Next()
+							if t != token.SINGLELINECOMMENT && t != token.MULTILINECOMMENT {
+								return t
+							}
+						}
+					}
+					first := nextTok()
+					if first == token.CONST {
+						first = nextTok()
+					}
+					if first == token.IDENTIFIER || (first >= keywordStart && first < keywordEnd) {
 						var isArrowFunc bool
-						switch copy.Next() {
+						switch nextTok() {
 						case token.EXTENDS:
-							fourth := copy.Next()
+							fourth := nextTok()
 							isArrowFunc = fourth != token.ASSIGN && fourth != token.GT
 						case token.COMMA, token.ASSIGN:
 							isArrowFunc = true
@@ -714,7 +726,7 @@ restart:
 		case token.SINGLELINECOMMENT, token.MULTILINECOMMENT:
 			break
 		case token.EXCL:
-			if l.Dialect != Javascript {
+			if l.Dialect != Javascript && prevLine == l.tokenLine {
 				switch l.token {
 				case token.RPAREN, token.RBRACK, token.RBRACE, token.PRIVATEIDENTIFIER,
 					token.IDENTIFIER, token.NOSUBSTITUTIONTEMPLATE, token.THIS,
