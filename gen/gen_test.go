@@ -22,6 +22,7 @@ var grammars = []struct {
 	{"../parsers/js/js.tm", ""},
 	{"../testing/rust/json/json.tm", "src"},
 	{"../testing/rust/calc/calc.tm", "src"},
+	{"../testing/rust/rust/rust.tm", "src"},
 }
 
 type mapWriter struct {

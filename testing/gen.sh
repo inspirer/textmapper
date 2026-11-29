@@ -12,3 +12,5 @@ go run ../cmd/textmapper generate -o ts/json/ ts/json/json.tm
 # Rust
 go run ../cmd/textmapper generate -o rust/json/src/ rust/json/json.tm
 go run ../cmd/textmapper generate -o rust/calc/src/ rust/calc/calc.tm
+go run ../cmd/textmapper generate -o rust/rust/src/ rust/rust/rust.tm
+go run ./rust/rust/gentests

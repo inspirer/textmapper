@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["markup", "json", "calc"]
+members = ["markup", "json", "calc", "rust"]
 
 [workspace.package]
 edition = "2024"
