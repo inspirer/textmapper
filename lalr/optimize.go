@@ -622,6 +622,17 @@ func (a *allocator) place(pairs []pair) int {
 	}
 
 	base := a.search(min, start, plan)
+	if a.usedBase.get(a.delta + base) {
+		// A line that fits nowhere goes to the end of the table, where every slot is free, but
+		// its base can still belong to a line whose positions all come before its first one.
+		// Two lines must never share a base: a lookup in either would find the entries of the
+		// other. The next free base is at most a.size, as every used base is smaller.
+		for a.usedBase.get(a.delta + base) {
+			base++
+		}
+		a.taken.grow(base + max + 1 + 64)
+		a.usedBase.grow(a.delta + base + 1 + 64)
+	}
 	a.shapes[shKey] = shapeEntry{pairs: pairs, nextStart: base + min + 1, plan: plan}
 
 	a.taken.setPairs(base, pairs)

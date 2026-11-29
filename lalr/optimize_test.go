@@ -134,8 +134,8 @@ func packReference(input []line) (indices, table, check []int) {
 			}
 		}
 
-		base := size - min
-		for cand := 0; cand < size; cand++ {
+		base, found := 0, false
+		for cand := 0; cand < size && !found; cand++ {
 			b := cand - min
 			if usedBase[delta+b] {
 				continue
@@ -148,8 +148,14 @@ func packReference(input []line) (indices, table, check []int) {
 				}
 			}
 			if ok {
-				base = b
-				break
+				base, found = b, true
+			}
+		}
+		if !found {
+			// Every slot at the end of the table is free, but the base must be unused too.
+			base = size - min
+			for usedBase[delta+base] {
+				base++
 			}
 		}
 		for _, p := range ps {
@@ -278,6 +284,56 @@ func TestOptimizeShiftDefaultTieBreaking(t *testing.T) {
 			}
 			if got != want {
 				t.Errorf("action(%d, %d) = %d, want %d", state, term, got, want)
+			}
+		}
+	}
+}
+
+// TestPackKeepsLinesApart checks the property that table lookups rely on: looking up a position
+// at the base of a line finds the line's own value where it has one and nothing elsewhere.
+func TestPackKeepsLinesApart(t *testing.T) {
+	const span = 40
+	cases := [][]line{
+		// The second line fits nowhere, so it goes to the end of the table, where its base would
+		// be the base of the first line.
+		{{[]pair{{0, 1}}}, {[]pair{{1, 2}}}},
+	}
+	// Many short lines fill the table, so that lines often fit nowhere.
+	rng := rand.New(rand.NewSource(7))
+	for range 500 {
+		var lines []line
+		for range 1 + rng.Intn(100) {
+			var positions []int
+			for range 1 + rng.Intn(3) {
+				positions = append(positions, rng.Intn(span))
+			}
+			slices.Sort(positions)
+			positions = slices.Compact(positions)
+			ps := make([]pair, len(positions))
+			for i, p := range positions {
+				ps[i] = pair{pos: int32(p), val: int32(rng.Intn(5))}
+			}
+			lines = append(lines, line{ps})
+		}
+		cases = append(cases, lines)
+	}
+
+	for i, lines := range cases {
+		indices, table, check := pack(lines)
+		for j, l := range lines {
+			for pos := range span {
+				want, has := 0, false
+				for _, p := range l.pairs {
+					if int(p.pos) == pos {
+						want, has = int(p.val), true
+					}
+				}
+				at := indices[j] + pos
+				found := at >= 0 && at < len(table) && check[at] == pos
+				if found != has || found && table[at] != want {
+					t.Fatalf("case %d, line %d %v at base %d: lookup of %d found=%v, want %v (value %d)",
+						i, j, l.pairs, indices[j], pos, found, has, want)
+				}
 			}
 		}
 	}
