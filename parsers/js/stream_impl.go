@@ -25,7 +25,22 @@ func (s *TokenStream) next(stack []stackEntry, endState int16) symbol {
 	lastToken := s.lastToken
 	lastEnd := s.lastEnd
 restart:
+	lexState, lexStack := s.lexer.State, len(s.lexer.Stack)
 	tok := s.lexer.Next()
+	if endState != -1 && lexState <= StateTemplateExprDiv && s.ambiguous(tok, lastToken) {
+		// The lexer guesses from the previous token alone whether an operator or an operand
+		// comes next, that is whether a slash starts a regular expression and whether '<'
+		// starts a JSX element. After ')', '}', await and yield, both are possible: the
+		// parser knows.
+		_, wantOperator := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DIV), endState)
+		if wantOperator != (lexState&1 == 1) {
+			s.lexer.rewind(s.lexer.tokenOffset)
+			s.lexer.State = lexState ^ 1
+			s.lexer.Stack = s.lexer.Stack[:lexStack]
+			s.lexer.token = lastToken
+			tok = s.lexer.Next()
+		}
+	}
 	switch tok {
 	case token.MULTILINECOMMENT, token.SINGLELINECOMMENT, token.INVALID_TOKEN:
 		start, end := s.lexer.Pos()
@@ -50,6 +65,11 @@ restart:
 	line := s.lexer.Line()
 
 	newLine := line != s.lastLine
+	if !newLine && start > lastEnd {
+		// Lines are counted by '\n' only; CR, LS and PS (on their own, or in comments) also
+		// separate lines for semicolon insertion.
+		newLine = hasLineTerminator(s.lexer.source[lastEnd:start])
+	}
 	s.lastToken = tok
 	s.lastEnd = end
 	s.lastLine = line
@@ -78,7 +98,9 @@ restart:
 		restricted := tok == token.ASSIGNGT
 		switch lastToken {
 		case token.CONTINUE, token.BREAK, token.RETURN, token.THROW:
-			restricted = true
+			// Only a token that could start the label or the operand is restricted:
+			// "return\n;" is a single return statement.
+			restricted = tok != token.SEMICOLON
 		case token.YIELD:
 			// No reduce actions are expected, so we can take a shortcut and check
 			// the current state.
@@ -147,4 +169,39 @@ func (s *TokenStream) insertSC(next symbol, state int16, offset int) symbol {
 	ret := symbol{int32(token.SEMICOLON), offset, offset}
 	s.listener(InsertedSemicolon, offset, offset)
 	return ret
+}
+
+// ambiguous reports whether tok follows a token after which both an operator and an operand
+// can come, and the lexer would scan it differently in each case.
+func (s *TokenStream) ambiguous(tok, lastToken token.Type) bool {
+	switch lastToken {
+	case token.RPAREN, token.RBRACE, token.AWAIT, token.YIELD:
+	default:
+		return false
+	}
+	switch tok {
+	case token.DIV, token.DIVASSIGN, token.REGULAREXPRESSIONLITERAL:
+		return true
+	case token.LT:
+		return s.lexer.Dialect != Typescript
+	case token.INVALID_TOKEN:
+		start, _ := s.lexer.Pos()
+		return s.lexer.source[start] == '/'
+	}
+	return false
+}
+
+// hasLineTerminator reports whether s contains CR, LS (U+2028) or PS (U+2029).
+func hasLineTerminator(s string) bool {
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\r':
+			return true
+		case 0xe2: // LS and PS are e2 80 a8 and e2 80 a9 in UTF-8.
+			if i+2 < len(s) && s[i+1] == 0x80 && (s[i+2] == 0xa8 || s[i+2] == 0xa9) {
+				return true
+			}
+		}
+	}
+	return false
 }

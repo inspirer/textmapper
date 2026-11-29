@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/inspirer/textmapper/parsers/js"
-	"github.com/inspirer/textmapper/parsers/js/token"
 	"github.com/inspirer/textmapper/parsers/parsertest"
 )
 
@@ -120,6 +119,15 @@ var parseTests = []struct {
 		`1 / ++«/^[a-z]+\//ii».lastIndex`,
 		`var a = «/abc/g», b = («/abc/g»)`,
 		`var a = {regexp: «/abc/g»}`,
+
+		// After ')', '}', await and yield, a slash starts a regular expression only where an
+		// operand is expected.
+		`if (a) «/re/».test(b)`,
+		`{} «/re/g».test(b)`,
+		`await «/x.y/g»;`,
+		`function* g() { yield «/re/»; }`,
+		`/*no expectations*/ x = {} / a / g; x = function() {} / 2 / 1; x = (a) / 2 / 1;`,
+		`/*no expectations*/ /*asscript*/ await / 2 / 1;`,
 	}},
 	{js.Javascript, js.Parenthesized, []string{
 		`c = «(1+2)»;`,
@@ -327,6 +335,9 @@ var parseTests = []struct {
 		`«1>>>1» < 3;`,
 	}},
 	{js.Javascript, js.RelationalExpr, []string{
+		// After ')' and '}', '<' is an operator where the parser expects one, and starts a JSX
+		// element elsewhere.
+		`if («{valueOf: 1} < 1» !== true) {} x = («(a) < b»);`,
 		`/*no expectations*/ 1;`,
 		`«1<2*4»;`,
 		`«1>2» != true;`,
@@ -1039,6 +1050,9 @@ var parseTests = []struct {
 		`if (a > b)
      §else c = d«»`, /* recovers */
 
+		/* CR, LS and PS separate lines too, also in comments */
+		"a«»\r b«» /*\u2028*/ c«» //\u2029 d«»\r\n e«»",
+
 		/* Can parse without a semicolon */
 		`a = b + c   /* not here */
      (d + e).print()«»`,
@@ -1073,6 +1087,12 @@ var parseTests = []struct {
 		` function a(){ return«»
                     a + b«»
       a«»}`,
+		/* a semicolon after the line break completes the statement */
+		`/*no expectations*/ function a(){ return
+		    ; }`,
+		`/*no expectations*/ for(;;) { if (a) continue
+		    ; else break
+		    ; }`,
 
 		/* restricted productions: ContinueStatement */
 		`continue A«»`,
@@ -1093,6 +1113,7 @@ var parseTests = []struct {
 
 	// JSX
 	{js.Javascript, js.JSXElement, []string{
+		`if (a) «<div/>»; x = (a) ? «<b></b>» : 1;`,
 		`var a = «<div
 		       >ABC</div>»;`,
 		`var a = «<div/>»;`,
@@ -1851,6 +1872,10 @@ func TestParser(t *testing.T) {
 				if nt == tc.nt {
 					test.Consume(t, offset, endoffset)
 				}
+				// No invalid tokens are expected, unless they are under test.
+				if nt == js.InvalidToken && tc.nt != js.InvalidToken && !strings.Contains(input, "Invalid tokens are included") {
+					t.Errorf("invalid token in %q: %q", test.Source(), test.Source()[offset:endoffset])
+				}
 			}
 			s.Init(test.Source(), listener)
 			s.SetDialect(tc.dialect)
@@ -1870,17 +1895,6 @@ func TestParser(t *testing.T) {
 				listener(js.File, 0, len(test.Source()))
 			}
 			test.Done(t, err)
-
-			// Check that no invalid tokens were reported.
-			var l js.Lexer
-			l.Init(test.Source())
-			l.Dialect = tc.dialect
-			for tok := l.Next(); tok != token.EOI; tok = l.Next() {
-				if tok == token.INVALID_TOKEN && tc.nt != js.InvalidToken && !strings.Contains(input, "Invalid tokens are included") {
-					s, e := l.Pos()
-					t.Errorf("invalid token in %q: %q", test.Source(), test.Source()[s:e])
-				}
-			}
 		}
 	}
 	for n := js.NodeType(1); n < js.NodeTypeMax; n++ {

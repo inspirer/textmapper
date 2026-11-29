@@ -18,9 +18,13 @@ var lexerTests = []struct {
 		`«abc» «brea» break`,
 		`«abc123»`,
 		`«_abc_»`,
+
+		// Other_ID_Start and Other_ID_Continue characters.
+		`«℘» «a·b» «゛x»`,
 	}},
 	{token.PRIVATEIDENTIFIER, []string{
 		`«#abc» `,
+		`«#℘» «#\u{6F}» «#ZW_‌_NJ»`,
 		`«#abc123»`,
 		`«#_abc_»`,
 	}},
@@ -50,6 +54,7 @@ var lexerTests = []struct {
 		`«0059.5»`,
 		`«095.5»`,
 		`«0xa_b_c»`,
+		`«1n» «0x1Fn» «0o7_7n» «0b0_1n»`,
 		`«0B0000_1111»`,
 		`«0o777_777»`,
 		`«1_1_2.1_1»`,
@@ -62,6 +67,9 @@ var lexerTests = []struct {
 		`«'abc'» + «'Elly\'s'» `,
 		`«"abc"» `,
 		`«"ab ' and \"  c"» `,
+
+		// Legacy escapes (non-strict code), and the line and paragraph separators.
+		`«'\1\07\8\9'» «"a b "»`,
 	}},
 
 	// Regular expressions vs division.
@@ -108,6 +116,9 @@ var lexerTests = []struct {
 		"«`a`»",
 		"«`a + \"B\"`»",
 		"  «`aa q`»  ",
+
+		// Tagged templates allow invalid escapes, so templates accept any escape.
+		"String.raw«`\\1 \\xz \\u{ \\u12`»",
 	}},
 	{token.TEMPLATEHEAD, []string{
 		"«`${»a}` /",

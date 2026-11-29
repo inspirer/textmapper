@@ -48,8 +48,9 @@ error:
 SingleLineComment: /#![^\n\r\u2028\u2029]*/   (space)
 
 # Note: see http://unicode.org/reports/tr31/
-IDStart = /\p{Lu}|\p{Ll}|\p{Lt}|\p{Lm}|\p{Lo}|\p{Nl}/
-IDContinue = /{IDStart}|\p{Mn}|\p{Mc}|\p{Nd}|\p{Pc}/
+# ID_Start and ID_Continue include the few Other_ID_Start and Other_ID_Continue characters.
+IDStart = /\p{Lu}|\p{Ll}|\p{Lt}|\p{Lm}|\p{Lo}|\p{Nl}|[\u1885\u1886\u2118\u212e\u309b\u309c]/
+IDContinue = /{IDStart}|\p{Mn}|\p{Mc}|\p{Nd}|\p{Pc}|[\u00b7\u0387\u1369-\u1371\u19da\u30fb\uff65]/
 JoinControl = /\u200c|\u200d/
 
 hex = /[0-9a-fA-F]/
@@ -245,6 +246,9 @@ bad_exp = /[eE][+-]?([0-9](_*[0-9])*_+)?/
 oct = /[0-7]/
 NumericLiteral: /{int}{frac}?{exp}?/
 NumericLiteral: /{int}n/
+NumericLiteral: /0[xX]{hex}(_*{hex})*n/
+NumericLiteral: /0[oO]{oct}(_*{oct})*n/
+NumericLiteral: /0[bB][01](_*[01])*n/
 NumericLiteral: /\.[0-9](_*[0-9])*{exp}?/
 NumericLiteral: /0[xX]{hex}(_*{hex})*/
 NumericLiteral: /0[oO]{oct}(_*{oct})*/
@@ -259,17 +263,21 @@ invalid_token: /{int}{frac}?({bad_exp}|_+)|0+_+[0-9a-fA-F_]*|{int}_+{frac}_*({ex
 invalid_token: /\.[0-9](_*[0-9])*({bad_exp}|_+)/
 invalid_token: /0+[1-7](_*{oct})*_+/
 
-escape = /\\([^1-9xu\n\r\u2028\u2029]|x{hex}{2}|{unicodeEscapeSequence})/
+# Legacy octal escapes (\1) and \8, \9 are allowed in non-strict code only, which is checked
+# by a later pass.
+escape = /\\([^xu\n\r\u2028\u2029]|x{hex}{2}|{unicodeEscapeSequence})/
 lineCont = /\\([\n\r\u2028\u2029]|\r\n)/
-dsChar = /[^\n\r"\\\u2028\u2029]|{escape}|{lineCont}/
-ssChar = /[^\n\r'\\\u2028\u2029]|{escape}|{lineCont}/
-
-# TODO check \0 is valid if [lookahead != DecimalDigit]
+# Strings may contain U+2028 and U+2029 (but no other line terminators).
+dsChar = /[^\n\r"\\]|{escape}|{lineCont}/
+ssChar = /[^\n\r'\\]|{escape}|{lineCont}/
 
 StringLiteral: /"{dsChar}*"/
 StringLiteral: /'{ssChar}*'/
 
-tplChars = /([^\$`\\]|\$*{escape}|\$*{lineCont}|\$+[^\$\{`\\])*\$*/
+# Tagged templates allow any escape sequence (their cooked value is undefined), so templates
+# accept any character after a backslash.
+tplEscape = /\\(.|\n)/
+tplChars = /([^\$`\\]|\$*{tplEscape}|\$+[^\$\{`\\])*\$*/
 
 <initial, div, templateExpr, templateExprDiv>
 '}': /\}/
