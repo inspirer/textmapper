@@ -270,9 +270,8 @@ var parseTests = []struct {
 	{js.Javascript, js.CallExpr, []string{
 		`«a()»;`,
 		`«a<number>()»;`,
-		`«call(«a<number>», x)»;`,
-		`«call(«a<number>»)»;`,
-		`const c = «A<boolean>»;`,
+		`«call(a<number>, x)»;`,
+		`«call(a<number>)»;`,
 		`«let()»;`,
 		`«super(123)»;`,
 		`«aa[123]()»;`,
@@ -1407,6 +1406,30 @@ var parseTests = []struct {
 		`var a = loggingIdentity«<()=>()=>(number)>» (num)`,
 		`var a = loggingIdentity«< <T>(abc: number) => number>» (num)`,
 	}},
+	{js.Typescript, js.NewExpr, []string{
+		// Type arguments without arguments.
+		`x = «new Set<string>»; f(«new Map<K, V>»);`,
+	}},
+	{js.Typescript, js.TsInstantiationExpr, []string{
+		// Type arguments without a call instantiate a generic function.
+		`const f = «g<number>»; x = («a.b<T, U>»); y = [«g<T>»];`,
+		`x = «g<T>» || «h<U>»; x = «g<T>» ? 1 : 2; x = { a: «g<T>» };`,
+		`x = «g<T>» as G; x = «g<T>» satisfies G; x = «g<T>» == null;`,
+		`x = «a()<T>»; call(«a<number>», x); const c = «A<boolean>»; «a<b>»?.();`,
+
+		// Followed by '<', '>', '+', '-' or the start of an expression, these are comparisons.
+		`/*no expectations*/ x = a < b > c; x = a < b > +c; x = (a < b, c > d);`,
+	}},
+	{js.Typescript, js.TaggedTemplate, []string{
+		"x = «f<T>`a`»; x = «f<T>`a${b}c`»; x = «a.f()<T>`b`»;",
+	}},
+	{js.Typescript, js.TsConst, []string{
+		// const type parameters infer literal types.
+		`function f<«const» T extends string, in out «const» U>() {} class A<«const» T> {}`,
+	}},
+	{js.Typescript, js.ExportDefault, []string{
+		`«export default interface A {}»`,
+	}},
 	{js.Typescript, js.TsTypeParameter, []string{
 		`function foo<«T», «Q extends T»>() {}`,
 		`declare function create<«T extends Foo = Bar»>() : Baz<T>;`,
@@ -1451,6 +1474,10 @@ var parseTests = []struct {
 	{js.Typescript, js.TsTypeQuery, []string{
 		`function foo(a) : «typeof a.b.c» {}`,
 		`function foo(a) : «typeof is» {}`,
+
+		// Type arguments instantiate the queried function (on the same line).
+		`let x: ReturnType<«typeof f<string | undefined>»>; let y: «typeof a.b<T, U>»[];`,
+		`class C { #a = 1; b: «typeof this.#a»; }`,
 
 		// parse as type
 		` «typeof is» /*astype*/ `,
@@ -1519,6 +1546,9 @@ var parseTests = []struct {
 		`function foo(pair: «readonly [string, string]») {}`,
 	}},
 	{js.Typescript, js.TsTypeVar, []string{
+		// infer can constrain its variable, unless that makes a conditional type ambiguous.
+		`type X<T> = T extends [«infer U extends string»] ? U : never;`,
+		`type X<T> = T extends «infer U extends string» ? 1 : 2;`,
 		`type ReturnType<T> = T extends (...args: any[]) => «infer R» ? R : any;`,
 		`type Unpacked<T> =
        T extends («infer U»)[] ? U :
@@ -1796,6 +1826,8 @@ var parseTests = []struct {
 		`let x«!»: number; /* 2.7 definite assignment assertions */`,
 	}},
 	{js.Typescript, js.TsConditional, []string{
+		// Conditional types are allowed after as and satisfies.
+		`x = a as «T extends U ? A : B»; y = a satisfies «T extends U ? A : B» ? 1 : 2;`,
 		`type TypeName<T> =
     «T extends string ? "string" :
     «T extends number ? "number" :
@@ -1818,6 +1850,10 @@ var parseTests = []struct {
 		"var a = «<input value={`test ${index/4|0}`} disabled={foo%10 ? null : true} />»",
 		// Type arguments.
 		`const x = «<GenericComponent<Props> a={10} b="hi"/>»;`, // TS 2.9
+	}},
+	{js.TypescriptJsx, js.TsFuncType, []string{
+		// No JSX in types.
+		`x = y as («<C>(x: C) => C»); let z: («<T>() => T»);`,
 	}},
 	{js.TypescriptJsx, js.TsTypeArguments, []string{
 		`const x = <GenericComponent«<Props, Foo>» a={10} b="hi"/>;`, // TS 2.9

@@ -40,6 +40,17 @@ restart:
 			s.lexer.token = lastToken
 			tok = s.lexer.Next()
 		}
+	} else if endState != -1 && tok == token.LT && s.lexer.State == StateJsxTag && lexState <= StateTemplateExprDiv {
+		// JSX elements are expressions: in types, as in "x as (<T>() => T)", '<' starts type
+		// parameters.
+		// ('!' starts an expression, never a type.)
+		if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.EXCL), endState); !ok {
+			s.lexer.rewind(s.lexer.tokenOffset)
+			s.lexer.State = lexState | 1
+			s.lexer.Stack = s.lexer.Stack[:lexStack]
+			s.lexer.token = lastToken
+			tok = s.lexer.Next()
+		}
 	}
 	switch tok {
 	case token.MULTILINECOMMENT, token.SINGLELINECOMMENT, token.INVALID_TOKEN:
@@ -111,8 +122,7 @@ restart:
 			restricted = afterAsyncStates[int(stack[len(stack)-1].state)]
 		case token.USING:
 			// "using\nx" is two statements, but "using\n.x" or "using\nin x" is one.
-			if tok == token.IDENTIFIER || tok >= keywordStart && tok < keywordEnd &&
-				tok != token.IN && tok != token.INSTANCEOF && tok != token.AS && tok != token.SATISFIES {
+			if startsName(tok) {
 				restricted = afterUsingStates[int(stack[len(stack)-1].state)]
 			}
 		case token.STRINGLITERAL:
@@ -210,4 +220,11 @@ func hasLineTerminator(s string) bool {
 		}
 	}
 	return false
+}
+
+// startsName reports whether tok can start a name or a declaration (rather than continue an
+// expression).
+func startsName(tok token.Type) bool {
+	return tok == token.IDENTIFIER || tok >= keywordStart && tok < keywordEnd &&
+		tok != token.IN && tok != token.INSTANCEOF && tok != token.AS && tok != token.SATISFIES
 }

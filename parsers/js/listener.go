@@ -130,7 +130,7 @@ const (
 	NameSpaceImport    // NameIdent
 	NamedImports       // (NamedImport)*
 	NamedTupleMember   // TsType
-	NewExpr            // expr=Expr Arguments?
+	NewExpr            // expr=Expr Arguments? TsTypeArguments?
 	NewTarget
 	NoElement
 	NotExpr                // Expr
@@ -166,7 +166,7 @@ const (
 	SuperExpr       // ReferenceIdent
 	SwitchStmt      // Expr Block
 	SyntaxProblem   // ReferenceIdent? Initializer?
-	TaggedTemplate  // tag=Expr literal=TemplateLiteral
+	TaggedTemplate  // tag=Expr TsTypeArguments? literal=TemplateLiteral
 	TemplateLiteral // template=(NoSubstitutionTemplate | TemplateHead | TemplateMiddle | TemplateTail)+ substitution=(Expr)*
 	This
 	ThisExpr  // This
@@ -212,6 +212,7 @@ const (
 	TsIndexMemberDecl     // TsIndexSignature
 	TsIndexSignature      // (Modifier)* NameIdent TsType TsTypeAnnotation
 	TsIndexedAccessType   // left=TsType index=TsType
+	TsInstantiationExpr   // expr=Expr TsTypeArguments
 	TsInterface           // NameIdent TsTypeParameters? TsInterfaceExtends? TsObjectType
 	TsInterfaceExtends    // (TsTypeReference)+
 	TsIntersectionType    // inner=(TsType)*
@@ -219,7 +220,7 @@ const (
 	TsLiteralType         // TsTemplateLiteralType?
 	TsMappedType          // NameIdent inType=TsType asType=TsType? TsTypeAnnotation
 	TsMethodSignature     // (Modifier)* PropertyName TsTypeParameters? Parameters TsTypeAnnotation?
-	TsNamespace           // (NameIdent)+ TsNamespaceBody
+	TsNamespace           // Literal? (NameIdent)* TsNamespaceBody
 	TsNamespaceBody       // (ModuleItem)*
 	TsNamespaceExportDecl // NameIdent
 	TsNamespaceName       // ref=(ReferenceIdent)+
@@ -250,12 +251,12 @@ const (
 	TsTypeName       // TsNamespaceName? ref=(ReferenceIdent)+
 	TsTypeOf
 	TsTypeOnly
-	TsTypeParameter  // (TsVarianceModifier)* NameIdent TsTypeConstraint? TsType?
+	TsTypeParameter  // (TsConst)* (TsVarianceModifier)* NameIdent TsTypeConstraint? TsType?
 	TsTypeParameters // (TsTypeParameter)+
 	TsTypePredicate  // paramref=ReferenceIdent TsType
-	TsTypeQuery      // (ReferenceIdent)+
+	TsTypeQuery      // (ReferenceIdent)+ TsTypeArguments?
 	TsTypeReference  // TsTypeName TsTypeArguments?
-	TsTypeVar        // NameIdent
+	TsTypeVar        // NameIdent TsTypeConstraint?
 	TsUnionType      // inner=(TsType)*
 	TsUniqueType     // TsType
 	TsVarianceModifier
@@ -480,6 +481,7 @@ var nodeTypeStr = [...]string{
 	"TsIndexMemberDecl",
 	"TsIndexSignature",
 	"TsIndexedAccessType",
+	"TsInstantiationExpr",
 	"TsInterface",
 	"TsInterfaceExtends",
 	"TsIntersectionType",
@@ -676,6 +678,7 @@ var Expr = []NodeType{
 	TsAsExpr,
 	TsCastExpr,
 	TsDynamicImport,
+	TsInstantiationExpr,
 	TsNonNull,
 	TsSatisfiesExpr,
 	UnaryExpr,

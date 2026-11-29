@@ -410,6 +410,8 @@ func ToJsNode(n *Node) JsNode {
 		return &TsIndexSignature{n}
 	case js.TsIndexedAccessType:
 		return &TsIndexedAccessType{n}
+	case js.TsInstantiationExpr:
+		return &TsInstantiationExpr{n}
 	case js.TsInterface:
 		return &TsInterface{n}
 	case js.TsInterfaceExtends:

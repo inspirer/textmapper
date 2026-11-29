@@ -210,6 +210,7 @@ var (
 	TsIndexMemberDecl         = func(t js.NodeType) bool { return t == js.TsIndexMemberDecl }
 	TsIndexSignature          = func(t js.NodeType) bool { return t == js.TsIndexSignature }
 	TsIndexedAccessType       = func(t js.NodeType) bool { return t == js.TsIndexedAccessType }
+	TsInstantiationExpr       = func(t js.NodeType) bool { return t == js.TsInstantiationExpr }
 	TsInterface               = func(t js.NodeType) bool { return t == js.TsInterface }
 	TsInterfaceExtends        = func(t js.NodeType) bool { return t == js.TsInterfaceExtends }
 	TsIntersectionType        = func(t js.NodeType) bool { return t == js.TsIntersectionType }

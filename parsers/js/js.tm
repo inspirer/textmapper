@@ -502,7 +502,7 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes, WithDefault> 
 
   # Typescript.
   | 'implements'
-  | 'interface'
+  | 'interface' %prec resolveShift  # export default interface as {}
   | 'private'
   | 'protected'
   | 'public'
@@ -774,10 +774,12 @@ MemberExpression<Yield, Await, NoAsync, flag NoLetOnly=false> -> Expr /* interfa
   | expr=MemberExpression<~NoAsync, ~NoLetOnly> '.' selector=IdentifierNameRef                         -> PropertyAccess
   | expr=MemberExpression<~NoAsync, ~NoLetOnly> '.' selector=ClassPrivateRef                           -> PropertyAccess
   | tag=MemberExpression<~NoAsync, ~NoLetOnly> literal=TemplateLiteral                                 -> TaggedTemplate
+  | tag=MemberExpression<~NoAsync, ~NoLetOnly> (?= StartOfParametrizedCall) TypeArguments literal=TemplateLiteral -> TaggedTemplate
   | expr=MemberExpression<~NoAsync, ~NoLetOnly> .noLineBreak '!'                                       -> TsNonNull
   | [!StartWithLet] SuperProperty
   | [!StartWithLet] MetaProperty
   | [!StartWithLet] 'new' expr=MemberExpression<~NoAsync, ~NoLetOnly> Arguments -> NewExpr
+  | [!StartWithLet] 'new' expr=MemberExpression<~NoAsync, ~NoLetOnly> (?= StartOfParametrizedCall) TypeArguments %prec resolveShift -> NewExpr
 ;
 
 SuperExpression -> Expr /* interface */:
@@ -807,34 +809,39 @@ NewExpression<Yield, Await, NoAsync> -> Expr /* interface */:
 
 CallExpression<Yield, Await> -> Expr /* interface */:
     expr=MemberExpression Arguments                          -> CallExpr
+  | expr=MemberExpression (?= StartOfParametrizedCall) TypeArguments %prec resolveShift  -> TsInstantiationExpr
   | [!StartWithLet] SuperCall                                -> CallExpr
   | [!StartWithLet] 'import' ImportArguments                 -> TsDynamicImport
   | expr=CallExpression Arguments                            -> CallExpr
+  | expr=CallExpression (?= StartOfParametrizedCall) TypeArguments %prec resolveShift  -> TsInstantiationExpr
   | expr=CallExpression '[' index=Expression<+In> ']'        -> IndexAccess
   | expr=CallExpression '.' selector=IdentifierNameRef       -> PropertyAccess
   | expr=CallExpression '.' selector=ClassPrivateRef         -> PropertyAccess
   | expr=CallExpression .noLineBreak '!'                     -> TsNonNull
   | tag=CallExpression literal=TemplateLiteral               -> TaggedTemplate
+  | tag=CallExpression (?= StartOfParametrizedCall) TypeArguments literal=TemplateLiteral -> TaggedTemplate
 ;
 
 SuperCall<Yield, Await>:
     expr=SuperExpression Arguments ;
 
 Arguments<Yield, Await> -> Arguments:
-    (?= StartOfParametrizedCall) TypeArguments (?= StartLParen) '(' (list=ArgumentList ','?)? ')'
-  | (?= StartOfParametrizedCall) TypeArguments (?= !StartLParen)
+    (?= StartOfParametrizedCall) TypeArguments '(' (list=ArgumentList ','?)? ')'
   | '(' (list=ArgumentList ','?)? ')'
 ;
+
+# Type arguments in expressions start a call, a tagged template or an instantiation expression
+# when followed by '(', a template, or a token that cannot start an expression or is a binary
+# operator other than '<', '>', '+' and '-'. Otherwise '<' is a comparison: "a < b > c".
+StartOfParametrizedCall:
+    TypeArguments ('(' | NoSubstitutionTemplate | TemplateHead | ')' | ']' | '}' | ',' | ';' | ':'
+        | '?' | '=' | '==' | '!=' | '===' | '!==' | '&&' | '||' | '??' | '&' | '|' | '^' | '*'
+        | '/' | '%' | '**' | '<<' | '<=' | 'in' | 'instanceof' | 'as' | 'satisfies' | '?.') ;
 
 # A module specifier and optional options.
 ImportArguments<Yield, Await> -> Arguments:
     '(' list+=AssignmentExpression<+In> (',' list+=AssignmentExpression<+In>)? ','? ')' ;
 
-StartLParen:
-    '(' ;
-
-StartOfParametrizedCall:
-    TypeArguments (',' | ')' | ';' | '(') ;
 
 
 ArgumentList<Yield, Await>:
@@ -865,8 +872,10 @@ OptionalExpression<Yield, Await> -> Expr /* interface */:
   | expr=OptionalExpression '.' selector=IdentifierNameRef  -> PropertyAccess
   | expr=OptionalExpression '.' selector=ClassPrivateRef    -> PropertyAccess
   | expr=OptionalExpression Arguments                       -> CallExpr
+  | expr=OptionalExpression (?= StartOfParametrizedCall) TypeArguments %prec resolveShift  -> TsInstantiationExpr
   | expr=OptionalExpression .noLineBreak '!'                -> TsNonNull
   | tag=OptionalExpression literal=TemplateLiteral          -> TaggedTemplate
+  | tag=OptionalExpression (?= StartOfParametrizedCall) TypeArguments literal=TemplateLiteral -> TaggedTemplate
 ;
 
 LeftHandSideExpression<Yield, Await, NoAsync> -> Expr /* interface */:
@@ -897,6 +906,9 @@ UnaryExpression<Yield, Await> -> Expr /* interface */:
 ;
 
 %left resolveShift;
+
+# Type arguments followed by '(' or a template are not an instantiation expression.
+%nonassoc '(' NoSubstitutionTemplate TemplateHead;
 
 # Mixing ?? with || or && without parentheses is invalid; ?? binds like ||.
 %left '||' '??';
@@ -1577,10 +1589,14 @@ ExportDeclaration -> ModuleItem /* interface */:
   | Modifiers? 'export' Declaration<~Yield, +Await>                                                           -> ExportDecl
   | 'export' 'default' HoistableDeclaration                                                                   -> ExportDefault
   | Modifiers? 'export' 'default' ClassDeclaration<~Yield, +Await>                                            -> ExportDefault
+  | 'export' 'default' DefaultInterface                                                                       -> ExportDefault
   | 'export' 'default' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                            -> ExportDefault
   | 'export' '=' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                                  -> TsExportAssignment
   | 'export' 'as' 'namespace' BindingIdentifier ';'                                                           -> TsNamespaceExportDecl
 ;
+
+DefaultInterface -> Decl /* interface */:
+    InterfaceDeclaration ;
 
 ExportClause -> ExportClause:
     '{' '}'
@@ -1689,11 +1705,14 @@ JSXChild<Yield, Await> -> JSXChild /* interface */:
 
 %interface TsType, TsTypeMember;
 
+# NoQuest: a '?' after the type belongs to the context, as in "x as T ? a : b".
 %flag NoQuest = false;
+# NoConditional: in the extends clause of a conditional type, which cannot be conditional.
+%flag NoConditional = false;
 
-Type<NoQuest> -> TsType /* interface */:
+Type<NoQuest, NoConditional> -> TsType /* interface */:
     UnionOrIntersectionOrPrimaryType %prec resolveShift
-  | [!NoQuest] check=UnionOrIntersectionOrPrimaryType 'extends' ext=Type<+NoQuest> '?' truet=Type ':' falset=Type -> TsConditional
+  | [!NoConditional] check=UnionOrIntersectionOrPrimaryType 'extends' ext=Type<+NoQuest, +NoConditional> '?' truet=Type<~NoQuest> ':' falset=Type -> TsConditional
   | FunctionType
   | ConstructorType
   | [!NoQuest] AssertsType
@@ -1716,7 +1735,12 @@ TypeParameters -> TsTypeParameters:
     '<' (TypeParameter separator ',')+ ','? '>' ;
 
 TypeParameter -> TsTypeParameter:
-    VarianceModifier* BindingIdentifier Constraint? ('=' Type)? ;
+    TypeParameterModifier* BindingIdentifier Constraint? ('=' Type)? ;
+
+TypeParameterModifier:
+    VarianceModifier
+  | 'const' -> TsConst
+;
 
 VarianceModifier -> TsVarianceModifier:
     'in'
@@ -1744,8 +1768,13 @@ TypeOperator<NoQuest> -> TsType /* interface */:
   | 'keyof' TypeOperator                   -> TsKeyOfType
   | 'unique' TypeOperator                  -> TsUniqueType
   | 'readonly' TypeOperator                -> TsReadonlyType
-  | 'infer' (IdentifierName -> NameIdent)  -> TsTypeVar
+  | 'infer' (IdentifierName -> NameIdent) %prec resolveShift  -> TsTypeVar
+  | 'infer' (IdentifierName -> NameIdent) InferConstraint     -> TsTypeVar
 ;
+
+# "T extends infer U extends X ? A : B" constrains U; a conditional type never starts with infer.
+InferConstraint -> TsTypeConstraint:
+    'extends' Type<+NoConditional, +NoQuest> ;
 
 PrimaryType<NoQuest> -> TsType /* interface */:
     ParenthesizedType
@@ -1884,9 +1913,10 @@ ConstructorType<NoQuest> -> TsConstructorType:
 
 %left 'keyof' 'typeof' 'unique' 'readonly' 'infer';
 %nonassoc 'is';
+%nonassoc 'extends';
 
 TypeQuery -> TsTypeQuery:
-    'typeof' TypeQueryExpression ;
+    'typeof' TypeQueryExpression .noLineBreak TypeArguments? %prec resolveShift ;
 
 # 2.9
 ImportType -> TsImportType:
@@ -1900,6 +1930,7 @@ ImportTypeStart -> TsImportTypeStart:
 TypeQueryExpression:
     IdentifierNameRef
   | TypeQueryExpression '.' IdentifierNameRef
+  | TypeQueryExpression '.' ClassPrivateRef
 ;
 
 PropertySignature -> TsPropertySignature:
@@ -1992,7 +2023,9 @@ EnumMember -> TsEnumMember:
 # A.8 Namespaces
 
 NamespaceDeclaration -> TsNamespace:
-    ('namespace' | 'module') IdentifierPath NamespaceBody ;
+    ('namespace' | 'module') IdentifierPath NamespaceBody
+  | 'module' (StringLiteral -> Literal) NamespaceBody  # only ambient modules have quoted names
+;
 
 IdentifierPath:
     BindingIdentifier
