@@ -525,7 +525,16 @@ func (p *Parser) parse({{if $.Options.Cancellable}}ctx "context".Context, {{end}
 	}
 
 {{ end -}}
-	return {{if .Parser.HasInputAssocValues}}stack[len(stack)-2].value, {{end}}nil
+{{ if .Parser.HasInputAssocValues -}}
+	// The input nonterminal is followed by the end of input, unless it is a no-eoi input.
+	top := len(stack) - 1
+	if stack[top].sym.symbol == eoiToken {
+		top--
+	}
+	return stack[top].value, nil
+{{ else -}}
+	return nil
+{{ end -}}
 }
 
 {{ end -}}

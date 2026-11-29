@@ -369,7 +369,12 @@ export class Parser {
 
 {{ end -}}
 {{if .Parser.HasInputAssocValues}}
-    return { res : stack[stack.length - 2] };
+    // The input nonterminal is followed by the end of input, unless it is a no-eoi input.
+    let top = stack.length - 1;
+    if (stack[top].sym.symbol === ptables.eoiToken) {
+      top--;
+    }
+    return { res : stack[top].value };
 {{else}}
     return { };
 {{end}}

@@ -123,7 +123,7 @@ MultiLineComment:  /\/\*/ (space)
 
 :: parser lalr(2)
 
-%input Test, Decl1;
+%input Test, Decl1, IntValue no-eoi;
 
 %inject SingleLineComment -> SingleLineComment;
 %inject Identifier -> Identifier;
@@ -193,6 +193,9 @@ QualifiedName :
     Identifier
   | QualifiedName '.' Identifier
 ;
+
+IntValue {int} :
+    IntegerConstant  { $$ = $IntegerConstant } ;
 
 Decl1 {int} -> Decl1 :
     'decl1' '(' QualifiedName ')' ;

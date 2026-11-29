@@ -141,6 +141,19 @@ var parseTests = []struct {
 	{test.AY, 0, []string{` «z z z y» `}},
 }
 
+func TestNoEoiInputValue(t *testing.T) {
+	l := new(test.Lexer)
+	p := new(test.Parser)
+	p.Init(func(test.NodeType, test.NodeFlags, int, int) {})
+
+	// Parsing stops after the input nonterminal, so the rest of the text does not matter.
+	l.Init("42 decl2")
+	got, err := p.ParseIntValue(context.Background(), l)
+	if err != nil || got != 42 {
+		t.Errorf("ParseIntValue() = %v, %v, want 42", got, err)
+	}
+}
+
 func TestParser(t *testing.T) {
 	l := new(test.Lexer)
 	p := new(test.Parser)

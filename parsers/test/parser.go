@@ -56,12 +56,18 @@ const (
 )
 
 func (p *Parser) ParseTest(ctx context.Context, lexer *Lexer) error {
-	_, err := p.parse(ctx, 0, 161, lexer)
+	_, err := p.parse(ctx, 0, 164, lexer)
 	return err
 }
 
 func (p *Parser) ParseDecl1(ctx context.Context, lexer *Lexer) (int, error) {
-	v, err := p.parse(ctx, 1, 162, lexer)
+	v, err := p.parse(ctx, 1, 165, lexer)
+	val, _ := v.(int)
+	return val, err
+}
+
+func (p *Parser) ParseIntValue(ctx context.Context, lexer *Lexer) (int, error) {
+	v, err := p.parse(ctx, 2, 162, lexer)
 	val, _ := v.(int)
 	return val, err
 }
@@ -239,7 +245,12 @@ func (p *Parser) parse(ctx context.Context, start, end int16, lexer *Lexer) (int
 		return nil, err
 	}
 
-	return stack[len(stack)-2].value, nil
+	// The input nonterminal is followed by the end of input, unless it is a no-eoi input.
+	top := len(stack) - 1
+	if stack[top].sym.symbol == eoiToken {
+		top--
+	}
+	return stack[top].value, nil
 }
 
 func lalr(action, next int32) int32 {
@@ -310,9 +321,9 @@ restart:
 
 func lookaheadRule(ctx context.Context, lexer *Lexer, next symbol, rule int32, s *session) (sym int32, err error) {
 	switch rule {
-	case 109:
+	case 110:
 		var ok bool
-		if ok, err = lookahead(ctx, lexer, next, 2, 160, s); ok {
+		if ok, err = lookahead(ctx, lexer, next, 3, 163, s); ok {
 			sym = 46 /* lookahead_FooLookahead */
 		} else {
 			sym = 47 /* lookahead_notFooLookahead */
@@ -326,7 +337,7 @@ func AtFooLookahead(ctx context.Context, lexer *Lexer, next symbol, s *session) 
 	if debugSyntax {
 		fmt.Printf("lookahead FooLookahead, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, lexer, next, 2, 160, s)
+	return lookahead(ctx, lexer, next, 3, 163, s)
 }
 
 func lookahead(ctx context.Context, l *Lexer, next symbol, start, end int16, s *session) (bool, error) {
@@ -477,20 +488,25 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		fixTrailingWS(lhs, stack[len(stack)-6:])
 	case 23: // Declaration : 'decl2' ':' QualifiedName-opt
 		fixTrailingWS(lhs, stack[len(stack)-3:])
-	case 92: // If : 'if' '(' O ')' Decl2
+	case 89: // IntValue : IntegerConstant
+		nn0, _ := stack[len(stack)-1].value.(int)
+		{
+			lhs.value = nn0
+		}
+	case 93: // If : 'if' '(' O ')' Decl2
 		{ /* 4: stack[len(stack)-1].value */
 		}
-	case 103: // customPlus : '\\' primaryExpr '+' expr
+	case 104: // customPlus : '\\' primaryExpr '+' expr
 		{
 			p.listener(PlusExpr, 0, stack[len(stack)-4].sym.offset, stack[len(stack)-1].sym.endoffset)
 		}
-	case 105: // primaryExpr : IntegerConstant
+	case 106: // primaryExpr : IntegerConstant
 		p.listener(Bar, 0,
 			stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.offset)
-	case 106: // primaryExpr_WithoutAs : IntegerConstant
+	case 107: // primaryExpr_WithoutAs : IntegerConstant
 		p.listener(Bar, 0,
 			stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.offset)
-	case 109:
+	case 110:
 		var ok bool
 		if ok, err = AtFooLookahead(ctx, lexer, p.next, s); ok {
 			lhs.sym.symbol = 46 /* lookahead_FooLookahead */

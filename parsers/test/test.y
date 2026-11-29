@@ -3,6 +3,7 @@
 
 %start Test
 %start Decl1
+%start IntValue // no-eoi
 %start FooLookahead // no-eoi
 
 %nonassoc AS
@@ -209,6 +210,11 @@ foo_nonterm_A :
 QualifiedName :
   IDENTIFIER
 | QualifiedName DOT IDENTIFIER
+;
+
+IntValue :
+  INTEGERCONSTANT
+			{ $$ = (/*int*/$0) }
 ;
 
 Decl1 :
