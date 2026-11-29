@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"math/bits"
-	"sort"
 	"strings"
 )
 
@@ -54,28 +53,75 @@ func Optimize(t *DefaultEnc, terms, rules int, defaultReduce bool) *Displacement
 		Base:    -terms,
 	}
 
-	reuse := make([]int, states+1+rules) // for pickDefault
-	ruleCount := make([]int, rules)      // for the default reduction, always all-zeros between rows
-	var touched []int                    // rules with a non-zero count in ruleCount
+	// Transpose terminal transitions from symbol-major (t.FromTo) to state-major so
+	// action rows can read shifts in O(1) without binary searching t.FromTo.
+	// Iterating terminals in order keeps each state's shift slice sorted by terminal.
+	shiftStart := make([]int32, states+1)
+	termEnd := t.Goto[terms]
+	for i := 0; i < termEnd; i += 2 {
+		shiftStart[t.FromTo[i]+1]++
+	}
+	for i := 1; i <= states; i++ {
+		shiftStart[i] += shiftStart[i-1]
+	}
+	shifts := make([]pair, termEnd/2)
+	shiftPos := make([]int32, states)
+	copy(shiftPos, shiftStart[:states])
+	for term := 0; term < terms; term++ {
+		for i, end := t.Goto[term], t.Goto[term+1]; i < end; i += 2 {
+			from := t.FromTo[i]
+			p := shiftPos[from]
+			shifts[p] = pair{int32(term), int32(t.FromTo[i+1])}
+			shiftPos[from] = p + 1
+		}
+	}
+
+	// reuse is a zeroed scratch counter array for pickDefault:
+	//   actions lie in [-states-1, rules-1], indexed with bias = states+2;
+	//   gotos lie in [0, states-1], indexed with bias = 0.
+	reuse := make([]int32, states+rules+2)
+	var ruleCount []int32 // for the default reduction, always all-zeros between rows
+	if defaultReduce {
+		ruleCount = make([]int32, rules)
+	}
+	var touched []int // rules with a non-zero count in ruleCount
 	next := make([]int, terms)
+	shiftTarget := make([]int32, terms)
+	shiftGen := make([]int32, terms)
 	var arena pairArena
-	var lines []line
-	var target []int // of each line: >= for Action, -1-nonterm for Goto
+	lines := make([]line, 0, states+(syms-terms))
+	target := make([]int, 0, states+(syms-terms)) // >= 0 for Action, -1-nonterm for Goto
 
 	for state, act := range t.Action {
+		var knownDef bool
+		var def, n int
 		switch {
 		case act >= 0:
 			ret.DefAct[state] = act
 			ret.Action[state] = ret.Base
 			continue
 		case act == -1: // shift
-			for i := 0; i < terms; i++ {
-				state := t.gotoState(state, i)
-				if state >= 0 {
-					next[i] = -2 - state
-				} else {
-					next[i] = -1 // error
+			ss := shifts[shiftStart[state]:shiftStart[state+1]]
+			if 2*len(ss) < terms {
+				// Errors (-1) are strictly more common than all shifts combined, so -1 is the default.
+				ret.DefAct[state] = -1
+				if len(ss) == 0 {
+					ret.Action[state] = ret.Base
+					continue
 				}
+				pairs := arena.alloc(len(ss))
+				for i, p := range ss {
+					pairs[i] = pair{p.pos, -2 - p.val}
+				}
+				lines = append(lines, line{pairs})
+				target = append(target, state)
+				continue
+			}
+			for i := range next {
+				next[i] = -1 // error
+			}
+			for _, p := range ss {
+				next[p.pos] = int(-2 - p.val)
 			}
 		case act == -2: // error
 			ret.DefAct[state] = -1
@@ -90,17 +136,22 @@ func Optimize(t *DefaultEnc, terms, rules int, defaultReduce bool) *Displacement
 			for i := range next {
 				next[i] = undef
 			}
+			gen := int32(state + 1)
+			for _, p := range shifts[shiftStart[state]:shiftStart[state+1]] {
+				shiftTarget[p.pos] = p.val
+				shiftGen[p.pos] = gen
+			}
+			var nonErr int
 			a := -act - 3
 			for ; t.Lalr[a] >= 0; a += 2 {
 				term := t.Lalr[a]
 				act := t.Lalr[a+1]
 				switch act {
 				case -1: // shift
-					state := t.gotoState(state, term)
-					if state < 0 {
+					if shiftGen[term] != gen {
 						log.Fatal("internal invariant violated: shift action without goto")
 					}
-					act = -2 - state
+					act = int(-2 - shiftTarget[term])
 				case -2: // error, which is caused by a non-assoc precedence
 					act = -1
 				default:
@@ -112,7 +163,17 @@ func Optimize(t *DefaultEnc, terms, rules int, defaultReduce bool) *Displacement
 						touched = append(touched, act)
 					}
 				}
-				next[term] = act
+				prev := next[term]
+				if prev != act {
+					next[term] = act
+					if !defaultReduce {
+						if prev == -1 {
+							nonErr++
+						} else if act == -1 {
+							nonErr--
+						}
+					}
+				}
 			}
 			if defaultReduce {
 				// If requested, we replace all errors (except ones caused by non-assoc precedence)
@@ -122,7 +183,7 @@ func Optimize(t *DefaultEnc, terms, rules int, defaultReduce bool) *Displacement
 				// Note: this picks the smallest rule index among the most frequent ones,
 				// exactly as a left-to-right scan over all rules would.
 				def := -1 // error, aka no default
-				var max int
+				var max int32
 				for _, rule := range touched {
 					if v := ruleCount[rule]; v > max || v == max && rule < def {
 						max = v
@@ -137,89 +198,81 @@ func Optimize(t *DefaultEnc, terms, rules int, defaultReduce bool) *Displacement
 						next[i] = def
 					}
 				}
+			} else if 2*nonErr < terms {
+				// Errors (-1) outnumber all non-error actions combined.
+				knownDef = true
+				def = -1
+				n = nonErr
 			}
 		}
 
-		def := pickDefault(next, reuse)
-		ret.DefAct[state] = def
-
-		var n int
-		for _, val := range next {
-			if val != def {
-				n++
+		if !knownDef {
+			def = pickDefault(next, reuse, states+2)
+			for _, val := range next {
+				if val != def {
+					n++
+				}
 			}
+		}
+		ret.DefAct[state] = def
+		if n == 0 {
+			ret.Action[state] = ret.Base
+			continue
 		}
 		pairs := arena.alloc(n)
-		n = 0
+		k := 0
 		for term, val := range next {
 			if val != def {
-				pairs[n] = pair{term, val}
-				n++
+				pairs[k] = pair{int32(term), int32(val)}
+				k++
 			}
 		}
-		if len(pairs) > 0 {
-			lines = append(lines, line{pairs})
-			target = append(target, state)
-		} else {
-			ret.Action[state] = ret.Base
-		}
+		lines = append(lines, line{pairs})
+		target = append(target, state)
 	}
 
-	toState := make([]int, len(t.Action))
-	targets := make([]int, 0, len(t.Action))
+	targets := make([]int, 0, states)
 	for nt := 0; nt < syms-terms; nt++ {
 		min := t.Goto[terms+nt]
 		max := t.Goto[terms+nt+1]
-
-		for i := range toState {
-			toState[i] = -1 // error
-		}
-		for i := min; i < max; i += 2 {
-			toState[t.FromTo[i]] = t.FromTo[i+1]
+		if min == max {
+			ret.DefGoto[nt] = -1
+			ret.Goto[nt] = -states
+			continue
 		}
 
 		// Note: states without a transition on this nonterminal never query it, so
 		// "error" entries do not need to be preserved and the most common
 		// real target becomes the default.
 		targets = targets[:0]
-		for _, to := range toState {
-			if to != -1 {
-				targets = append(targets, to)
-			}
+		for i := min; i < max; i += 2 {
+			targets = append(targets, t.FromTo[i+1])
 		}
-		def := -1
-		if len(targets) > 0 {
-			def = pickDefault(targets, reuse)
-		}
+		def := pickDefault(targets, reuse, 0)
 		ret.DefGoto[nt] = def
-		for i, to := range toState {
-			if to == -1 {
-				toState[i] = def
-			}
-		}
 
 		var n int
-		for _, to := range toState {
+		for _, to := range targets {
 			if to != def {
 				n++
 			}
 		}
-		pairs := arena.alloc(n)
-		n = 0
-		for from, to := range toState {
-			if to != def {
-				pairs[n] = pair{from, to}
-				n++
-			}
-		}
-		if len(pairs) > 0 {
-			lines = append(lines, line{pairs})
-			target = append(target, -1-nt)
-		} else {
+		if n == 0 {
 			// Goto lookups do not check for a missing line, so the offset must keep every probe
 			// (offset + state) below zero. Any larger offset could be the base of another line.
 			ret.Goto[nt] = -states
+			continue
 		}
+		pairs := arena.alloc(n)
+		k := 0
+		for i := min; i < max; i += 2 {
+			if to := t.FromTo[i+1]; to != def {
+				pairs[k] = pair{int32(t.FromTo[i]), int32(to)}
+				k++
+			}
+		}
+		lines = append(lines, line{pairs})
+		target = append(target, -1-nt)
 	}
 
 	indices, table, check := pack(lines)
@@ -242,7 +295,7 @@ type line struct {
 }
 
 type pair struct {
-	pos, val int
+	pos, val int32
 }
 
 func pack(input []line) (indices, table, check []int) {
@@ -250,33 +303,58 @@ func pack(input []line) (indices, table, check []int) {
 		index int
 		pairs []pair
 	}
-	entries := make([]entry, 0, len(input))
 	indices = make([]int, len(input))
 
-	var total int
-	var delta int
-	for i, l := range input {
-		entries = append(entries, entry{index: i, pairs: l.pairs})
-		total += len(l.pairs)
-		if p := l.pairs[0].pos; p > delta {
+	var total, delta, maxLen int
+	for _, l := range input {
+		ln := len(l.pairs)
+		if ln == 0 {
+			log.Fatal("internal invariant violated: empty line")
+		}
+		total += ln
+		if ln > maxLen {
+			maxLen = ln
+		}
+		if p := int(l.pairs[0].pos); p > delta {
 			delta = p
 		}
 	}
-	sort.SliceStable(entries, func(i, j int) bool {
-		return len(entries[i].pairs) > len(entries[j].pairs)
-	})
-	allocator := allocator{
-		delta: delta,
-		prev:  make(map[key]int),
-		table: make([]int, total),
-		check: make([]int, total),
+
+	// Stable counting sort by decreasing line length.
+	count := make([]int, maxLen+2)
+	for _, l := range input {
+		count[len(l.pairs)]++
 	}
+	pos := 0
+	for ln := maxLen; ln >= 1; ln-- {
+		c := count[ln]
+		count[ln] = pos
+		pos += c
+	}
+	entries := make([]entry, len(input))
+	for i, l := range input {
+		ln := len(l.pairs)
+		p := count[ln]
+		entries[p] = entry{index: i, pairs: l.pairs}
+		count[ln] = p + 1
+	}
+
+	initSize := total + total/8
+	if initSize < 64 {
+		initSize = 64
+	}
+	allocator := allocator{
+		delta:  delta,
+		prev:   make(map[key]int, len(entries)),
+		shapes: make(map[key]shapeEntry, len(entries)/4),
+		table:  make([]int, initSize),
+		check:  make([]int, initSize),
+	}
+	allocator.taken.grow(initSize + 128)
+	allocator.usedBase.grow(delta + initSize + 64)
 
 	// Iterate in the order of decreasing number of pairs.
 	for _, e := range entries {
-		if len(e.pairs) == 0 {
-			log.Fatal("internal invariant violated: empty line")
-		}
 		base := allocator.place(e.pairs)
 		indices[e.index] = base
 	}
@@ -288,16 +366,41 @@ func pack(input []line) (indices, table, check []int) {
 	return indices, table, check
 }
 
+const numDilateLevels = 6 // run widths 1, 2, 4, 8, 16, 32
+
 type allocator struct {
-	size     int
-	delta    int
-	lowzero  int // index of the first free slot in "taken"; monotonically non-decreasing
-	taken    bitmap
-	usedBase bitmap
-	prev     map[key]int
-	table    []int
-	check    []int
-	rel      []int // scratch space for relative pair offsets
+	size      int
+	delta     int
+	lowzero   [numDilateLevels]int // first free slot per dilated level; monotonically non-decreasing
+	taken     dilatedBitmap
+	usedBase  bitmap
+	prev      map[key]int
+	shapes    map[key]shapeEntry // position-only shape -> cached search plan and earliest viable slot
+	table     []int
+	check     []int
+	probePool []probe // arena for shapePlan.probes
+	buckets   [numDilateLevels][]int32
+}
+
+// probe tests 1<<lvl consecutive bits of "taken" at offset (anchor + off).
+// wOff and s pre-split "off" as off = wOff*64 + s (with 0 <= s < 64) for aligned word loops.
+type probe struct {
+	wOff int32
+	off  int32
+	s    uint8
+	lvl  uint8
+}
+
+type shapePlan struct {
+	anchorOff int32
+	anchorLvl uint8
+	probes    []probe
+}
+
+type shapeEntry struct {
+	pairs     []pair
+	nextStart int
+	plan      shapePlan
 }
 
 type key struct {
@@ -305,34 +408,170 @@ type key struct {
 	len  int
 }
 
-func hash(pairs []pair) int {
-	var ret int
-	for _, p := range pairs {
-		ret = ret*31 + p.pos
-		ret = ret*31 + p.val
+func samePos(a, b []pair) bool {
+	if len(a) != len(b) {
+		return false
 	}
-	return ret
+	for i := range a {
+		if a[i].pos != b[i].pos {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *allocator) grow(size int) {
 	if len(a.table) < size {
-		tmp := make([]int, size-len(a.table))
-		a.table = append(a.table, tmp...)
-		a.check = append(a.check, tmp...)
+		newCap := len(a.table) * 2
+		if newCap < size {
+			newCap = size
+		}
+		nt := make([]int, newCap)
+		copy(nt, a.table)
+		a.table = nt
+		nc := make([]int, newCap)
+		copy(nc, a.check)
+		a.check = nc
 	}
 }
 
-func (a *allocator) place(pairs []pair) (base int) {
-	min, max := pairs[0].pos, pairs[len(pairs)-1].pos
+func (a *allocator) allocProbes(n int) []probe {
+	if n == 0 {
+		return nil
+	}
+	if len(a.probePool) < n {
+		const chunk = 4 << 10
+		sz := chunk
+		if n > sz {
+			sz = n
+		}
+		a.probePool = make([]probe, sz)
+	}
+	ret := a.probePool[:n:n]
+	a.probePool = a.probePool[n:]
+	return ret
+}
+
+// buildPlan decomposes the positions of a line into an exact covering of dilated probes
+// (widths 32, 16, 8, 4, 2, 1), ordered by descending width so the widest contiguous run
+// drives the aligned outer scan and remaining runs eliminate candidates quickly.
+func (a *allocator) buildPlan(pairs []pair, min int32) shapePlan {
+	for lvl := range a.buckets {
+		a.buckets[lvl] = a.buckets[lvl][:0]
+	}
+	var total int
+
+	for i := 0; i < len(pairs); {
+		j := i + 1
+		for j < len(pairs) && pairs[j].pos == pairs[j-1].pos+1 {
+			j++
+		}
+		startOff := pairs[i].pos - min
+		runLen := j - i
+		pos := startOff
+		rem := runLen
+		for rem >= 32 {
+			a.buckets[5] = append(a.buckets[5], pos)
+			total++
+			pos += 32
+			rem -= 32
+		}
+		if rem > 0 {
+			if pos > startOff {
+				// Overlap a final 32-bit probe covering the tail of the run.
+				a.buckets[5] = append(a.buckets[5], startOff+int32(runLen)-32)
+				total++
+			} else {
+				switch {
+				case rem == 1:
+					a.buckets[0] = append(a.buckets[0], pos)
+					total++
+				case rem == 2:
+					a.buckets[1] = append(a.buckets[1], pos)
+					total++
+				case rem == 3:
+					a.buckets[1] = append(a.buckets[1], pos, pos+1)
+					total += 2
+				case rem == 4:
+					a.buckets[2] = append(a.buckets[2], pos)
+					total++
+				case rem <= 7:
+					a.buckets[2] = append(a.buckets[2], pos, pos+int32(rem)-4)
+					total += 2
+				case rem == 8:
+					a.buckets[3] = append(a.buckets[3], pos)
+					total++
+				case rem <= 15:
+					a.buckets[3] = append(a.buckets[3], pos, pos+int32(rem)-8)
+					total += 2
+				case rem == 16:
+					a.buckets[4] = append(a.buckets[4], pos)
+					total++
+				default: // 17..31
+					a.buckets[4] = append(a.buckets[4], pos, pos+int32(rem)-16)
+					total += 2
+				}
+			}
+		}
+		i = j
+	}
+
+	var anchorOff int32
+	var anchorLvl uint8
+	var probes []probe
+	if total > 1 {
+		probes = a.allocProbes(total - 1)
+	}
+	hasAnchor := false
+	k := 0
+	for lvl := numDilateLevels - 1; lvl >= 0; lvl-- {
+		offs := a.buckets[lvl]
+		// Iterate in reverse so distant offsets are probed first within each width bucket.
+		for idx := len(offs) - 1; idx >= 0; idx-- {
+			off := offs[idx]
+			if !hasAnchor {
+				anchorOff = off
+				anchorLvl = uint8(lvl)
+				hasAnchor = true
+				continue
+			}
+			rel := off - anchorOff
+			probes[k] = probe{
+				wOff: rel >> 6,
+				off:  rel,
+				s:    uint8(rel & 63),
+				lvl:  uint8(lvl),
+			}
+			k++
+		}
+	}
+	return shapePlan{
+		anchorOff: anchorOff,
+		anchorLvl: anchorLvl,
+		probes:    probes,
+	}
+}
+
+func (a *allocator) place(pairs []pair) int {
+	min, max := int(pairs[0].pos), int(pairs[len(pairs)-1].pos)
+
+	// Compute both full-line and position-only hashes in one pass.
+	var hash, shapeHash int
+	for _, p := range pairs {
+		pos := int(p.pos)
+		shapeHash = shapeHash*31 + pos
+		hash = hash*31 + pos
+		hash = hash*31 + int(p.val)
+	}
 
 	// Attempt to dedupe lines.
-	hash := hash(pairs)
-	if base, ok := a.prev[key{hash, len(pairs)}]; ok {
+	k := key{hash, len(pairs)}
+	if base, ok := a.prev[k]; ok {
 		// Note: base can cause out-of-bound problems in case of hash collisions.
 		ok := min+base >= 0 && max+base < a.size
 		if ok {
 			for _, p := range pairs {
-				if a.table[base+p.pos] != p.val || a.check[base+p.pos] != p.pos+1 {
+				if a.table[base+int(p.pos)] != int(p.val) || a.check[base+int(p.pos)] != int(p.pos)+1 {
 					ok = false
 					break
 				}
@@ -345,72 +584,181 @@ func (a *allocator) place(pairs []pair) (base int) {
 
 	// Reserve enough bits to allocate these pairs at the very end of the table.
 	// Note: the search reads a 64-bit window at the very last candidate offset, so
-	// one extra word is reserved on top of the search range.
+	// extra words are reserved on top of the search range.
 	a.taken.grow(a.size + max - min + 1 + 64)
 	a.usedBase.grow(a.delta + a.size + max - min + 1 + 64)
-	defer func() {
-		for _, p := range pairs {
-			a.taken.set(base + p.pos)
-		}
-		a.usedBase.set(a.delta + base)
-		if max+base >= a.size {
-			a.size = max + base + 1
-			a.grow(a.size)
-		}
-		a.prev[key{hash, len(pairs)}] = base
-		for _, p := range pairs {
-			a.table[base+p.pos] = p.val
-			a.check[base+p.pos] = p.pos + 1
-		}
-	}()
-
-	return a.search(pairs, min, max)
-}
-
-// search finds the smallest base offset at which all the pairs of a line fit into
-// the free slots of the table. It tests 64 candidate offsets at a time: for a line
-// with relative pair offsets q_k, the set of offsets that are still viable inside a
-// 64-bit window of candidates i is
-//
-//	free = ^usedBase[i-min] & AND_k ^taken[i+q_k]
-//
-// and the answer is the lowest set bit of "free". This is the very same first-fit
-// rule a bit-at-a-time scan implements, only ~64x fewer operations: the AND chain
-// also stops as soon as the window has no viable offsets left.
-func (a *allocator) search(pairs []pair, min, max int) (base int) {
-	rel := a.rel[:0]
-	for _, p := range pairs[1:] {
-		rel = append(rel, p.pos-min)
-	}
-	a.rel = rel
 
 	// Bits are only ever set, so the first free slot never moves backwards.
-	start := a.taken.nextZero(a.lowzero)
-	a.lowzero = start
-	ubOff := a.delta - min // usedBase index for candidate i is ubOff+i
+	lz := a.taken.level(0).nextZero(a.lowzero[0])
+	a.lowzero[0] = lz
+	start := lz
+
+	// A line with the exact same positions cannot fit at or before the previous
+	// placement of that shape, since taken and usedBase bits are never cleared.
+	shKey := key{shapeHash, len(pairs)}
+	var plan shapePlan
+	var hasPlan bool
+	if se, ok := a.shapes[shKey]; ok && samePos(se.pairs, pairs) {
+		if se.nextStart > start {
+			start = se.nextStart
+		}
+		plan = se.plan
+		hasPlan = true
+	}
+	if !hasPlan {
+		plan = a.buildPlan(pairs, int32(min))
+	}
+
+	// Advance past all prefixes that have no free run of the anchor's width.
+	if lvl := plan.anchorLvl; lvl > 0 {
+		if a.lowzero[lvl] < lz {
+			a.lowzero[lvl] = lz
+		}
+		lzA := a.taken.level(lvl).nextZero(a.lowzero[lvl])
+		a.lowzero[lvl] = lzA
+		if c := lzA - int(plan.anchorOff); c > start {
+			start = c
+		}
+	}
+
+	base := a.search(min, start, plan)
+	a.shapes[shKey] = shapeEntry{pairs: pairs, nextStart: base + min + 1, plan: plan}
+
+	a.taken.setPairs(base, pairs)
+	a.usedBase.set(a.delta + base)
+	if max+base >= a.size {
+		a.size = max + base + 1
+		a.grow(a.size)
+	}
+	a.prev[k] = base
+	for _, p := range pairs {
+		pos := int(p.pos)
+		a.table[base+pos] = int(p.val)
+		a.check[base+pos] = pos + 1
+	}
+	return base
+}
+
+// search finds the smallest base offset (with first pair at >= start) at which all
+// the pairs of a line fit into the free slots of the table. It tests 64 candidate
+// offsets at a time, aligning the 64-bit window to the widest contiguous run in the
+// line ("anchor") so that dilated bitmaps skip dense regions in a single load and
+// test runs of up to 32 consecutive pairs per probe.
+func (a *allocator) search(min, start int, plan shapePlan) int {
 	size := a.size
+	if start >= size {
+		return size - min
+	}
+
+	aOff := int(plan.anchorOff)
+	usedBase := a.usedBase
+
+	// When start < 64 and aOff > 0, check candidates in [start, min(64, size)) with a
+	// single candidate-aligned word so that all remaining candidates satisfy cand >= 64,
+	// guaranteeing (cand + aOff)&^63 >= aOff and non-negative indices in the main loop.
+	if start < 64 && aOff > 0 {
+		first := (uint64(1) << uint(start)) - 1
+		m := ^(a.taken.data[0] | first)
+		if m != 0 {
+			m &^= a.taken.level(plan.anchorLvl).word(aOff)
+			for _, pr := range plan.probes {
+				if m == 0 {
+					break
+				}
+				m &^= a.taken.level(pr.lvl).word(aOff + int(pr.off))
+			}
+			if m != 0 {
+				m &^= usedBase.word(a.delta - min)
+				if m != 0 {
+					cand := bits.TrailingZeros64(m)
+					if cand >= size {
+						return size - min
+					}
+					return cand - min
+				}
+			}
+		}
+		start = 64
+		if start >= size {
+			return size - min
+		}
+	}
+
+	aStart := start + aOff
+	aSize := size + aOff
+	wStart := uint(aStart) >> 6
+	endW := uint(aSize+63) >> 6
+	stride := a.taken.stride
+	data := a.taken.data
+	anchorBmp := data[uint(plan.anchorLvl)*stride : uint(plan.anchorLvl)*stride+endW]
+	probes := plan.probes
 	first := uint64(0)
-	if s := uint(start) & 63; s != 0 {
+	if s := uint(aStart) & 63; s != 0 {
 		first = (uint64(1) << s) - 1 // candidates below "start" are already taken
 	}
-	for i := start &^ 63; i < size; i += 64 {
-		m := ^(a.taken.word(i) | first)
+	ubDelta := a.delta - min - aOff
+
+	if len(probes) == 0 {
+		for w := wStart; w < endW; w++ {
+			m := ^(anchorBmp[w] | first)
+			first = 0
+			if m == 0 {
+				continue
+			}
+			m &^= usedBase.word(int(w<<6) + ubDelta)
+			if m != 0 {
+				cand := int(w<<6) + bits.TrailingZeros64(m) - aOff
+				if cand >= size {
+					break
+				}
+				return cand - min
+			}
+		}
+		return size - min
+	}
+
+	// Hoist the widest secondary probe out of the inner loop: it eliminates most
+	// remaining candidates without entering the probe loop or reloading its slice.
+	p0 := probes[0]
+	p0Base := uint(p0.lvl)*stride + uint(int(wStart)+int(p0.wOff))
+	p0Bmp := data[p0Base : p0Base+(endW-wStart)+1]
+	p0S := uint(p0.s) & 63
+	p0RS := (64 - p0S) & 63
+	rest := probes[1:]
+
+	for w := wStart; w < endW; w++ {
+		m := ^(anchorBmp[w] | first)
 		first = 0
 		if m == 0 {
 			continue
 		}
-		m &^= a.usedBase.word(ubOff + i)
+		idx0 := w - wStart
+		if p0S == 0 {
+			m &^= p0Bmp[idx0]
+		} else {
+			m &^= p0Bmp[idx0]>>p0S | p0Bmp[idx0+1]<<p0RS
+		}
 		if m == 0 {
 			continue
 		}
-		for _, q := range rel {
-			m &^= a.taken.word(i + q)
+		for _, pr := range rest {
+			j := uint(pr.lvl)*stride + uint(int(w)+int(pr.wOff))
+			if s := uint(pr.s); s == 0 {
+				m &^= data[j]
+			} else {
+				m &^= data[j]>>(s&63) | data[j+1]<<((64-s)&63)
+			}
 			if m == 0 {
 				break
 			}
 		}
+		if m == 0 {
+			continue
+		}
+		// usedBase rarely conflicts (<0.1% of windows), so check it only after all taken probes pass.
+		m &^= usedBase.word(int(w<<6) + ubDelta)
 		if m != 0 {
-			cand := i + bits.TrailingZeros64(m)
+			cand := int(w<<6) + bits.TrailingZeros64(m) - aOff
 			if cand >= size {
 				break
 			}
@@ -418,6 +766,88 @@ func (a *allocator) search(pairs []pair, min, max int) (base int) {
 		}
 	}
 	return size - min
+}
+
+// dilatedBitmap maintains "taken" together with power-of-two OR-dilations in a single
+// flat backing slice: bit x of level lvl (at data[lvl*stride + x/64]) is 1 iff any of
+// level 0 bits [x .. x+(1<<lvl)-1] is 1.
+type dilatedBitmap struct {
+	data   []uint64
+	stride uint
+}
+
+func (d *dilatedBitmap) level(lvl uint8) bitmap {
+	off := uint(lvl) * d.stride
+	return bitmap(d.data[off : off+d.stride])
+}
+
+func (d *dilatedBitmap) grow(size int) {
+	// Two extra words so word() and updateWord() can always read [j+1].
+	ln := uint((size+63)/64 + 2)
+	if d.stride >= ln {
+		return
+	}
+	newStride := d.stride * 2
+	if newStride < ln {
+		newStride = ln
+	}
+	nd := make([]uint64, numDilateLevels*newStride)
+	if d.stride > 0 {
+		for lvl := uint(0); lvl < numDilateLevels; lvl++ {
+			copy(nd[lvl*newStride:], d.data[lvl*d.stride:(lvl+1)*d.stride])
+		}
+	}
+	d.data = nd
+	d.stride = newStride
+}
+
+func (d *dilatedBitmap) setPairs(base int, pairs []pair) {
+	b0 := d.data[:d.stride]
+	for _, p := range pairs {
+		idx := uint(base + int(p.pos))
+		b0[idx>>6] |= uint64(1) << (idx & 63)
+	}
+	// Recompute dilated levels once per affected word (each bit in word w can affect
+	// words w and w-1 of the dilated bitmaps since max run width is 32 <= 64).
+	last := -1
+	for _, p := range pairs {
+		w := (base + int(p.pos)) >> 6
+		if w == last {
+			continue
+		}
+		if w > 0 && w-1 > last {
+			d.updateWord(uint(w - 1))
+		}
+		d.updateWord(uint(w))
+		last = w
+	}
+}
+
+func (d *dilatedBitmap) updateWord(w uint) {
+	s := d.stride
+	data := d.data
+	_ = data[5*s+w]
+	lo := data[w]
+	hi := data[w+1]
+
+	lo |= lo>>1 | hi<<63
+	hi |= hi >> 1
+	data[s+w] = lo
+
+	lo |= lo>>2 | hi<<62
+	hi |= hi >> 2
+	data[2*s+w] = lo
+
+	lo |= lo>>4 | hi<<60
+	hi |= hi >> 4
+	data[3*s+w] = lo
+
+	lo |= lo>>8 | hi<<56
+	hi |= hi >> 8
+	data[4*s+w] = lo
+
+	lo |= lo>>16 | hi<<48
+	data[5*s+w] = lo
 }
 
 // bitmap is a growable bit set backed by 64-bit words. Unlike container.BitSet it
@@ -428,7 +858,17 @@ func (b *bitmap) grow(size int) {
 	// One extra word so that word() can always read b[j+1].
 	ln := (size+63)/64 + 1
 	if len(*b) < ln {
-		*b = append(*b, make([]uint64, ln-len(*b))...)
+		if cap(*b) >= ln {
+			*b = (*b)[:ln]
+		} else {
+			newCap := cap(*b) * 2
+			if newCap < ln {
+				newCap = ln
+			}
+			nb := make([]uint64, ln, newCap)
+			copy(nb, *b)
+			*b = nb
+		}
 	}
 }
 
@@ -465,27 +905,19 @@ func (b bitmap) nextZero(start int) int {
 // pickDefault returns the most common element in a given array. Ties are broken
 // in favor of the smallest value.
 //
-// "reuse" is a scratch counter array indexed by (value - min); only the buckets
-// actually used by "arr" are touched, so the cost does not depend on the range of
-// the values (which can be in the tens of thousands for parser actions).
-func pickDefault(arr []int, reuse []int) int {
-	min := arr[0]
+// "reuse" is an all-zeros scratch counter array indexed by (value + bias). Only
+// the touched buckets are cleared before returning.
+func pickDefault(arr []int, reuse []int32, bias int) int {
+	ret, cnt := arr[0], int32(0)
 	for _, val := range arr {
-		if val < min {
-			min = val
-		}
-	}
-	for _, val := range arr {
-		reuse[val-min] = 0
-	}
-	for _, val := range arr {
-		reuse[val-min]++
-	}
-	ret, cnt := min, 0
-	for _, val := range arr {
-		if c := reuse[val-min]; c > cnt || c == cnt && val < ret {
+		c := reuse[val+bias] + 1
+		reuse[val+bias] = c
+		if c > cnt || c == cnt && val < ret {
 			ret, cnt = val, c
 		}
+	}
+	for _, val := range arr {
+		reuse[val+bias] = 0
 	}
 	return ret
 }
