@@ -99,5 +99,28 @@ INSTANTIATE_TEST_SUITE_P(Vals, LexerTest, testing::ValuesIn(tests),
                            return info.param.name;
                          });
 
+TEST(LexerTest, Columns) {
+  struct {
+    std::string input;
+    int64_t line, column;  // of the last token
+  } tests[] = {
+      {"foo", 1, 1},
+      {"foo bar", 1, 5},
+      {"foo\nbar", 2, 1},
+      {"foo\n\n  bar", 3, 3},
+      {"foo /* x\ny */ bar", 2, 6},
+  };
+  for (const auto &tc : tests) {
+    Lexer l(tc.input);
+    int64_t line = 0, column = 0;
+    while (l.Next() != Token::EOI) {
+      line = l.LastTokenLine();
+      column = l.LastTokenColumn();
+    }
+    EXPECT_EQ(line, tc.line) << tc.input;
+    EXPECT_EQ(column, tc.column) << tc.input;
+  }
+}
+
 }  // namespace
 }  // namespace json

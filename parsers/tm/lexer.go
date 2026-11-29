@@ -109,7 +109,7 @@ restart:
 			}
 			if l.ch == '\n' {
 				l.line++
-				l.lineOffset = l.offset
+				l.lineOffset = l.offset + 1
 			}
 
 			// Scan the next character.
@@ -153,7 +153,7 @@ restart:
 					if tmScanNewline[t-1] {
 						l.line += strings.Count(src[start:o], "\n")
 						if i := strings.LastIndexByte(src[start:o], '\n'); i >= 0 {
-							l.lineOffset = start + i
+							l.lineOffset = start + i + 1
 						}
 					}
 					l.offset = o

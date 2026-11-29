@@ -201,3 +201,28 @@ func TestLexer(t *testing.T) {
 		}
 	}
 }
+
+func TestColumns(t *testing.T) {
+	tests := []struct {
+		input     string
+		line, col int // of the last token
+	}{
+		{"a", 1, 1},
+		{"a b", 1, 3},
+		{"a\nb", 2, 1},
+		{"a\n\n  b", 3, 3},       // the second newline is skipped by an accelerator
+		{"a /* x\ny */ b", 2, 6}, // a newline inside a comment
+		{"a\n/* x\n*/b", 3, 3},
+	}
+	l := new(tm.Lexer)
+	for _, tc := range tests {
+		l.Init(tc.input)
+		var line, col int
+		for tok := l.Next(); tok != token.EOI; tok = l.Next() {
+			line, col = l.Line(), l.Column()
+		}
+		if line != tc.line || col != tc.col {
+			t.Errorf("%q: the last token is at %v:%v, want %v:%v", tc.input, line, col, tc.line, tc.col)
+		}
+	}
+}

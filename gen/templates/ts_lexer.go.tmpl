@@ -312,7 +312,7 @@ export class Lexer {
           if (this._ch === '\n'.charCodeAt(0)) {
             this._line++;
 {{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
-            this._lineOffset = this._offset;
+            this._lineOffset = this._offset + 1;
 {{ end -}}
           }
 {{ end -}}

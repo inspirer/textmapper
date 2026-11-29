@@ -160,7 +160,7 @@ restart:
       hash = hash * 31 + static_cast<uint32_t>(input_rune_);
       if (input_rune_ == '\n') {
         line_++;
-        line_offset_ = offset_;
+        line_offset_ = offset_ + 1;
       }
 
       // Scan the next character.

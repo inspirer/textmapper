@@ -118,7 +118,7 @@ restart:
 			if src[o] == '\n' {
 				l.line++
 {{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
-				l.lineOffset = o
+				l.lineOffset = o + 1
 {{ end -}}
 			}
 {{ end -}}
@@ -200,7 +200,7 @@ restart:
 			if l.ch == '\n' {
 				l.line++
 {{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
-				l.lineOffset = l.offset
+				l.lineOffset = l.offset + 1
 {{ end -}}
 			}
 {{ end -}}
@@ -254,7 +254,7 @@ restart:
 						l.line += "strings".Count(src[start:o], "\n")
 {{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
 						if i := "strings".LastIndexByte(src[start:o], '\n'); i >= 0 {
-							l.lineOffset = start + i
+							l.lineOffset = start + i + 1
 						}
 {{ end -}}
 					}

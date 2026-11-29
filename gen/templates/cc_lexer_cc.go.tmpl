@@ -237,7 +237,7 @@ restart:
       if (input_rune_ == '\n') {
         line_++;
 {{ if or .Options.TokenLineOffset .Options.TokenColumn -}}
-        line_offset_ = offset_;
+        line_offset_ = offset_ + 1;
 {{ end -}}
       }
 {{ end -}}
