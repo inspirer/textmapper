@@ -261,6 +261,20 @@ func (g *Grammar) NeedsApplyRule(r *Rule) bool {
 	return act.Code != "" || len(act.Report) > 0
 }
 
+// HasApplyRuleCases reports whether the generated applyRule function has cases for individual
+// rules or lookahead rules, beyond reporting the default node types of rules.
+func (g *Grammar) HasApplyRuleCases() bool {
+	if len(g.Parser.Tables.Lookaheads) > 0 {
+		return true
+	}
+	for _, r := range g.Parser.Rules {
+		if g.NeedsApplyRule(r) {
+			return true
+		}
+	}
+	return false
+}
+
 // ReduceDispatch tells the generated parser how to dispatch reductions:
 //
 //	"table":  consult a per-rule table to skip applyRule when reducing a rule has no effect

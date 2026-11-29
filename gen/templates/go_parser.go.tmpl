@@ -1097,7 +1097,7 @@ func lookahead({{if $.Options.Cancellable}}ctx "context".Context, {{end}}{{ if .
 
 {{- define "applyRule" -}}
 func (p *Parser) applyRule({{if $.Options.Cancellable}}ctx "context".Context, {{end}}rule int32, lhs *stackEntry, stack []stackEntry, {{template "lexerParam" .}}{{if .NeedsSession}}, s *session{{end}}) (err error) {
-{{ if or .Parser.HasActions .Parser.Tables.Lookaheads -}}
+{{ if .HasApplyRuleCases -}}
 	switch rule {
 {{ range $index, $rule := .Parser.Rules -}}
 {{ $rulelen := index $.Parser.Tables.RuleLen $index -}}

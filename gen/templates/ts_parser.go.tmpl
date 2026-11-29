@@ -460,7 +460,7 @@ export class Parser {
 
 {{- define "applyRule" -}}
   private applyRule(rule: number, lhs: {{template "commonPkg"}}.StackEntry, stack: {{template "commonPkg"}}.StackEntry[], {{template "lexerParam" .}}{{if .NeedsSession}}, s: Session{{end}}) : void {
-{{ if or .Parser.HasActions .Parser.Tables.Lookaheads -}}
+{{ if .HasApplyRuleCases -}}
     switch (rule) {
 {{ range $index, $rule := .Parser.Rules -}}
 {{ $rulelen := index $.Parser.Tables.RuleLen $index -}}
