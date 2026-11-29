@@ -851,7 +851,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 	case 5840: // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 		p.listener(TsConst, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5852: // NamespaceDeclaration : 'module' StringLiteral NamespaceBody
+	case 5852: // NamespaceDeclaration : 'module' .afterModifier StringLiteral NamespaceBody
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 5868: // AmbientVariableDeclaration : 'var' AmbientBindingList ';'
 		p.listener(Var, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
@@ -861,9 +861,9 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(Const, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 	case 5884: // AmbientEnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 		p.listener(TsConst, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5912: // AmbientModuleDeclaration : 'module' StringLiteral AmbientModuleBody
+	case 5912: // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral AmbientModuleBody
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5913: // AmbientModuleDeclaration : 'module' StringLiteral ';'
+	case 5913: // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral ';'
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 6002:
 		var ok bool

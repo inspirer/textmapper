@@ -75,8 +75,6 @@ var noLineBreakStates = map[int]bool{
 	290:  true,
 	376:  true,
 	444:  true,
-	449:  true,
-	460:  true,
 	476:  true,
 	536:  true,
 	540:  true,
@@ -100,7 +98,6 @@ var noLineBreakStates = map[int]bool{
 	1358: true,
 	1362: true,
 	1385: true,
-	1500: true,
 	1576: true,
 	1590: true,
 	1918: true,
@@ -1053,6 +1050,260 @@ var afterYieldStates = map[int]bool{
 	8202: true,
 	9295: true,
 	9837: true,
+}
+
+var afterModifierStates = map[int]bool{
+	60:   true,
+	61:   true,
+	62:   true,
+	63:   true,
+	74:   true,
+	76:   true,
+	79:   true,
+	80:   true,
+	81:   true,
+	83:   true,
+	84:   true,
+	88:   true,
+	226:  true,
+	227:  true,
+	228:  true,
+	229:  true,
+	240:  true,
+	242:  true,
+	245:  true,
+	246:  true,
+	247:  true,
+	249:  true,
+	250:  true,
+	254:  true,
+	488:  true,
+	489:  true,
+	490:  true,
+	501:  true,
+	508:  true,
+	511:  true,
+	515:  true,
+	705:  true,
+	706:  true,
+	707:  true,
+	708:  true,
+	709:  true,
+	710:  true,
+	711:  true,
+	837:  true,
+	838:  true,
+	839:  true,
+	850:  true,
+	857:  true,
+	860:  true,
+	864:  true,
+	1034: true,
+	1035: true,
+	1036: true,
+	1037: true,
+	1038: true,
+	1039: true,
+	1040: true,
+	1041: true,
+	1042: true,
+	1043: true,
+	1044: true,
+	1046: true,
+	1093: true,
+	1094: true,
+	1095: true,
+	1106: true,
+	1113: true,
+	1116: true,
+	1120: true,
+	1164: true,
+	1166: true,
+	1351: true,
+	1352: true,
+	1353: true,
+	1354: true,
+	1355: true,
+	1356: true,
+	1357: true,
+	1602: true,
+	1603: true,
+	1604: true,
+	1615: true,
+	1622: true,
+	1625: true,
+	1629: true,
+	1940: true,
+	1941: true,
+	1942: true,
+	1953: true,
+	1960: true,
+	1963: true,
+	1967: true,
+	2038: true,
+	2214: true,
+	2215: true,
+	2216: true,
+	2227: true,
+	2234: true,
+	2237: true,
+	2241: true,
+	2636: true,
+	2637: true,
+	2638: true,
+	2649: true,
+	2656: true,
+	2659: true,
+	2663: true,
+	2953: true,
+	2954: true,
+	2955: true,
+	2966: true,
+	2973: true,
+	2976: true,
+	2980: true,
+	3162: true,
+	3163: true,
+	3164: true,
+	3165: true,
+	3166: true,
+	3167: true,
+	3168: true,
+	3444: true,
+	3445: true,
+	3446: true,
+	3457: true,
+	3464: true,
+	3467: true,
+	3471: true,
+	4276: true,
+	4277: true,
+	4278: true,
+	4289: true,
+	4296: true,
+	4299: true,
+	4303: true,
+	4374: true,
+	4375: true,
+	4376: true,
+	4377: true,
+	4378: true,
+	4949: true,
+	4950: true,
+	4951: true,
+	4952: true,
+	4963: true,
+	4965: true,
+	4968: true,
+	4969: true,
+	4970: true,
+	4972: true,
+	4973: true,
+	4977: true,
+	5622: true,
+	5623: true,
+	5624: true,
+	5635: true,
+	5642: true,
+	5645: true,
+	5649: true,
+	5845: true,
+	5846: true,
+	5847: true,
+	5858: true,
+	5865: true,
+	5868: true,
+	5872: true,
+	5950: true,
+	5951: true,
+	5952: true,
+	5953: true,
+	5954: true,
+	5955: true,
+	5956: true,
+	6313: true,
+	6314: true,
+	6315: true,
+	6316: true,
+	6327: true,
+	6329: true,
+	6332: true,
+	6333: true,
+	6334: true,
+	6336: true,
+	6337: true,
+	6341: true,
+	6851: true,
+	6852: true,
+	6853: true,
+	6854: true,
+	6855: true,
+	6856: true,
+	6857: true,
+	6979: true,
+	6980: true,
+	6981: true,
+	6992: true,
+	6999: true,
+	7002: true,
+	7006: true,
+	7230: true,
+	7231: true,
+	7232: true,
+	7243: true,
+	7250: true,
+	7253: true,
+	7257: true,
+	7336: true,
+	7337: true,
+	7338: true,
+	7339: true,
+	7340: true,
+	7341: true,
+	7342: true,
+	8090: true,
+	8091: true,
+	8092: true,
+	8093: true,
+	8094: true,
+	8095: true,
+	8096: true,
+	8218: true,
+	8219: true,
+	8220: true,
+	8231: true,
+	8238: true,
+	8241: true,
+	8245: true,
+	8935: true,
+	8936: true,
+	8937: true,
+	8948: true,
+	8955: true,
+	8958: true,
+	8962: true,
+	9311: true,
+	9312: true,
+	9313: true,
+	9324: true,
+	9331: true,
+	9334: true,
+	9338: true,
+	9853: true,
+	9854: true,
+	9855: true,
+	9866: true,
+	9873: true,
+	9876: true,
+	9880: true,
+}
+
+var sameLineInTypeStates = map[int]bool{
+	444:  true,
+	449:  true,
+	460:  true,
+	1500: true,
+	3050: true,
 }
 
 var tmNonterminals = [...]string{
@@ -46070,18 +46321,18 @@ var tmRuleType = [...]NodeType{
 	0,                         // Modifier : AccessibilityModifier
 	0,                         // Modifier : Decorator
 	Static,                    // Modifier : 'static'
-	TsAbstract,                // Modifier : 'abstract'
-	TsOverride,                // Modifier : 'override'
-	TsReadonly,                // Modifier : 'readonly'
-	Accessor,                  // Modifier : 'accessor'
+	TsAbstract,                // Modifier : 'abstract' .afterModifier
+	TsOverride,                // Modifier : 'override' .afterModifier
+	TsReadonly,                // Modifier : 'readonly' .afterModifier
+	Accessor,                  // Modifier : 'accessor' .afterModifier
 	0,                         // Modifier_WithDeclare : AccessibilityModifier
 	0,                         // Modifier_WithDeclare : Decorator
 	Static,                    // Modifier_WithDeclare : 'static'
-	TsAbstract,                // Modifier_WithDeclare : 'abstract'
-	TsOverride,                // Modifier_WithDeclare : 'override'
-	TsReadonly,                // Modifier_WithDeclare : 'readonly'
-	Accessor,                  // Modifier_WithDeclare : 'accessor'
-	TsDeclare,                 // Modifier_WithDeclare : 'declare'
+	TsAbstract,                // Modifier_WithDeclare : 'abstract' .afterModifier
+	TsOverride,                // Modifier_WithDeclare : 'override' .afterModifier
+	TsReadonly,                // Modifier_WithDeclare : 'readonly' .afterModifier
+	Accessor,                  // Modifier_WithDeclare : 'accessor' .afterModifier
+	TsDeclare,                 // Modifier_WithDeclare : 'declare' .afterModifier
 	0,                         // Modifiers : Modifier
 	0,                         // Modifiers : Modifiers Modifier
 	0,                         // Modifiers_WithDeclare : Modifier_WithDeclare
@@ -46462,8 +46713,8 @@ var tmRuleType = [...]NodeType{
 	TsPredefinedType,          // PredefinedType : 'undefined'
 	TsPredefinedType,          // PredefinedType : 'never'
 	TsPredefinedType,          // PredefinedType : 'object'
-	TsTypeReference,           // TypeReference : TypeName .noLineBreak TypeArguments %prec resolveShift
-	TsTypeReference,           // TypeReference : TypeName .noLineBreak %prec resolveShift
+	TsTypeReference,           // TypeReference : TypeName .sameLineInType TypeArguments %prec resolveShift
+	TsTypeReference,           // TypeReference : TypeName .sameLineInType %prec resolveShift
 	TsTypeName,                // TypeName : IdentifierReference_WithoutPredefinedTypes
 	TsTypeName,                // TypeName : NamespaceName '.' IdentifierReference_WithDefault
 	0,                         // NamespaceName : IdentifierReference
@@ -46484,10 +46735,10 @@ var tmRuleType = [...]NodeType{
 	0,                         // TypeMember : IndexSignature
 	0,                         // TypeMember : AccessorSignature
 	0,                         // TypeMember : SyntaxError
-	TsArrayType,               // ArrayType : PrimaryType .noLineBreak '[' ']'
-	TsArrayType,               // ArrayType_NoQuest : PrimaryType_NoQuest .noLineBreak '[' ']'
-	TsIndexedAccessType,       // IndexedAccessType : PrimaryType .noLineBreak '[' Type ']'
-	TsIndexedAccessType,       // IndexedAccessType_NoQuest : PrimaryType_NoQuest .noLineBreak '[' Type_NoQuest ']'
+	TsArrayType,               // ArrayType : PrimaryType .sameLineInType '[' ']'
+	TsArrayType,               // ArrayType_NoQuest : PrimaryType_NoQuest .sameLineInType '[' ']'
+	TsIndexedAccessType,       // IndexedAccessType : PrimaryType .sameLineInType '[' Type ']'
+	TsIndexedAccessType,       // IndexedAccessType_NoQuest : PrimaryType_NoQuest .sameLineInType '[' Type_NoQuest ']'
 	0,                         // StartOfMappedType : '+' 'readonly'
 	0,                         // StartOfMappedType : '-' 'readonly'
 	0,                         // StartOfMappedType : 'readonly' '[' IdentifierName 'in'
@@ -46607,10 +46858,10 @@ var tmRuleType = [...]NodeType{
 	TsConstructorType,         // ConstructorType_NoQuest : 'abstract' 'new' ParameterList '=>' Type_NoQuest
 	TsConstructorType,         // ConstructorType_NoQuest : 'new' TypeParameters ParameterList '=>' Type_NoQuest
 	TsConstructorType,         // ConstructorType_NoQuest : 'new' ParameterList '=>' Type_NoQuest
-	TsTypeQuery,               // TypeQuery : 'typeof' TypeQueryExpression .noLineBreak TypeArguments %prec resolveShift
-	TsTypeQuery,               // TypeQuery : 'typeof' TypeQueryExpression .noLineBreak %prec resolveShift
-	TsImportType,              // ImportType : ImportTypeStart .noLineBreak TypeArguments %prec resolveShift
-	TsImportType,              // ImportType : ImportTypeStart .noLineBreak %prec resolveShift
+	TsTypeQuery,               // TypeQuery : 'typeof' TypeQueryExpression .sameLineInType TypeArguments %prec resolveShift
+	TsTypeQuery,               // TypeQuery : 'typeof' TypeQueryExpression .sameLineInType %prec resolveShift
+	TsImportType,              // ImportType : ImportTypeStart .sameLineInType TypeArguments %prec resolveShift
+	TsImportType,              // ImportType : ImportTypeStart .sameLineInType %prec resolveShift
 	TsImportTypeStart,         // ImportTypeStart : 'typeof' 'import' '(' Type ')'
 	TsImportTypeStart,         // ImportTypeStart : 'import' '(' Type ')'
 	TsImportTypeStart,         // ImportTypeStart : ImportTypeStart '.' IdentifierNameRef
@@ -46798,9 +47049,9 @@ var tmRuleType = [...]NodeType{
 	RestParameter,             // Parameter_Yield_Await : '...' BindingPattern_Yield_Await
 	TsThisParameter,           // Parameter_Yield_Await : 'this' TypeAnnotation
 	0,                         // Parameter_Yield_Await : SyntaxError
-	TsPublic,                  // AccessibilityModifier : 'public'
-	TsPrivate,                 // AccessibilityModifier : 'private'
-	TsProtected,               // AccessibilityModifier : 'protected'
+	TsPublic,                  // AccessibilityModifier : 'public' .afterModifier
+	TsPrivate,                 // AccessibilityModifier : 'private' .afterModifier
+	TsProtected,               // AccessibilityModifier : 'protected' .afterModifier
 	TsConstructSignature,      // ConstructSignature : Modifiers 'new' TypeParameters ParameterList TypeAnnotation
 	TsConstructSignature,      // ConstructSignature : Modifiers 'new' TypeParameters ParameterList
 	TsConstructSignature,      // ConstructSignature : Modifiers 'new' ParameterList TypeAnnotation
@@ -46823,10 +47074,10 @@ var tmRuleType = [...]NodeType{
 	Getter,                    // AccessorSignature : 'get' PropertyName '(' ')' TypeAnnotationopt
 	Setter,                    // AccessorSignature : Modifiers 'set' PropertyName '(' PropertySetParameterList ')'
 	Setter,                    // AccessorSignature : 'set' PropertyName '(' PropertySetParameterList ')'
-	TsTypeAliasDecl,           // TypeAliasDeclaration : 'type' BindingIdentifier TypeParameters '=' Type ';'
-	TsTypeAliasDecl,           // TypeAliasDeclaration : 'type' BindingIdentifier '=' Type ';'
-	TsInterface,               // InterfaceDeclaration : 'interface' BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
-	TsInterface,               // InterfaceDeclaration : 'interface' BindingIdentifier TypeParametersopt ObjectType
+	TsTypeAliasDecl,           // TypeAliasDeclaration : 'type' .afterModifier BindingIdentifier TypeParameters '=' Type ';'
+	TsTypeAliasDecl,           // TypeAliasDeclaration : 'type' .afterModifier BindingIdentifier '=' Type ';'
+	TsInterface,               // InterfaceDeclaration : 'interface' .afterModifier BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
+	TsInterface,               // InterfaceDeclaration : 'interface' .afterModifier BindingIdentifier TypeParametersopt ObjectType
 	TsInterfaceExtends,        // InterfaceExtendsClause : 'extends' TypeReference_list_Comma_separated
 	TsEnum,                    // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 	TsEnum,                    // EnumDeclaration : 'enum' BindingIdentifier EnumBody
@@ -46838,24 +47089,24 @@ var tmRuleType = [...]NodeType{
 	TsEnumMember,              // EnumMember : PropertyName
 	TsEnumMember,              // EnumMember : PropertyName '=' AssignmentExpression_In
 	TsEnumMember,              // EnumMember : PropertyName '=' BrokenExpr
-	TsNamespace,               // NamespaceDeclaration : 'namespace' IdentifierPath NamespaceBody
-	TsNamespace,               // NamespaceDeclaration : 'module' IdentifierPath NamespaceBody
-	TsNamespace,               // NamespaceDeclaration : 'module' StringLiteral NamespaceBody
+	TsNamespace,               // NamespaceDeclaration : 'namespace' .afterModifier IdentifierPath NamespaceBody
+	TsNamespace,               // NamespaceDeclaration : 'module' .afterModifier IdentifierPath NamespaceBody
+	TsNamespace,               // NamespaceDeclaration : 'module' .afterModifier StringLiteral NamespaceBody
 	0,                         // IdentifierPath : BindingIdentifier
 	0,                         // IdentifierPath : IdentifierPath '.' BindingIdentifier
 	TsNamespaceBody,           // NamespaceBody : '{' .recoveryScope ModuleItemList '}'
 	TsNamespaceBody,           // NamespaceBody : '{' .recoveryScope '}'
 	TsImportAliasDecl,         // ImportAliasDeclaration : 'import' lookahead_notStartOfTypeImport BindingIdentifier '=' EntityName ';'
 	0,                         // EntityName : NamespaceName
-	TsAmbientVar,              // AmbientDeclaration : 'declare' AmbientVariableDeclaration
-	TsAmbientFunc,             // AmbientDeclaration : 'declare' AmbientFunctionDeclaration
-	TsAmbientClass,            // AmbientDeclaration : 'declare' AmbientClassDeclaration
-	TsAmbientInterface,        // AmbientDeclaration : 'declare' AmbientInterfaceDeclaration
-	TsAmbientEnum,             // AmbientDeclaration : 'declare' AmbientEnumDeclaration
-	TsAmbientNamespace,        // AmbientDeclaration : 'declare' AmbientNamespaceDeclaration
-	TsAmbientModule,           // AmbientDeclaration : 'declare' AmbientModuleDeclaration
-	TsAmbientGlobal,           // AmbientDeclaration : 'declare' AmbientGlobalDeclaration
-	TsAmbientTypeAlias,        // AmbientDeclaration : 'declare' TypeAliasDeclaration
+	TsAmbientVar,              // AmbientDeclaration : 'declare' .afterModifier AmbientVariableDeclaration
+	TsAmbientFunc,             // AmbientDeclaration : 'declare' .afterModifier AmbientFunctionDeclaration
+	TsAmbientClass,            // AmbientDeclaration : 'declare' .afterModifier AmbientClassDeclaration
+	TsAmbientInterface,        // AmbientDeclaration : 'declare' .afterModifier AmbientInterfaceDeclaration
+	TsAmbientEnum,             // AmbientDeclaration : 'declare' .afterModifier AmbientEnumDeclaration
+	TsAmbientNamespace,        // AmbientDeclaration : 'declare' .afterModifier AmbientNamespaceDeclaration
+	TsAmbientModule,           // AmbientDeclaration : 'declare' .afterModifier AmbientModuleDeclaration
+	TsAmbientGlobal,           // AmbientDeclaration : 'declare' .afterModifier AmbientGlobalDeclaration
+	TsAmbientTypeAlias,        // AmbientDeclaration : 'declare' .afterModifier TypeAliasDeclaration
 	0,                         // AmbientVariableDeclaration : 'var' AmbientBindingList ';'
 	0,                         // AmbientVariableDeclaration : 'let' AmbientBindingList ';'
 	0,                         // AmbientVariableDeclaration : 'const' AmbientBindingList ';'
@@ -46900,10 +47151,10 @@ var tmRuleType = [...]NodeType{
 	TsAmbientTypeAlias,        // AmbientNamespaceElement : 'export' TypeAliasDeclaration
 	TsAmbientTypeAlias,        // AmbientNamespaceElement : TypeAliasDeclaration
 	TsAmbientExportDecl,       // AmbientNamespaceElement : 'export' ExportClause ';'
-	0,                         // AmbientModuleDeclaration : 'module' StringLiteral AmbientModuleBody
-	0,                         // AmbientModuleDeclaration : 'module' StringLiteral ';'
-	0,                         // AmbientModuleDeclaration : 'module' IdentifierPath AmbientModuleBody
-	0,                         // AmbientModuleDeclaration : 'module' IdentifierPath ';'
+	0,                         // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral AmbientModuleBody
+	0,                         // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral ';'
+	0,                         // AmbientModuleDeclaration : 'module' .afterModifier IdentifierPath AmbientModuleBody
+	0,                         // AmbientModuleDeclaration : 'module' .afterModifier IdentifierPath ';'
 	0,                         // AmbientModuleBody : '{' .recoveryScope AmbientModuleElement_list '}'
 	0,                         // AmbientModuleBody : '{' .recoveryScope '}'
 	0,                         // AmbientModuleElement_list : AmbientModuleElement_list AmbientModuleElement
@@ -52078,18 +52329,18 @@ var tmRuleAction = [...]int32{
 	0,                                // Modifier : AccessibilityModifier
 	0,                                // Modifier : Decorator
 	int32(Static),                    // Modifier : 'static'
-	int32(TsAbstract),                // Modifier : 'abstract'
-	int32(TsOverride),                // Modifier : 'override'
-	int32(TsReadonly),                // Modifier : 'readonly'
-	int32(Accessor),                  // Modifier : 'accessor'
+	int32(TsAbstract),                // Modifier : 'abstract' .afterModifier
+	int32(TsOverride),                // Modifier : 'override' .afterModifier
+	int32(TsReadonly),                // Modifier : 'readonly' .afterModifier
+	int32(Accessor),                  // Modifier : 'accessor' .afterModifier
 	0,                                // Modifier_WithDeclare : AccessibilityModifier
 	0,                                // Modifier_WithDeclare : Decorator
 	int32(Static),                    // Modifier_WithDeclare : 'static'
-	int32(TsAbstract),                // Modifier_WithDeclare : 'abstract'
-	int32(TsOverride),                // Modifier_WithDeclare : 'override'
-	int32(TsReadonly),                // Modifier_WithDeclare : 'readonly'
-	int32(Accessor),                  // Modifier_WithDeclare : 'accessor'
-	int32(TsDeclare),                 // Modifier_WithDeclare : 'declare'
+	int32(TsAbstract),                // Modifier_WithDeclare : 'abstract' .afterModifier
+	int32(TsOverride),                // Modifier_WithDeclare : 'override' .afterModifier
+	int32(TsReadonly),                // Modifier_WithDeclare : 'readonly' .afterModifier
+	int32(Accessor),                  // Modifier_WithDeclare : 'accessor' .afterModifier
+	int32(TsDeclare),                 // Modifier_WithDeclare : 'declare' .afterModifier
 	0,                                // Modifiers : Modifier
 	0,                                // Modifiers : Modifiers Modifier
 	0,                                // Modifiers_WithDeclare : Modifier_WithDeclare
@@ -52470,8 +52721,8 @@ var tmRuleAction = [...]int32{
 	int32(TsPredefinedType),          // PredefinedType : 'undefined'
 	int32(TsPredefinedType),          // PredefinedType : 'never'
 	int32(TsPredefinedType),          // PredefinedType : 'object'
-	int32(TsTypeReference),           // TypeReference : TypeName .noLineBreak TypeArguments %prec resolveShift
-	int32(TsTypeReference),           // TypeReference : TypeName .noLineBreak %prec resolveShift
+	int32(TsTypeReference),           // TypeReference : TypeName .sameLineInType TypeArguments %prec resolveShift
+	int32(TsTypeReference),           // TypeReference : TypeName .sameLineInType %prec resolveShift
 	int32(TsTypeName),                // TypeName : IdentifierReference_WithoutPredefinedTypes
 	-1,                               // TypeName : NamespaceName '.' IdentifierReference_WithDefault
 	0,                                // NamespaceName : IdentifierReference
@@ -52492,10 +52743,10 @@ var tmRuleAction = [...]int32{
 	0,                                // TypeMember : IndexSignature
 	0,                                // TypeMember : AccessorSignature
 	0,                                // TypeMember : SyntaxError
-	int32(TsArrayType),               // ArrayType : PrimaryType .noLineBreak '[' ']'
-	int32(TsArrayType),               // ArrayType_NoQuest : PrimaryType_NoQuest .noLineBreak '[' ']'
-	int32(TsIndexedAccessType),       // IndexedAccessType : PrimaryType .noLineBreak '[' Type ']'
-	int32(TsIndexedAccessType),       // IndexedAccessType_NoQuest : PrimaryType_NoQuest .noLineBreak '[' Type_NoQuest ']'
+	int32(TsArrayType),               // ArrayType : PrimaryType .sameLineInType '[' ']'
+	int32(TsArrayType),               // ArrayType_NoQuest : PrimaryType_NoQuest .sameLineInType '[' ']'
+	int32(TsIndexedAccessType),       // IndexedAccessType : PrimaryType .sameLineInType '[' Type ']'
+	int32(TsIndexedAccessType),       // IndexedAccessType_NoQuest : PrimaryType_NoQuest .sameLineInType '[' Type_NoQuest ']'
 	0,                                // StartOfMappedType : '+' 'readonly'
 	0,                                // StartOfMappedType : '-' 'readonly'
 	0,                                // StartOfMappedType : 'readonly' '[' IdentifierName 'in'
@@ -52615,10 +52866,10 @@ var tmRuleAction = [...]int32{
 	-1,                               // ConstructorType_NoQuest : 'abstract' 'new' ParameterList '=>' Type_NoQuest
 	-1,                               // ConstructorType_NoQuest : 'new' TypeParameters ParameterList '=>' Type_NoQuest
 	-1,                               // ConstructorType_NoQuest : 'new' ParameterList '=>' Type_NoQuest
-	int32(TsTypeQuery),               // TypeQuery : 'typeof' TypeQueryExpression .noLineBreak TypeArguments %prec resolveShift
-	int32(TsTypeQuery),               // TypeQuery : 'typeof' TypeQueryExpression .noLineBreak %prec resolveShift
-	int32(TsImportType),              // ImportType : ImportTypeStart .noLineBreak TypeArguments %prec resolveShift
-	int32(TsImportType),              // ImportType : ImportTypeStart .noLineBreak %prec resolveShift
+	int32(TsTypeQuery),               // TypeQuery : 'typeof' TypeQueryExpression .sameLineInType TypeArguments %prec resolveShift
+	int32(TsTypeQuery),               // TypeQuery : 'typeof' TypeQueryExpression .sameLineInType %prec resolveShift
+	int32(TsImportType),              // ImportType : ImportTypeStart .sameLineInType TypeArguments %prec resolveShift
+	int32(TsImportType),              // ImportType : ImportTypeStart .sameLineInType %prec resolveShift
 	-1,                               // ImportTypeStart : 'typeof' 'import' '(' Type ')'
 	int32(TsImportTypeStart),         // ImportTypeStart : 'import' '(' Type ')'
 	int32(TsImportTypeStart),         // ImportTypeStart : ImportTypeStart '.' IdentifierNameRef
@@ -52806,9 +53057,9 @@ var tmRuleAction = [...]int32{
 	int32(RestParameter),             // Parameter_Yield_Await : '...' BindingPattern_Yield_Await
 	int32(TsThisParameter),           // Parameter_Yield_Await : 'this' TypeAnnotation
 	0,                                // Parameter_Yield_Await : SyntaxError
-	int32(TsPublic),                  // AccessibilityModifier : 'public'
-	int32(TsPrivate),                 // AccessibilityModifier : 'private'
-	int32(TsProtected),               // AccessibilityModifier : 'protected'
+	int32(TsPublic),                  // AccessibilityModifier : 'public' .afterModifier
+	int32(TsPrivate),                 // AccessibilityModifier : 'private' .afterModifier
+	int32(TsProtected),               // AccessibilityModifier : 'protected' .afterModifier
 	int32(TsConstructSignature),      // ConstructSignature : Modifiers 'new' TypeParameters ParameterList TypeAnnotation
 	int32(TsConstructSignature),      // ConstructSignature : Modifiers 'new' TypeParameters ParameterList
 	int32(TsConstructSignature),      // ConstructSignature : Modifiers 'new' ParameterList TypeAnnotation
@@ -52831,10 +53082,10 @@ var tmRuleAction = [...]int32{
 	int32(Getter),                    // AccessorSignature : 'get' PropertyName '(' ')' TypeAnnotationopt
 	int32(Setter),                    // AccessorSignature : Modifiers 'set' PropertyName '(' PropertySetParameterList ')'
 	int32(Setter),                    // AccessorSignature : 'set' PropertyName '(' PropertySetParameterList ')'
-	int32(TsTypeAliasDecl),           // TypeAliasDeclaration : 'type' BindingIdentifier TypeParameters '=' Type ';'
-	int32(TsTypeAliasDecl),           // TypeAliasDeclaration : 'type' BindingIdentifier '=' Type ';'
-	int32(TsInterface),               // InterfaceDeclaration : 'interface' BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
-	int32(TsInterface),               // InterfaceDeclaration : 'interface' BindingIdentifier TypeParametersopt ObjectType
+	int32(TsTypeAliasDecl),           // TypeAliasDeclaration : 'type' .afterModifier BindingIdentifier TypeParameters '=' Type ';'
+	int32(TsTypeAliasDecl),           // TypeAliasDeclaration : 'type' .afterModifier BindingIdentifier '=' Type ';'
+	int32(TsInterface),               // InterfaceDeclaration : 'interface' .afterModifier BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
+	int32(TsInterface),               // InterfaceDeclaration : 'interface' .afterModifier BindingIdentifier TypeParametersopt ObjectType
 	int32(TsInterfaceExtends),        // InterfaceExtendsClause : 'extends' TypeReference_list_Comma_separated
 	-1,                               // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 	int32(TsEnum),                    // EnumDeclaration : 'enum' BindingIdentifier EnumBody
@@ -52846,24 +53097,24 @@ var tmRuleAction = [...]int32{
 	int32(TsEnumMember),              // EnumMember : PropertyName
 	int32(TsEnumMember),              // EnumMember : PropertyName '=' AssignmentExpression_In
 	int32(TsEnumMember),              // EnumMember : PropertyName '=' BrokenExpr
-	int32(TsNamespace),               // NamespaceDeclaration : 'namespace' IdentifierPath NamespaceBody
-	int32(TsNamespace),               // NamespaceDeclaration : 'module' IdentifierPath NamespaceBody
-	-1,                               // NamespaceDeclaration : 'module' StringLiteral NamespaceBody
+	int32(TsNamespace),               // NamespaceDeclaration : 'namespace' .afterModifier IdentifierPath NamespaceBody
+	int32(TsNamespace),               // NamespaceDeclaration : 'module' .afterModifier IdentifierPath NamespaceBody
+	-1,                               // NamespaceDeclaration : 'module' .afterModifier StringLiteral NamespaceBody
 	0,                                // IdentifierPath : BindingIdentifier
 	0,                                // IdentifierPath : IdentifierPath '.' BindingIdentifier
 	int32(TsNamespaceBody),           // NamespaceBody : '{' .recoveryScope ModuleItemList '}'
 	int32(TsNamespaceBody),           // NamespaceBody : '{' .recoveryScope '}'
 	int32(TsImportAliasDecl),         // ImportAliasDeclaration : 'import' lookahead_notStartOfTypeImport BindingIdentifier '=' EntityName ';'
 	0,                                // EntityName : NamespaceName
-	int32(TsAmbientVar),              // AmbientDeclaration : 'declare' AmbientVariableDeclaration
-	int32(TsAmbientFunc),             // AmbientDeclaration : 'declare' AmbientFunctionDeclaration
-	int32(TsAmbientClass),            // AmbientDeclaration : 'declare' AmbientClassDeclaration
-	int32(TsAmbientInterface),        // AmbientDeclaration : 'declare' AmbientInterfaceDeclaration
-	int32(TsAmbientEnum),             // AmbientDeclaration : 'declare' AmbientEnumDeclaration
-	int32(TsAmbientNamespace),        // AmbientDeclaration : 'declare' AmbientNamespaceDeclaration
-	int32(TsAmbientModule),           // AmbientDeclaration : 'declare' AmbientModuleDeclaration
-	int32(TsAmbientGlobal),           // AmbientDeclaration : 'declare' AmbientGlobalDeclaration
-	int32(TsAmbientTypeAlias),        // AmbientDeclaration : 'declare' TypeAliasDeclaration
+	int32(TsAmbientVar),              // AmbientDeclaration : 'declare' .afterModifier AmbientVariableDeclaration
+	int32(TsAmbientFunc),             // AmbientDeclaration : 'declare' .afterModifier AmbientFunctionDeclaration
+	int32(TsAmbientClass),            // AmbientDeclaration : 'declare' .afterModifier AmbientClassDeclaration
+	int32(TsAmbientInterface),        // AmbientDeclaration : 'declare' .afterModifier AmbientInterfaceDeclaration
+	int32(TsAmbientEnum),             // AmbientDeclaration : 'declare' .afterModifier AmbientEnumDeclaration
+	int32(TsAmbientNamespace),        // AmbientDeclaration : 'declare' .afterModifier AmbientNamespaceDeclaration
+	int32(TsAmbientModule),           // AmbientDeclaration : 'declare' .afterModifier AmbientModuleDeclaration
+	int32(TsAmbientGlobal),           // AmbientDeclaration : 'declare' .afterModifier AmbientGlobalDeclaration
+	int32(TsAmbientTypeAlias),        // AmbientDeclaration : 'declare' .afterModifier TypeAliasDeclaration
 	-1,                               // AmbientVariableDeclaration : 'var' AmbientBindingList ';'
 	-1,                               // AmbientVariableDeclaration : 'let' AmbientBindingList ';'
 	-1,                               // AmbientVariableDeclaration : 'const' AmbientBindingList ';'
@@ -52908,10 +53159,10 @@ var tmRuleAction = [...]int32{
 	int32(TsAmbientTypeAlias),        // AmbientNamespaceElement : 'export' TypeAliasDeclaration
 	int32(TsAmbientTypeAlias),        // AmbientNamespaceElement : TypeAliasDeclaration
 	int32(TsAmbientExportDecl),       // AmbientNamespaceElement : 'export' ExportClause ';'
-	-1,                               // AmbientModuleDeclaration : 'module' StringLiteral AmbientModuleBody
-	-1,                               // AmbientModuleDeclaration : 'module' StringLiteral ';'
-	0,                                // AmbientModuleDeclaration : 'module' IdentifierPath AmbientModuleBody
-	0,                                // AmbientModuleDeclaration : 'module' IdentifierPath ';'
+	-1,                               // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral AmbientModuleBody
+	-1,                               // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral ';'
+	0,                                // AmbientModuleDeclaration : 'module' .afterModifier IdentifierPath AmbientModuleBody
+	0,                                // AmbientModuleDeclaration : 'module' .afterModifier IdentifierPath ';'
 	0,                                // AmbientModuleBody : '{' .recoveryScope AmbientModuleElement_list '}'
 	0,                                // AmbientModuleBody : '{' .recoveryScope '}'
 	0,                                // AmbientModuleElement_list : AmbientModuleElement_list AmbientModuleElement

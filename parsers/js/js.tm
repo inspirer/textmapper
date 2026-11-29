@@ -1452,11 +1452,11 @@ Modifier<WithDeclare> -> Modifier /* interface */:
     AccessibilityModifier
   | Decorator<~Await, ~Yield>
   | 'static'                 -> Static
-  | 'abstract'               -> TsAbstract
-  | 'override'               -> TsOverride
-  | 'readonly'               -> TsReadonly
-  | 'accessor'               -> Accessor
-  | [WithDeclare] 'declare'  -> TsDeclare
+  | 'abstract' .afterModifier               -> TsAbstract
+  | 'override' .afterModifier               -> TsOverride
+  | 'readonly' .afterModifier               -> TsReadonly
+  | 'accessor' .afterModifier               -> Accessor
+  | [WithDeclare] 'declare' .afterModifier  -> TsDeclare
 ;
 
 Modifiers<WithDeclare>:
@@ -1821,7 +1821,7 @@ PredefinedType -> TsPredefinedType:
 ;
 
 TypeReference -> TsTypeReference:
-    TypeName .noLineBreak TypeArguments? %prec resolveShift ;
+    TypeName .sameLineInType TypeArguments? %prec resolveShift ;
 
 TypeName -> TsTypeName:
     ref+=IdentifierReference<+WithoutPredefinedTypes, ~Yield, ~Await>
@@ -1859,11 +1859,11 @@ TypeMember -> TsTypeMember /* interface */:
 ;
 
 ArrayType<NoQuest> -> TsArrayType:
-    PrimaryType .noLineBreak '[' ']' ;
+    PrimaryType .sameLineInType '[' ']' ;
 
 # 2.1
 IndexedAccessType<NoQuest> -> TsIndexedAccessType:
-    left=PrimaryType .noLineBreak '[' index=Type ']' ;
+    left=PrimaryType .sameLineInType '[' index=Type ']' ;
 
 # 2.1
 StartOfMappedType:
@@ -1916,11 +1916,11 @@ ConstructorType<NoQuest> -> TsConstructorType:
 %nonassoc 'extends';
 
 TypeQuery -> TsTypeQuery:
-    'typeof' TypeQueryExpression .noLineBreak TypeArguments? %prec resolveShift ;
+    'typeof' TypeQueryExpression .sameLineInType TypeArguments? %prec resolveShift ;
 
 # 2.9
 ImportType -> TsImportType:
-    ImportTypeStart .noLineBreak TypeArguments? %prec resolveShift ;
+    ImportTypeStart .sameLineInType TypeArguments? %prec resolveShift ;
 
 ImportTypeStart -> TsImportTypeStart:
     ('typeof' -> TsTypeOf)? 'import' '(' Type ')'
@@ -1968,9 +1968,9 @@ Parameter<Yield, Await> -> Parameter:
 %interface TsAccessibilityModifier;
 
 AccessibilityModifier -> TsAccessibilityModifier:
-    'public'     -> TsPublic
-  | 'private'    -> TsPrivate
-  | 'protected'  -> TsProtected
+    'public' .afterModifier     -> TsPublic
+  | 'private' .afterModifier    -> TsPrivate
+  | 'protected' .afterModifier  -> TsProtected
 ;
 
 BindingIdentifierOrPattern<Yield, Await>:
@@ -1997,12 +1997,12 @@ AccessorSignature -> TsTypeMember:
 ;
 
 TypeAliasDeclaration -> TsTypeAliasDecl:
-    'type' BindingIdentifier TypeParameters? '=' Type ';' ;
+    'type' .afterModifier BindingIdentifier TypeParameters? '=' Type ';' ;
 
 # A.5 Interfaces
 
 InterfaceDeclaration -> TsInterface:
-    'interface' BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType ;
+    'interface' .afterModifier BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType ;
 
 InterfaceExtendsClause -> TsInterfaceExtends:
     'extends' (TypeReference separator ',')+ ;
@@ -2023,8 +2023,8 @@ EnumMember -> TsEnumMember:
 # A.8 Namespaces
 
 NamespaceDeclaration -> TsNamespace:
-    ('namespace' | 'module') IdentifierPath NamespaceBody
-  | 'module' (StringLiteral -> Literal) NamespaceBody  # only ambient modules have quoted names
+    ('namespace' | 'module') .afterModifier IdentifierPath NamespaceBody
+  | 'module' .afterModifier (StringLiteral -> Literal) NamespaceBody  # only ambient modules have quoted names
 ;
 
 IdentifierPath:
@@ -2046,15 +2046,15 @@ EntityName:
 %interface TsAmbientElement, TsAmbientClassElement;
 
 AmbientDeclaration -> TsAmbientElement /* interface */:
-    'declare' AmbientVariableDeclaration   -> TsAmbientVar
-  | 'declare' AmbientFunctionDeclaration   -> TsAmbientFunc
-  | 'declare' AmbientClassDeclaration      -> TsAmbientClass
-  | 'declare' AmbientInterfaceDeclaration  -> TsAmbientInterface
-  | 'declare' AmbientEnumDeclaration       -> TsAmbientEnum
-  | 'declare' AmbientNamespaceDeclaration  -> TsAmbientNamespace
-  | 'declare' AmbientModuleDeclaration     -> TsAmbientModule
-  | 'declare' AmbientGlobalDeclaration     -> TsAmbientGlobal
-  | 'declare' TypeAliasDeclaration         -> TsAmbientTypeAlias
+    'declare' .afterModifier AmbientVariableDeclaration   -> TsAmbientVar
+  | 'declare' .afterModifier AmbientFunctionDeclaration   -> TsAmbientFunc
+  | 'declare' .afterModifier AmbientClassDeclaration      -> TsAmbientClass
+  | 'declare' .afterModifier AmbientInterfaceDeclaration  -> TsAmbientInterface
+  | 'declare' .afterModifier AmbientEnumDeclaration       -> TsAmbientEnum
+  | 'declare' .afterModifier AmbientNamespaceDeclaration  -> TsAmbientNamespace
+  | 'declare' .afterModifier AmbientModuleDeclaration     -> TsAmbientModule
+  | 'declare' .afterModifier AmbientGlobalDeclaration     -> TsAmbientGlobal
+  | 'declare' .afterModifier TypeAliasDeclaration         -> TsAmbientTypeAlias
 ;
 
 AmbientVariableDeclaration:
@@ -2106,7 +2106,7 @@ AmbientNamespaceElement -> TsAmbientElement /* interface */:
 ;
 
 AmbientModuleDeclaration:
-    'module' (StringLiteral -> Literal | IdentifierPath) (AmbientModuleBody | ';') ;
+    'module' .afterModifier (StringLiteral -> Literal | IdentifierPath) (AmbientModuleBody | ';') ;
 
 AmbientModuleBody:
     '{' .recoveryScope AmbientModuleElement+? '}' ;

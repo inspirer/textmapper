@@ -7495,21 +7495,21 @@ Modifier :
   AccessibilityModifier
 | Decorator
 | STATIC
-| ABSTRACT
-| OVERRIDE
-| READONLY
-| ACCESSOR
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
 ;
 
 Modifier_WithDeclare :
   AccessibilityModifier
 | Decorator
 | STATIC
-| ABSTRACT
-| OVERRIDE
-| READONLY
-| ACCESSOR
-| DECLARE
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
+| DECLARE /*.afterModifier*/
 ;
 
 Modifiers :
@@ -8252,8 +8252,8 @@ PredefinedType :
 ;
 
 TypeReference :
-  TypeName /*.noLineBreak*/ TypeArguments %prec RESOLVESHIFT
-| TypeName /*.noLineBreak*/ %prec RESOLVESHIFT
+  TypeName /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
+| TypeName /*.sameLineInType*/ %prec RESOLVESHIFT
 ;
 
 TypeName :
@@ -8299,19 +8299,19 @@ TypeMember :
 ;
 
 ArrayType :
-  PrimaryType /*.noLineBreak*/ LBRACK RBRACK
+  PrimaryType /*.sameLineInType*/ LBRACK RBRACK
 ;
 
 ArrayType_NoQuest :
-  PrimaryType_NoQuest /*.noLineBreak*/ LBRACK RBRACK
+  PrimaryType_NoQuest /*.sameLineInType*/ LBRACK RBRACK
 ;
 
 IndexedAccessType :
-  PrimaryType /*.noLineBreak*/ LBRACK Type RBRACK
+  PrimaryType /*.sameLineInType*/ LBRACK Type RBRACK
 ;
 
 IndexedAccessType_NoQuest :
-  PrimaryType_NoQuest /*.noLineBreak*/ LBRACK Type_NoQuest RBRACK
+  PrimaryType_NoQuest /*.sameLineInType*/ LBRACK Type_NoQuest RBRACK
 ;
 
 StartOfMappedType :
@@ -8479,13 +8479,13 @@ ConstructorType_NoQuest :
 ;
 
 TypeQuery :
-  TYPEOF TypeQueryExpression /*.noLineBreak*/ TypeArguments %prec RESOLVESHIFT
-| TYPEOF TypeQueryExpression /*.noLineBreak*/ %prec RESOLVESHIFT
+  TYPEOF TypeQueryExpression /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
+| TYPEOF TypeQueryExpression /*.sameLineInType*/ %prec RESOLVESHIFT
 ;
 
 ImportType :
-  ImportTypeStart /*.noLineBreak*/ TypeArguments %prec RESOLVESHIFT
-| ImportTypeStart /*.noLineBreak*/ %prec RESOLVESHIFT
+  ImportTypeStart /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
+| ImportTypeStart /*.sameLineInType*/ %prec RESOLVESHIFT
 ;
 
 ImportTypeStart :
@@ -8746,9 +8746,9 @@ Parameter_Yield_Await :
 ;
 
 AccessibilityModifier :
-  PUBLIC
-| PRIVATE
-| PROTECTED
+  PUBLIC /*.afterModifier*/
+| PRIVATE /*.afterModifier*/
+| PROTECTED /*.afterModifier*/
 ;
 
 ConstructSignature :
@@ -8789,13 +8789,13 @@ AccessorSignature :
 ;
 
 TypeAliasDeclaration :
-  TYPE BindingIdentifier TypeParameters ASSIGN Type SEMICOLON
-| TYPE BindingIdentifier ASSIGN Type SEMICOLON
+  TYPE /*.afterModifier*/ BindingIdentifier TypeParameters ASSIGN Type SEMICOLON
+| TYPE /*.afterModifier*/ BindingIdentifier ASSIGN Type SEMICOLON
 ;
 
 InterfaceDeclaration :
-  INTERFACE BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
-| INTERFACE BindingIdentifier TypeParametersopt ObjectType
+  INTERFACE /*.afterModifier*/ BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
+| INTERFACE /*.afterModifier*/ BindingIdentifier TypeParametersopt ObjectType
 ;
 
 InterfaceExtendsClause :
@@ -8825,9 +8825,9 @@ EnumMember :
 ;
 
 NamespaceDeclaration :
-  NAMESPACE IdentifierPath NamespaceBody
-| MODULE IdentifierPath NamespaceBody
-| MODULE STRINGLITERAL NamespaceBody
+  NAMESPACE /*.afterModifier*/ IdentifierPath NamespaceBody
+| MODULE /*.afterModifier*/ IdentifierPath NamespaceBody
+| MODULE /*.afterModifier*/ STRINGLITERAL NamespaceBody
 ;
 
 IdentifierPath :
@@ -8849,15 +8849,15 @@ EntityName :
 ;
 
 AmbientDeclaration :
-  DECLARE AmbientVariableDeclaration
-| DECLARE AmbientFunctionDeclaration
-| DECLARE AmbientClassDeclaration
-| DECLARE AmbientInterfaceDeclaration
-| DECLARE AmbientEnumDeclaration
-| DECLARE AmbientNamespaceDeclaration
-| DECLARE AmbientModuleDeclaration
-| DECLARE AmbientGlobalDeclaration
-| DECLARE TypeAliasDeclaration
+  DECLARE /*.afterModifier*/ AmbientVariableDeclaration
+| DECLARE /*.afterModifier*/ AmbientFunctionDeclaration
+| DECLARE /*.afterModifier*/ AmbientClassDeclaration
+| DECLARE /*.afterModifier*/ AmbientInterfaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientEnumDeclaration
+| DECLARE /*.afterModifier*/ AmbientNamespaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientModuleDeclaration
+| DECLARE /*.afterModifier*/ AmbientGlobalDeclaration
+| DECLARE /*.afterModifier*/ TypeAliasDeclaration
 ;
 
 AmbientVariableDeclaration :
@@ -8941,10 +8941,10 @@ AmbientNamespaceElement :
 ;
 
 AmbientModuleDeclaration :
-  MODULE STRINGLITERAL AmbientModuleBody
-| MODULE STRINGLITERAL SEMICOLON
-| MODULE IdentifierPath AmbientModuleBody
-| MODULE IdentifierPath SEMICOLON
+  MODULE /*.afterModifier*/ STRINGLITERAL AmbientModuleBody
+| MODULE /*.afterModifier*/ STRINGLITERAL SEMICOLON
+| MODULE /*.afterModifier*/ IdentifierPath AmbientModuleBody
+| MODULE /*.afterModifier*/ IdentifierPath SEMICOLON
 ;
 
 AmbientModuleBody :

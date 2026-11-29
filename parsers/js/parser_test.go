@@ -1116,6 +1116,30 @@ var parseTests = []struct {
 		/* CR, LS and PS separate lines too, also in comments */
 		"a«»\r b«» /*\u2028*/ c«» //\u2029 d«»\r\n e«»",
 
+		/* A line break ends modifiers and declaration keywords (TypeScript) */
+		`abstract«»
+		 class A {
+		   public«»
+		   private f() {}
+		   accessor«»
+		   x«»
+		 }
+		 declare«»
+		 module "m" {}
+		 interface«»
+		 I«»
+		 {}
+		 type«»
+		 T = 1«»
+		 namespace«»
+		 n.m«»
+		 {}`,
+		`/*no expectations*/ type
+		 .x; type
+		 + 1;`,
+		`interface I { a: B«»
+		   [x: string]: C }`,
+
 		/* Can parse without a semicolon */
 		`a = b + c   /* not here */
      (d + e).print()«»`,
@@ -1478,6 +1502,8 @@ var parseTests = []struct {
 		// Type arguments instantiate the queried function (on the same line).
 		`let x: ReturnType<«typeof f<string | undefined>»>; let y: «typeof a.b<T, U>»[];`,
 		`class C { #a = 1; b: «typeof this.#a»; }`,
+		`let x: «typeof f»
+		 <T>() => {}`,
 
 		// parse as type
 		` «typeof is» /*astype*/ `,

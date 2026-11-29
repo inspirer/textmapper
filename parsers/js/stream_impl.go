@@ -125,6 +125,14 @@ restart:
 			if startsName(tok) {
 				restricted = afterUsingStates[int(stack[len(stack)-1].state)]
 			}
+		case token.ABSTRACT, token.ACCESSOR, token.DECLARE, token.OVERRIDE, token.PRIVATE,
+			token.PROTECTED, token.PUBLIC, token.READONLY, token.INTERFACE, token.TYPE,
+			token.MODULE, token.NAMESPACE:
+			// A line break ends these modifiers and declaration keywords: "abstract\nclass A {}"
+			// is an expression statement followed by a class.
+			if startsName(tok) || tok == token.STRINGLITERAL {
+				restricted = afterModifierStates[int(stack[len(stack)-1].state)]
+			}
 		case token.STRINGLITERAL:
 			// Assert clauses should appear on the same line.
 			restricted = tok == token.ASSERT && noLineBreakStates[int(stack[len(stack)-1].state)]
@@ -143,6 +151,11 @@ restart:
 		if noLineBreakStates[int(state)] {
 			return s.insertSC(ret, state, lastEnd)
 		}
+	}
+	if newLine && success && (tok == token.LT || tok == token.LBRACK) && sameLineInTypeStates[int(state)] {
+		// Type arguments, and the brackets of array and indexed access types, start on the
+		// same line.
+		return s.insertSC(ret, state, lastEnd)
 	}
 
 	if success {
