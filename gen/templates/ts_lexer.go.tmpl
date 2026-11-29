@@ -456,7 +456,7 @@ export class Lexer {
       continue recovered;
     }
 {{ else -}}
-    if (this._offset === this._tokenOffset {
+    if (this._offset === this._tokenOffset) {
       if (this._ch === -1) {
         tok = {{template "tokenType" $}}.{{(index $.Syms 0).ID}};
       }
