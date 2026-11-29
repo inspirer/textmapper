@@ -258,7 +258,7 @@ void Parser::reportIgnoredToken(symbol sym) {
   if (debugSyntax) {
     LOG(INFO) << "ignored: " << Token(sym.symbol) << " as " << t;
   }
-  listener_(t, {{if .Parser.UsedFlags}}{{if .Lexer.UsedFlags}}flags{{else}}NodeFlags::None{{end}}, {{end}}sym.location);
+  listener_(t, {{if has_node_flags .}}{{if .Lexer.UsedFlags}}flags{{else}}NodeFlags::None{{end}}, {{end}}sym.location);
 }
 
 {{ end -}}
@@ -779,7 +779,7 @@ absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
 {{ end -}}
 {{ range $act.Report -}}
 {{ $val := index $.Parser.Types.RangeTypes .Type -}}
-{{ if $.Parser.UsedFlags -}}
+{{ if has_node_flags $ -}}
     listener_(NodeType::{{$val.Name}}, {{range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}NodeFlags::{{$flag}}{{else}}NodeFlags::None{{end}}, {{ template "LocationClass" }}(rhs[{{.Start}}].sym.location{{template "locStart"}}, rhs[{{minus1 .End}}].sym.location{{template "locEnd"}}));
 {{ else -}}
     listener_(NodeType::{{$val.Name}}, {{ template "LocationClass" }}(rhs[{{.Start}}].sym.location{{template "locStart"}}, rhs[{{minus1 .End}}].sym.location{{template "locEnd"}}));
@@ -853,7 +853,7 @@ absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
 {{ else -}}
   NodeType nt = tmRuleType[rule];
   if (nt != NodeType::NoType) {
-    listener_(nt, lhs.sym.location);
+    listener_(nt, {{if has_node_flags .}}NodeFlags::None, {{end}}lhs.sym.location);
   }
 {{ end -}}
 {{ end -}}
@@ -1080,7 +1080,7 @@ absl::Status Parser::Parse(int{{$stateType}}_t start, int{{$stateType}}_t end,
 {{ $sym := index $.Syms .Token -}}
 {{ if not (or $sym.Space (eq $sym.Name "invalid_token")) -}}
   case Token::{{$sym.ID}}:
-    listener_(NodeType::{{.Name}}, {{if $.Parser.UsedFlags}}{{range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}NodeFlags::{{$flag}}{{else}}NodeFlags::None{{end}}, {{end}}next_symbol_.location);
+    listener_(NodeType::{{.Name}}, {{if has_node_flags $}}{{range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}NodeFlags::{{$flag}}{{else}}NodeFlags::None{{end}}, {{end}}next_symbol_.location);
     break;
 {{ end -}}
 {{ end -}}

@@ -48,7 +48,7 @@ package {{short_pkg .Options.Package}}
 {{ $sym := index $.Syms .Token -}}
 {{ if not (or $sym.Space (eq $sym.Name "invalid_token")) -}}
 	case {{template "tokenPkg" $}}{{$sym.ID}}:
-		p.listener({{template "nodeTypePkg" $}}{{node_id .Name}}, {{if $.Parser.UsedFlags}}{{range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}{{template "nodeFlagsPkg" $}}{{$flag}}{{else}}0{{end}}, {{end}}p.next.offset, p.next.endoffset)
+		p.listener({{template "nodeTypePkg" $}}{{node_id .Name}}, {{if has_node_flags $}}{{range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}{{template "nodeFlagsPkg" $}}{{$flag}}{{else}}0{{end}}, {{end}}p.next.offset, p.next.endoffset)
 {{ end -}}
 {{ end -}}
 {{template "customReportNext" . -}}
@@ -391,7 +391,7 @@ func (p *Parser) parse({{if $.Options.Cancellable}}ctx "context".Context, {{end}
 {{ if .Parser.UsedFlags -}}
 					p.listener({{template "nodeTypeRef" $}}(act&0xffff), {{template "nodeFlagsRef" $}}(act>>16), entry.sym.offset, entry.sym.endoffset)
 {{ else -}}
-					p.listener({{template "nodeTypeRef" $}}(act), entry.sym.offset, entry.sym.endoffset)
+					p.listener({{template "nodeTypeRef" $}}(act), {{if has_node_flags $}}0, {{end}}entry.sym.offset, entry.sym.endoffset)
 {{ end -}}
 				} else if err := p.applyRule({{if .Options.Cancellable}}ctx, {{end}}rule, &entry, stack, {{template "lexerArg" .}}{{if .NeedsSession}}, &s{{end}}); err != nil {
 					return {{if .Parser.HasInputAssocValues}}nil, {{end}}err
@@ -1112,11 +1112,11 @@ func (p *Parser) applyRule({{if $.Options.Cancellable}}ctx "context".Context, {{
 {{ range $act.Report -}}
 {{ $val := index $.Parser.Types.RangeTypes .Type -}}
 {{ if eq .Start .End -}}
-		p.listener({{template "nodeTypePkg" $}}{{node_id $val.Name}}, {{ if $.Parser.UsedFlags }}
+		p.listener({{template "nodeTypePkg" $}}{{node_id $val.Name}}, {{ if has_node_flags $ }}
 		       {{- range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}{{template "nodeFlagsPkg" $}}{{$flag}}{{else}}0{{end}}, {{end}}
 			   stack[len(stack)-{{sub $rulelen .End}}].sym.offset, stack[len(stack)-{{sub $rulelen .End}}].sym.offset)
 {{ else -}}
-		p.{{if $.Options.FixWhitespace}}reportRange{{else}}listener{{end}}({{template "nodeTypePkg" $}}{{node_id $val.Name}}, {{ if $.Parser.UsedFlags }}
+		p.{{if $.Options.FixWhitespace}}reportRange{{else}}listener{{end}}({{template "nodeTypePkg" $}}{{node_id $val.Name}}, {{ if has_node_flags $ }}
 		       {{- range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}{{template "nodeFlagsPkg" $}}{{$flag}}{{else}}0{{end}}, {{end}}
 			   {{- if $.Options.FixWhitespace}}stack[len(stack)-{{sub $rulelen .Start}}:len(stack)-{{sub $rulelen .End}}]{{else}}stack[len(stack)-{{sub $rulelen .Start}}].sym.offset, stack[len(stack)-{{sub $rulelen (minus1 .End)}}].sym.endoffset{{end}})
 {{ end -}}
@@ -1150,7 +1150,7 @@ func (p *Parser) applyRule({{if $.Options.Cancellable}}ctx "context".Context, {{
 {{ if .Parser.UsedFlags -}}
 		p.listener({{template "nodeTypeRef" $}}(nt&0xffff), {{template "nodeFlagsRef" $}}(nt>>16), lhs.sym.offset, lhs.sym.endoffset)
 {{ else -}}
-		p.listener(nt, lhs.sym.offset, lhs.sym.endoffset)
+		p.listener(nt, {{if has_node_flags $}}0, {{end}}lhs.sym.offset, lhs.sym.endoffset)
 {{ end -}}
 	}
 {{ end -}}
@@ -1179,11 +1179,11 @@ func fixTrailingWS(lhs *stackEntry, rhs []stackEntry) {
 
 {{- define "reportRange" -}}
 {{ if and .Options.FixWhitespace (.Options.IsEnabled "reportRange") .Parser.HasActionsWithReport -}}
-func (p *Parser) reportRange(t {{template "nodeTypeRef" .}}, {{if .Parser.UsedFlags}}flags {{template "nodeFlagsRef" .}}, {{end}}rhs []stackEntry) {
+func (p *Parser) reportRange(t {{template "nodeTypeRef" .}}, {{if has_node_flags .}}flags {{template "nodeFlagsRef" .}}, {{end}}rhs []stackEntry) {
 	for len(rhs) > 1 && rhs[len(rhs)-1].sym.offset == rhs[len(rhs)-1].sym.endoffset {
 		rhs = rhs[:len(rhs)-1]
 	}
-	p.listener(t, {{if .Parser.UsedFlags}}flags, {{end}}rhs[0].sym.offset, rhs[len(rhs)-1].sym.endoffset)
+	p.listener(t, {{if has_node_flags .}}flags, {{end}}rhs[0].sym.offset, rhs[len(rhs)-1].sym.endoffset)
 }
 
 {{ end -}}
@@ -1213,7 +1213,7 @@ func (p *Parser) reportIgnoredToken({{if $.Options.Cancellable}}ctx "context".Co
 	if debugSyntax {
 		"fmt".Printf("ignored: %v as %v\n", {{template "tokenType" .}}(tok.symbol), t)
 	}
-	p.listener(t, {{if .Parser.UsedFlags}}{{if .Lexer.UsedFlags}}flags{{else}}0{{end}}, {{end}}tok.offset, tok.endoffset)
+	p.listener(t, {{if has_node_flags .}}{{if .Lexer.UsedFlags}}flags{{else}}0{{end}}, {{end}}tok.offset, tok.endoffset)
 }
 {{ end -}}
 

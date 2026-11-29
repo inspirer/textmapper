@@ -19,6 +19,7 @@ import (
 var funcMap = template.FuncMap{
 	"needs_cast":          needsCast,
 	"needs_init":          needsInit,
+	"has_node_flags":      hasNodeFlags,
 	"has_custom_template": func(string) bool { return false }, // replaced per file in Generate
 	"hex":                 hex,
 	"bits":                bits,
@@ -97,6 +98,12 @@ func needsCast(g *grammar.Grammar, r grammar.Rule) *CastInfo {
 // rules that report a range of their symbols as a node never take a value, and a terminal or an
 // untyped nonterminal in the first position has no value of a declared type to give. The template
 // value-initializes the LHS in these rules unless it already holds a value of its type.
+// hasNodeFlags reports whether listeners receive node flags, which can be set on rules and on
+// mapped tokens.
+func hasNodeFlags(g *grammar.Grammar) bool {
+	return len(g.Parser.UsedFlags) > 0 || len(g.Lexer.UsedFlags) > 0
+}
+
 func needsInit(g *grammar.Grammar, r grammar.Rule) string {
 	if !g.Options.VariantStackEntry {
 		return ""

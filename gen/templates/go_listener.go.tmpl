@@ -2,7 +2,7 @@
 package {{short_pkg .Options.Package}}
 
 {{ block "NodeDecl" . -}}
-{{if .Parser.UsedFlags -}}
+{{if has_node_flags . -}}
 type NodeType uint16
 
 type NodeFlags uint16

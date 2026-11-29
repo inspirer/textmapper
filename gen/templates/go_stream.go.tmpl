@@ -107,7 +107,7 @@ func (s *TokenStream) reportIgnored({{if $.Options.Cancellable}}ctx "context".Co
 	if debugSyntax {
 		"fmt".Printf("ignored: %v as %v\n", {{template "tokenType" .}}(tok.symbol), t)
 	}
-	s.listener(t, {{if .Parser.UsedFlags}}{{if .Lexer.UsedFlags}}flags{{else}}0{{end}}, {{end}}tok.offset, tok.endoffset)
+	s.listener(t, {{if has_node_flags .}}{{if .Lexer.UsedFlags}}flags{{else}}0{{end}}, {{end}}tok.offset, tok.endoffset)
 }
 {{ end -}}
 {{ end -}}
@@ -155,7 +155,7 @@ func (s *TokenStream) flush({{if $.Options.Cancellable}}ctx "context".Context, {
 {{ $sym := index $.Syms .Token -}}
 {{ if not (or $sym.Space (eq $sym.Name "invalid_token")) -}}
 	case {{template "tokenPkg" $}}{{$sym.ID}}:
-		s.listener({{template "nodeTypePkg" $}}{{node_id .Name}}, {{if $.Parser.UsedFlags}}{{range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}{{template "nodeFlagsPkg" $}}{{$flag}}{{else}}0{{end}}, {{end}}sym.offset, sym.endoffset)
+		s.listener({{template "nodeTypePkg" $}}{{node_id .Name}}, {{if has_node_flags $}}{{range $index, $flag := .Flags}}{{if ne $index 0}} | {{end}}{{template "nodeFlagsPkg" $}}{{$flag}}{{else}}0{{end}}, {{end}}sym.offset, sym.endoffset)
 {{ end -}}
 {{ end -}}
 {{template "customReportNext" . -}}
