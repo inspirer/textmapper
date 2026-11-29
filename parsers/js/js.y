@@ -17,9 +17,8 @@
 %start StartOfTupleElementName // no-eoi
 
 %left RESOLVESHIFT
-%left OROR
+%left OROR QUESTQUEST
 %left ANDAND
-%left QUESTQUEST
 %left OR
 %left XOR
 %left AND

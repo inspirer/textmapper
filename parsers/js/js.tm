@@ -898,9 +898,9 @@ UnaryExpression<Yield, Await> -> Expr /* interface */:
 
 %left resolveShift;
 
-%left '||';
+# Mixing ?? with || or && without parentheses is invalid; ?? binds like ||.
+%left '||' '??';
 %left '&&';
-%left '??';
 %left '|';
 %left '^';
 %left '&';

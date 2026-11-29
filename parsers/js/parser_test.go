@@ -404,6 +404,9 @@ var parseTests = []struct {
 		`(«a ?? true»)`,
 		`(««a ?? b» ?? c»)`,
 		`(«a ?? b» ? a : b)`,
+
+		// Mixing with || and && needs parentheses; a later pass reports it. Here ?? binds like ||.
+		`(«a || b ?? c»); («a ?? b && c»);`,
 	}},
 	{js.Javascript, js.ConditionalExpr, []string{
 		`(«a ? b : c»)`,
