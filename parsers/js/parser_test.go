@@ -3,10 +3,12 @@ package js_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/inspirer/textmapper/parsers/js"
+	"github.com/inspirer/textmapper/parsers/js/ast"
 	"github.com/inspirer/textmapper/parsers/parsertest"
 )
 
@@ -48,6 +50,13 @@ var parseTests = []struct {
 		`let x = «static»;`,
 		`let x = «target»;`,
 		`let x = «accessor»`,
+
+		// A line break after async does not force ASI inside expressions or before member access
+		// (both V8 and tsc treat async as an identifier here).
+		`const x = («async»
+		 ); «f»(«async»
+		 ); «async»
+		 .x;`,
 	}},
 	{js.Javascript, js.ReferenceIdent, []string{
 		`/*no expectations*/ const a = 15;`,
@@ -103,6 +112,8 @@ var parseTests = []struct {
 	{js.Javascript, js.LabelIdent, []string{
 		`«A»: for (;;) {continue «A»; }`,
 		`«out»: for (;;) {continue «out»; }`,
+		`«abstract»: for (;;) { break «abstract»; }`,
+		`«constructor»: for (;;) { break «constructor»; }`,
 		`break «B»;`,
 	}},
 	{js.Javascript, js.This, []string{
@@ -128,6 +139,22 @@ var parseTests = []struct {
 		`function* g() { yield «/re/»; }`,
 		`/*no expectations*/ x = {} / a / g; x = function() {} / 2 / 1; x = (a) / 2 / 1;`,
 		`/*no expectations*/ /*asscript*/ await / 2 / 1;`,
+
+		// Both V8 and tsc lex '/' as a regex after export default, for-of's of, and statements
+		// ended by ASI (break, continue, debugger, import, export).
+		`export default «/abc/g»;`,
+		`for (const x of «/abc/g») {}`,
+		`for (;;) { break
+		 «/abc/g» } for (;;) { continue
+		 «/abc/g» }`,
+		`debugger
+		 «/abc/g»`,
+		`import "a"
+		 «/abc/g»`,
+		`import {x} from "a"
+		 «/abc/g»`,
+		`export {x} from "a"
+		 «/abc/g»`,
 	}},
 	{js.Javascript, js.Parenthesized, []string{
 		`c = «(1+2)»;`,
@@ -282,6 +309,12 @@ var parseTests = []struct {
 		`««let()»[123]()»;`,
 		`««super()»()»;`,
 		`«a?.()()»;`,
+
+		// Both V8 and tsc parse async followed by a line break and '(' as a call expression
+		// (only an async arrow rejects a line break after async).
+		`x = «async
+		 (1)»; «async
+		 (1)»;`,
 	}},
 	{js.Javascript, js.OptionalCallExpr, []string{
 		`«a?.()»;`,
@@ -790,6 +823,13 @@ var parseTests = []struct {
 		   var f = v => yield + 1
 		   «yield 22»
 		 } {}`,
+
+		// A line break after yield ends its operand, not the enclosing expression (V8 and tsc).
+		`function* g() { const x = («yield»
+		 ); const y = [«yield»
+		 , 1]; f(«yield»
+		 ); const z = { a: «yield»
+		 }; }`,
 	}},
 	{js.Javascript, js.AsyncArrowFunc, []string{
 		`for(«async of=>5»;;) {}`,
@@ -994,6 +1034,8 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.ImportPhase, []string{
 		`import «defer» * as ns from "x"; import «source» s from "y";`,
+		// Both V8 and tsc allow a source-phase import whose binding is named "from".
+		`import «source» from from "m";`,
 		`/*no expectations*/ import defer from "x"; import source from "y";`,
 	}},
 	{js.Javascript, js.NameSpaceImport, []string{
@@ -1156,6 +1198,9 @@ var parseTests = []struct {
 		`function *a() { yield a+b«»}`,
 		`function *a() { yield«»
 		                 a+b«»}`,
+		// Like return\n;, yield\n; is a single statement without an extra inserted semicolon (V8 and tsc).
+		`/*no expectations*/ function *a() { yield
+		                 ; }`,
 		`function *a() { yield«»
 		                 §*l«» }`, /* recovers */
 
@@ -1266,10 +1311,17 @@ var parseTests = []struct {
 		// A parenthesized decorator can be any expression; private names can end a path.
 		`«@(a[0])» «@(yield)» class C { «@C.#x» m() {} }`,
 		`x = «@(f())» class {};`,
+
+		// Decorators inherit the enclosing Await/Yield context (tsc and the decorators spec).
+		`«@(await getDec())» class C {}`,
+		`async function f() { «@(await getDec())» class C {} }`,
+		`function* g() { «@(yield getDec())» class C {} }`,
 	}},
 	{js.Javascript, js.DecoratorCall, []string{
 		`«@foo()» «@foo.bar()» class C {};`,
 		`class C { static #d() {} «@C.#d(1)» m() {} }`,
+		`«@dec(await x)» class C {}`,
+		`function* g() { «@dec(yield x)» class C {} }`,
 	}},
 
 	// Typescript
@@ -2042,6 +2094,37 @@ func TestParser(t *testing.T) {
 			t.Errorf("%v is not tested", n)
 		}
 	}
+}
+
+func TestInExprLeftType(t *testing.T) {
+	got := reflect.TypeOf(ast.InExpr.Left).Out(0)
+	want := reflect.TypeOf((*ast.Expr)(nil)).Elem()
+	if got != want {
+		t.Errorf("ast.InExpr.Left() returns %v, want %v", got, want)
+	}
+}
+
+func TestTokenStreamReuse(t *testing.T) {
+	var s js.TokenStream
+	var p js.Parser
+	ctx := context.Background()
+
+	longSrc := "const x = 1234567890;\nconst y = 1234567890;\n"
+	s.Init(longSrc, noListener)
+	p.Init(js.StopOnFirstError, noListener)
+	if err := p.ParseModule(ctx, &s); err != nil {
+		t.Fatalf("unexpected error on longSrc: %v", err)
+	}
+
+	shortSrc := "\n)"
+	listener := func(nt js.NodeType, offset, endoffset int) {
+		if offset < 0 || offset > endoffset || endoffset > len(shortSrc) {
+			t.Errorf("node %v has out-of-bounds span [%d..%d] for input of len %d", nt, offset, endoffset, len(shortSrc))
+		}
+	}
+	s.Init(shortSrc, listener)
+	p.Init(js.StopOnFirstError, listener)
+	_ = p.ParseExpressionSnippet(ctx, &s)
 }
 
 func BenchmarkParser(b *testing.B) {

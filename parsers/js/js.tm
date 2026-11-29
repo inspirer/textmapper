@@ -377,6 +377,7 @@ NamespaceNameSnippet -> TsNamespaceName:
 %flag WithoutPredefinedTypes = false;
 %flag WithoutImplements = false;
 %flag WithoutFrom = false;
+%flag WithoutSource = false;
 %flag WithoutAs = false;
 %flag WithoutSatisfies = false;
 %flag WithoutType = false;
@@ -526,7 +527,7 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes, WithDefault> 
   | 'source'
 ;
 
-BindingIdentifier<WithoutImplements, WithoutAs, WithoutSatisfies, WithoutOf, WithoutFrom> -> NameIdent:
+BindingIdentifier<WithoutImplements, WithoutAs, WithoutSatisfies, WithoutOf, WithoutFrom, WithoutSource> -> NameIdent:
     Identifier
 
   # These are allowed or not, depending on the context.
@@ -581,7 +582,7 @@ BindingIdentifier<WithoutImplements, WithoutAs, WithoutSatisfies, WithoutOf, Wit
   | 'accessor'
   | 'using'
   | 'defer'
-  | 'source'
+  | [!WithoutSource] 'source'
 ;
 
 LabelIdentifier -> LabelIdent:
@@ -621,6 +622,8 @@ LabelIdentifier -> LabelIdent:
   | 'undefined'
   | 'never'
   | 'object'
+  | 'abstract'
+  | 'constructor'
   | 'declare'
   | 'is'
   | 'module'
@@ -940,7 +943,7 @@ BinaryExpression<In, Yield, Await> -> Expr /* interface */:
   | left=BinaryExpression '>=' right=BinaryExpression                     -> RelationalExpr
   | left=BinaryExpression 'instanceof' right=BinaryExpression             -> InstanceOfExpr
   | [In] left=BinaryExpression 'in' right=BinaryExpression                -> InExpr
-  | [In && !StartWithLet] left=(ClassPrivateRef -> IdentExpr) 'in' right=BinaryExpression  -> InExpr
+  | [In && !StartWithLet] left=(ClassPrivateRef -> IdentExpr as Expr) 'in' right=BinaryExpression  -> InExpr
   | [!NoAs] left=BinaryExpression .noLineBreak 'as' Type<+NoQuest>        -> TsAsExpr
   | [!NoAs] left=BinaryExpression .noLineBreak 'as' ('const' -> TsConst)  -> TsAsConstExpr  # TS 3.4
   | [!NoSatisfies] left=BinaryExpression 'satisfies' Type<+NoQuest>       -> TsSatisfiesExpr
@@ -1448,9 +1451,9 @@ ClassElementList<Yield, Await>:
 
 %flag WithDeclare = false;
 
-Modifier<WithDeclare> -> Modifier /* interface */:
+Modifier<WithDeclare, Yield, Await> -> Modifier /* interface */:
     AccessibilityModifier
-  | Decorator<~Await, ~Yield>
+  | Decorator
   | 'static'                 -> Static
   | 'abstract' .afterModifier               -> TsAbstract
   | 'override' .afterModifier               -> TsOverride
@@ -1459,7 +1462,7 @@ Modifier<WithDeclare> -> Modifier /* interface */:
   | [WithDeclare] 'declare' .afterModifier  -> TsDeclare
 ;
 
-Modifiers<WithDeclare>:
+Modifiers<WithDeclare, Yield, Await>:
     Modifier
   | Modifiers Modifier
 ;
@@ -1517,10 +1520,14 @@ ModuleItem -> ModuleItem /* interface */:
 ;
 
 ImportDeclaration -> ImportDecl:
-    'import' (?= !StartOfTypeImport) ImportClause FromClause (.noLineBreak AssertClause)? ';'
+    'import' (?= !StartOfTypeImport) ImportClause<+WithoutSource> FromClause (.noLineBreak AssertClause)? ';'
   | 'import' (?= StartOfTypeImport) ('type' -> TsTypeOnly) ImportClause FromClause (.noLineBreak AssertClause)? ';'
+  | 'import' (?= !StartOfTypeImport) ('source' -> NameIdent) FromClause (.noLineBreak AssertClause)? ';'
+  | 'import' (?= !StartOfTypeImport) ('source' -> NameIdent) ',' NameSpaceImport FromClause (.noLineBreak AssertClause)? ';'
+  | 'import' (?= !StartOfTypeImport) ('source' -> NameIdent) ',' NamedImports FromClause (.noLineBreak AssertClause)? ';'
   | 'import' (?= !StartOfTypeImport) ('defer' -> ImportPhase) NameSpaceImport FromClause (.noLineBreak AssertClause)? ';'
   | 'import' (?= !StartOfTypeImport) ('source' -> ImportPhase) ImportedBinding<+WithoutFrom> FromClause (.noLineBreak AssertClause)? ';'
+  | 'import' (?= !StartOfTypeImport) ('source' -> ImportPhase) ('from' -> NameIdent) FromClause (.noLineBreak AssertClause)? ';'
   | 'import' ModuleSpecifier (.noLineBreak AssertClause)? ';'
 ;
 
@@ -1544,7 +1551,7 @@ StartOfTypeImport:
 ImportRequireDeclaration -> TsImportRequireDecl:
     ('export' -> TsExport)? 'import' (?= !StartOfTypeImport) BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';' ;
 
-ImportClause:
+ImportClause<WithoutSource>:
     ImportedDefaultBinding
   | NameSpaceImport
   | NamedImports
@@ -1552,7 +1559,7 @@ ImportClause:
   | ImportedDefaultBinding ',' NamedImports
 ;
 
-ImportedDefaultBinding:
+ImportedDefaultBinding<WithoutSource>:
     ImportedBinding ;
 
 NameSpaceImport -> NameSpaceImport:
@@ -1578,7 +1585,7 @@ NamedImport -> NamedImport /* interface */:
 ModuleSpecifier -> ModuleSpec:
     StringLiteral ;
 
-ImportedBinding<WithoutFrom>:
+ImportedBinding<WithoutFrom, WithoutSource>:
     BindingIdentifier ;
 
 ExportDeclaration -> ModuleItem /* interface */:
@@ -1586,9 +1593,9 @@ ExportDeclaration -> ModuleItem /* interface */:
   | 'export' ('type' -> TsTypeOnly)? ExportClause FromClause (.noLineBreak AssertClause)? ';'                 -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause ';'                                                         -> ExportDecl
   | 'export' VariableStatement<~Yield, +Await>                                                                -> ExportDecl
-  | Modifiers? 'export' Declaration<~Yield, +Await>                                                           -> ExportDecl
+  | Modifiers<~Yield, +Await>? 'export' Declaration<~Yield, +Await>                                          -> ExportDecl
   | 'export' 'default' HoistableDeclaration                                                                   -> ExportDefault
-  | Modifiers? 'export' 'default' ClassDeclaration<~Yield, +Await>                                            -> ExportDefault
+  | Modifiers<~Yield, +Await>? 'export' 'default' ClassDeclaration<~Yield, +Await>                           -> ExportDefault
   | 'export' 'default' DefaultInterface                                                                       -> ExportDefault
   | 'export' 'default' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                            -> ExportDefault
   | 'export' '=' AssignmentExpression<+In, ~Yield, +Await, +NoFuncClass> ';'                                  -> TsExportAssignment
@@ -1853,7 +1860,7 @@ TypeMember -> TsTypeMember /* interface */:
   | MethodSignature
   | CallSignature
   | ConstructSignature
-  | IndexSignature
+  | IndexSignature<~Yield, ~Await>
   | AccessorSignature
   | SyntaxError
 ;
@@ -1898,8 +1905,8 @@ StartOfTupleElementName:
 # (partially inspired by isUnambiguouslyStartOfFunctionType() in
 # src/compiler/parser.ts)
 StartOfFunctionType:
-    Modifiers? BindingIdentifier (':' | ',' | '?' | '=' | ')' '=>')
-  | Modifiers? BindingPattern<~Yield, ~Await> (':' | ',' | '?' | '=' | ')' '=>')
+    Modifiers<~Yield, ~Await>? BindingIdentifier (':' | ',' | '?' | '=' | ')' '=>')
+  | Modifiers<~Yield, ~Await>? BindingPattern<~Yield, ~Await> (':' | ',' | '?' | '=' | ')' '=>')
   | '...'
   | 'this' ':'
   | ')'
@@ -1934,8 +1941,8 @@ TypeQueryExpression:
 ;
 
 PropertySignature -> TsPropertySignature:
-    Modifiers? PropertyName<+WithoutNew, ~Yield, ~Await> '?'? TypeAnnotation?
-  | Modifiers? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) '?'? TypeAnnotation?
+    Modifiers<~Yield, ~Await>? PropertyName<+WithoutNew, ~Yield, ~Await> '?'? TypeAnnotation?
+  | Modifiers<~Yield, ~Await>? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) '?'? TypeAnnotation?
 ;
 
 TypeAnnotation -> TsTypeAnnotation:
@@ -1979,21 +1986,21 @@ BindingIdentifierOrPattern<Yield, Await>:
 ;
 
 ConstructSignature -> TsConstructSignature:
-    Modifiers? 'new' TypeParameters? ParameterList<~Yield, ~Await> TypeAnnotation? ;
+    Modifiers<~Yield, ~Await>? 'new' TypeParameters? ParameterList<~Yield, ~Await> TypeAnnotation? ;
 
 # Note: using IdentifierName instead of BindingIdentifier to avoid r/r
 # conflicts with ComputedPropertyName.
-IndexSignature<WithDeclare> -> TsIndexSignature:
+IndexSignature<WithDeclare, Yield, Await> -> TsIndexSignature:
     Modifiers? '[' (IdentifierName -> NameIdent) ':' Type ']' TypeAnnotation ;
 
 MethodSignature -> TsMethodSignature:
-    Modifiers? PropertyName<+WithoutNew, ~Yield, ~Await> '?'? FormalParameters<~Yield, ~Await>
-  | Modifiers? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) '?' FormalParameters<~Yield, ~Await>
+    Modifiers<~Yield, ~Await>? PropertyName<+WithoutNew, ~Yield, ~Await> '?'? FormalParameters<~Yield, ~Await>
+  | Modifiers<~Yield, ~Await>? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) '?' FormalParameters<~Yield, ~Await>
 ;
 
 AccessorSignature -> TsTypeMember:
-    Modifiers? 'get' PropertyName<~Yield, ~Await> '(' ')' TypeAnnotationopt         -> Getter
-  | Modifiers? 'set' PropertyName<~Yield, ~Await> '(' PropertySetParameterList ')'  -> Setter
+    Modifiers<~Yield, ~Await>? 'get' PropertyName<~Yield, ~Await> '(' ')' TypeAnnotationopt         -> Getter
+  | Modifiers<~Yield, ~Await>? 'set' PropertyName<~Yield, ~Await> '(' PropertySetParameterList ')'  -> Setter
 ;
 
 TypeAliasDeclaration -> TsTypeAliasDecl:
@@ -2075,10 +2082,10 @@ AmbientFunctionDeclaration:
     'function' BindingIdentifier FormalParameters<~Yield, ~Await> ';' ;
 
 AmbientClassDeclaration:
-    Modifiers? 'class' BindingIdentifier TypeParametersopt ClassTail<~Yield, ~Await> ;
+    Modifiers<~Yield, ~Await>? 'class' BindingIdentifier TypeParametersopt ClassTail<~Yield, ~Await> ;
 
 AmbientInterfaceDeclaration:
-    Modifiers? 'interface' BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType ;
+    Modifiers<~Yield, ~Await>? 'interface' BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType ;
 
 AmbientEnumDeclaration:
     ('const' -> TsConst)? 'enum' BindingIdentifier EnumBody ;
@@ -2330,13 +2337,16 @@ func (l *Lexer) popState() {
 	lastToken token.Type
 	lastEnd   int
 	lastLine  int  // 1-based
+	laSession *session
 {{end}}
 
 {{define "initStreamStateVars" -}}
 	s.delayed.symbol = noToken
 	s.recoveryMode = false
 	s.lastToken = token.UNAVAILABLE
+	s.lastEnd = 0
 	s.lastLine = 1
+	s.laSession = nil
 {{end}}
 
 {{define "onAfterStream" -}}

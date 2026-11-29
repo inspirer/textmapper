@@ -41,23 +41,23 @@ const (
 )
 
 func (p *Parser) ParseModule(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 0, 10327, stream)
+	return p.parse(ctx, 0, 10556, stream)
 }
 
 func (p *Parser) ParseScript(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 1, 10328, stream)
+	return p.parse(ctx, 1, 10557, stream)
 }
 
 func (p *Parser) ParseTypeSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 2, 10329, stream)
+	return p.parse(ctx, 2, 10558, stream)
 }
 
 func (p *Parser) ParseExpressionSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 3, 10330, stream)
+	return p.parse(ctx, 3, 10559, stream)
 }
 
 func (p *Parser) ParseNamespaceNameSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 4, 10331, stream)
+	return p.parse(ctx, 4, 10560, stream)
 }
 
 const errSymbol = 2
@@ -154,68 +154,68 @@ func gotoState(state int16, symbol int32) int16 {
 
 func lookaheadRule(ctx context.Context, stream *TokenStream, next symbol, rule int32, s *session) (sym int32, err error) {
 	switch rule {
-	case 6002:
+	case 6151:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 5, 10319, s); ok {
-			sym = 838 /* lookahead_StartOfArrowFunction */
+		if ok, err = lookahead(ctx, stream, next, 5, 10548, s); ok {
+			sym = 839 /* lookahead_StartOfArrowFunction */
 		} else {
 			sym = 191 /* lookahead_notStartOfArrowFunction */
 		}
 		return
-	case 6003:
+	case 6152:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 8, 10322, s); ok {
-			sym = 933 /* lookahead_StartOfTypeImport */
+		if ok, err = lookahead(ctx, stream, next, 8, 10551, s); ok {
+			sym = 946 /* lookahead_StartOfTypeImport */
 		} else {
-			sym = 934 /* lookahead_notStartOfTypeImport */
+			sym = 947 /* lookahead_notStartOfTypeImport */
 		}
 		return
-	case 6004:
+	case 6153:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 6, 10320, s); ok {
-			sym = 322 /* lookahead_StartOfParametrizedCall */
+		if ok, err = lookahead(ctx, stream, next, 6, 10549, s); ok {
+			sym = 323 /* lookahead_StartOfParametrizedCall */
 		} else {
-			sym = 355 /* lookahead_notStartOfParametrizedCall */
+			sym = 356 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
-	case 6005:
+	case 6154:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 9, 10323, s); ok {
-			sym = 1005 /* lookahead_StartOfIs */
+		if ok, err = lookahead(ctx, stream, next, 9, 10552, s); ok {
+			sym = 1030 /* lookahead_StartOfIs */
 		} else {
-			sym = 1007 /* lookahead_notStartOfIs */
+			sym = 1032 /* lookahead_notStartOfIs */
 		}
 		return
-	case 6006:
+	case 6155:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 11, 10325, s); ok {
-			sym = 1045 /* lookahead_StartOfMappedType */
+		if ok, err = lookahead(ctx, stream, next, 11, 10554, s); ok {
+			sym = 1070 /* lookahead_StartOfMappedType */
 		} else {
-			sym = 1035 /* lookahead_notStartOfMappedType */
+			sym = 1060 /* lookahead_notStartOfMappedType */
 		}
 		return
-	case 6007:
+	case 6156:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 10, 10324, s); ok {
-			sym = 1077 /* lookahead_StartOfFunctionType */
+		if ok, err = lookahead(ctx, stream, next, 10, 10553, s); ok {
+			sym = 1102 /* lookahead_StartOfFunctionType */
 		} else {
-			sym = 1028 /* lookahead_notStartOfFunctionType */
+			sym = 1053 /* lookahead_notStartOfFunctionType */
 		}
 		return
-	case 6008:
+	case 6157:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 12, 10326, s); ok {
-			sym = 1049 /* lookahead_StartOfTupleElementName */
+		if ok, err = lookahead(ctx, stream, next, 12, 10555, s); ok {
+			sym = 1074 /* lookahead_StartOfTupleElementName */
 		} else {
-			sym = 1050 /* lookahead_notStartOfTupleElementName */
+			sym = 1075 /* lookahead_notStartOfTupleElementName */
 		}
 		return
-	case 6009:
+	case 6158:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 7, 10321, s); ok {
-			sym = 899 /* lookahead_StartOfExtendsTypeRef */
+		if ok, err = lookahead(ctx, stream, next, 7, 10550, s); ok {
+			sym = 900 /* lookahead_StartOfExtendsTypeRef */
 		} else {
-			sym = 900 /* lookahead_notStartOfExtendsTypeRef */
+			sym = 901 /* lookahead_notStartOfExtendsTypeRef */
 		}
 		return
 	}
@@ -226,56 +226,56 @@ func AtStartOfArrowFunction(ctx context.Context, stream *TokenStream, next symbo
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfArrowFunction, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 5, 10319, s)
+	return lookahead(ctx, stream, next, 5, 10548, s)
 }
 
 func AtStartOfParametrizedCall(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfParametrizedCall, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 6, 10320, s)
+	return lookahead(ctx, stream, next, 6, 10549, s)
 }
 
 func AtStartOfExtendsTypeRef(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfExtendsTypeRef, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 7, 10321, s)
+	return lookahead(ctx, stream, next, 7, 10550, s)
 }
 
 func AtStartOfTypeImport(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfTypeImport, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 8, 10322, s)
+	return lookahead(ctx, stream, next, 8, 10551, s)
 }
 
 func AtStartOfIs(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfIs, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 9, 10323, s)
+	return lookahead(ctx, stream, next, 9, 10552, s)
 }
 
 func AtStartOfFunctionType(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfFunctionType, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 10, 10324, s)
+	return lookahead(ctx, stream, next, 10, 10553, s)
 }
 
 func AtStartOfMappedType(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfMappedType, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 11, 10325, s)
+	return lookahead(ctx, stream, next, 11, 10554, s)
 }
 
 func AtStartOfTupleElementName(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfTupleElementName, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 12, 10326, s)
+	return lookahead(ctx, stream, next, 12, 10555, s)
 }
 
 func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int16, s *session) (bool, error) {
@@ -375,558 +375,600 @@ func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int
 
 func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, stack []stackEntry, stream *TokenStream, s *session) (err error) {
 	switch rule {
-	case 1426: // PrimaryExpression : 'this'
+	case 1476: // PrimaryExpression : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1441: // PrimaryExpression_Await : 'this'
+	case 1491: // PrimaryExpression_Await : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1456: // PrimaryExpression_Await_NoAsync_NoLet : 'this'
+	case 1506: // PrimaryExpression_Await_NoAsync_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1471: // PrimaryExpression_Await_NoFuncClass : 'this'
+	case 1521: // PrimaryExpression_Await_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1481: // PrimaryExpression_Await_NoLet : 'this'
+	case 1531: // PrimaryExpression_Await_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1496: // PrimaryExpression_Await_NoLet_NoObjLiteral_NoFuncClass : 'this'
+	case 1546: // PrimaryExpression_Await_NoLet_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1505: // PrimaryExpression_Await_NoObjLiteral : 'this'
+	case 1555: // PrimaryExpression_Await_NoObjLiteral : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1519: // PrimaryExpression_Await_NoObjLiteral_NoFuncClass : 'this'
+	case 1569: // PrimaryExpression_Await_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1528: // PrimaryExpression_NoAsync_NoLet : 'this'
+	case 1578: // PrimaryExpression_NoAsync_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1543: // PrimaryExpression_NoFuncClass : 'this'
+	case 1593: // PrimaryExpression_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1553: // PrimaryExpression_NoLet : 'this'
+	case 1603: // PrimaryExpression_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1568: // PrimaryExpression_NoLet_NoObjLiteral_NoFuncClass : 'this'
+	case 1618: // PrimaryExpression_NoLet_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1577: // PrimaryExpression_NoObjLiteral : 'this'
+	case 1627: // PrimaryExpression_NoObjLiteral : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1591: // PrimaryExpression_NoObjLiteral_NoFuncClass : 'this'
+	case 1641: // PrimaryExpression_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1600: // PrimaryExpression_Yield : 'this'
+	case 1650: // PrimaryExpression_Yield : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1615: // PrimaryExpression_Yield_Await : 'this'
+	case 1665: // PrimaryExpression_Yield_Await : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1630: // PrimaryExpression_Yield_Await_NoAsync_NoLet : 'this'
+	case 1680: // PrimaryExpression_Yield_Await_NoAsync_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1645: // PrimaryExpression_Yield_Await_NoLet : 'this'
+	case 1695: // PrimaryExpression_Yield_Await_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1660: // PrimaryExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass : 'this'
+	case 1710: // PrimaryExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1669: // PrimaryExpression_Yield_Await_NoObjLiteral_NoFuncClass : 'this'
+	case 1719: // PrimaryExpression_Yield_Await_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1678: // PrimaryExpression_Yield_NoAsync_NoLet : 'this'
+	case 1728: // PrimaryExpression_Yield_NoAsync_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1693: // PrimaryExpression_Yield_NoLet : 'this'
+	case 1743: // PrimaryExpression_Yield_NoLet : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1708: // PrimaryExpression_Yield_NoLet_NoObjLiteral_NoFuncClass : 'this'
+	case 1758: // PrimaryExpression_Yield_NoLet_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1717: // PrimaryExpression_Yield_NoObjLiteral_NoFuncClass : 'this'
+	case 1767: // PrimaryExpression_Yield_NoObjLiteral_NoFuncClass : 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1768: // Elision : Elision ','
+	case 1818: // Elision : Elision ','
 		p.listener(NoElement, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1793: // PropertyDefinition : IdentifierReference
+	case 1843: // PropertyDefinition : IdentifierReference
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1801: // PropertyDefinition_Await : IdentifierReference_Await
+	case 1851: // PropertyDefinition_Await : IdentifierReference_Await
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1809: // PropertyDefinition_Yield : IdentifierReference_Yield
+	case 1859: // PropertyDefinition_Yield : IdentifierReference_Yield
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1817: // PropertyDefinition_Yield_Await : IdentifierReference_Yield_Await
+	case 1867: // PropertyDefinition_Yield_Await : IdentifierReference_Yield_Await
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1836: // LiteralPropertyName : PrivateIdentifier
+	case 1886: // LiteralPropertyName : PrivateIdentifier
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1837: // LiteralPropertyName : StringLiteral
+	case 1887: // LiteralPropertyName : StringLiteral
 		p.listener(Literal, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1838: // LiteralPropertyName : NumericLiteral
+	case 1888: // LiteralPropertyName : NumericLiteral
 		p.listener(Literal, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1840: // LiteralPropertyName_WithoutNew : PrivateIdentifier
+	case 1890: // LiteralPropertyName_WithoutNew : PrivateIdentifier
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1841: // LiteralPropertyName_WithoutNew : StringLiteral
+	case 1891: // LiteralPropertyName_WithoutNew : StringLiteral
 		p.listener(Literal, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1842: // LiteralPropertyName_WithoutNew : NumericLiteral
+	case 1892: // LiteralPropertyName_WithoutNew : NumericLiteral
 		p.listener(Literal, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 1985: // MemberExpression_Await_StartWithLet : 'let'
+	case 2035: // MemberExpression_Await_StartWithLet : 'let'
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 2064: // MemberExpression_StartWithLet : 'let'
+	case 2114: // MemberExpression_StartWithLet : 'let'
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 2143: // MemberExpression_Yield_Await_StartWithLet : 'let'
+	case 2193: // MemberExpression_Yield_Await_StartWithLet : 'let'
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 2200: // MemberExpression_Yield_StartWithLet : 'let'
+	case 2250: // MemberExpression_Yield_StartWithLet : 'let'
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 2214: // SuperExpression : 'super'
+	case 2264: // SuperExpression : 'super'
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3261: // BinaryExpression : BinaryExpression .noLineBreak 'as' 'const'
+	case 3311: // BinaryExpression : BinaryExpression .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3289: // BinaryExpression_Await : BinaryExpression_Await .noLineBreak 'as' 'const'
+	case 3339: // BinaryExpression_Await : BinaryExpression_Await .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3342: // BinaryExpression_Await_NoLet : BinaryExpression_Await_NoLet .noLineBreak 'as' 'const'
+	case 3392: // BinaryExpression_Await_NoLet : BinaryExpression_Await_NoLet .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3370: // BinaryExpression_Await_NoObjLiteral : BinaryExpression_Await_NoObjLiteral .noLineBreak 'as' 'const'
+	case 3420: // BinaryExpression_Await_NoObjLiteral : BinaryExpression_Await_NoObjLiteral .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3398: // BinaryExpression_In : ClassPrivateRef 'in' BinaryExpression_In
+	case 3448: // BinaryExpression_In : ClassPrivateRef 'in' BinaryExpression_In
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3400: // BinaryExpression_In : BinaryExpression_In .noLineBreak 'as' 'const'
+	case 3450: // BinaryExpression_In : BinaryExpression_In .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3428: // BinaryExpression_In_Await : ClassPrivateRef 'in' BinaryExpression_In_Await
+	case 3478: // BinaryExpression_In_Await : ClassPrivateRef 'in' BinaryExpression_In_Await
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3430: // BinaryExpression_In_Await : BinaryExpression_In_Await .noLineBreak 'as' 'const'
+	case 3480: // BinaryExpression_In_Await : BinaryExpression_In_Await .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3458: // BinaryExpression_In_Await_NoFuncClass : ClassPrivateRef 'in' BinaryExpression_In_Await
+	case 3508: // BinaryExpression_In_Await_NoFuncClass : ClassPrivateRef 'in' BinaryExpression_In_Await
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3460: // BinaryExpression_In_Await_NoFuncClass : BinaryExpression_In_Await_NoFuncClass .noLineBreak 'as' 'const'
+	case 3510: // BinaryExpression_In_Await_NoFuncClass : BinaryExpression_In_Await_NoFuncClass .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3488: // BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In_Await
+	case 3538: // BinaryExpression_In_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In_Await
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3515: // BinaryExpression_In_Await_NoObjLiteral : ClassPrivateRef 'in' BinaryExpression_In_Await
+	case 3565: // BinaryExpression_In_Await_NoObjLiteral : ClassPrivateRef 'in' BinaryExpression_In_Await
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3517: // BinaryExpression_In_Await_NoObjLiteral : BinaryExpression_In_Await_NoObjLiteral .noLineBreak 'as' 'const'
+	case 3567: // BinaryExpression_In_Await_NoObjLiteral : BinaryExpression_In_Await_NoObjLiteral .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3545: // BinaryExpression_In_NoFuncClass : ClassPrivateRef 'in' BinaryExpression_In
+	case 3595: // BinaryExpression_In_NoFuncClass : ClassPrivateRef 'in' BinaryExpression_In
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3547: // BinaryExpression_In_NoFuncClass : BinaryExpression_In_NoFuncClass .noLineBreak 'as' 'const'
+	case 3597: // BinaryExpression_In_NoFuncClass : BinaryExpression_In_NoFuncClass .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3575: // BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In
+	case 3625: // BinaryExpression_In_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3602: // BinaryExpression_In_NoObjLiteral : ClassPrivateRef 'in' BinaryExpression_In
+	case 3652: // BinaryExpression_In_NoObjLiteral : ClassPrivateRef 'in' BinaryExpression_In
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3604: // BinaryExpression_In_NoObjLiteral : BinaryExpression_In_NoObjLiteral .noLineBreak 'as' 'const'
+	case 3654: // BinaryExpression_In_NoObjLiteral : BinaryExpression_In_NoObjLiteral .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3632: // BinaryExpression_In_Yield : ClassPrivateRef 'in' BinaryExpression_In_Yield
+	case 3682: // BinaryExpression_In_Yield : ClassPrivateRef 'in' BinaryExpression_In_Yield
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3634: // BinaryExpression_In_Yield : BinaryExpression_In_Yield .noLineBreak 'as' 'const'
+	case 3684: // BinaryExpression_In_Yield : BinaryExpression_In_Yield .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3662: // BinaryExpression_In_Yield_Await : ClassPrivateRef 'in' BinaryExpression_In_Yield_Await
+	case 3712: // BinaryExpression_In_Yield_Await : ClassPrivateRef 'in' BinaryExpression_In_Yield_Await
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3664: // BinaryExpression_In_Yield_Await : BinaryExpression_In_Yield_Await .noLineBreak 'as' 'const'
+	case 3714: // BinaryExpression_In_Yield_Await : BinaryExpression_In_Yield_Await .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3692: // BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In_Yield_Await
+	case 3742: // BinaryExpression_In_Yield_Await_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In_Yield_Await
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3719: // BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In_Yield
+	case 3769: // BinaryExpression_In_Yield_NoLetSq_NoObjLiteral_NoFuncClass_NoAs_NoSatisfies : ClassPrivateRef 'in' BinaryExpression_In_Yield
 		p.listener(IdentExpr, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 3771: // BinaryExpression_NoLet : BinaryExpression_NoLet .noLineBreak 'as' 'const'
+	case 3821: // BinaryExpression_NoLet : BinaryExpression_NoLet .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3799: // BinaryExpression_NoObjLiteral : BinaryExpression_NoObjLiteral .noLineBreak 'as' 'const'
+	case 3849: // BinaryExpression_NoObjLiteral : BinaryExpression_NoObjLiteral .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3827: // BinaryExpression_Yield : BinaryExpression_Yield .noLineBreak 'as' 'const'
+	case 3877: // BinaryExpression_Yield : BinaryExpression_Yield .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3855: // BinaryExpression_Yield_Await : BinaryExpression_Yield_Await .noLineBreak 'as' 'const'
+	case 3905: // BinaryExpression_Yield_Await : BinaryExpression_Yield_Await .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3908: // BinaryExpression_Yield_Await_NoLet : BinaryExpression_Yield_Await_NoLet .noLineBreak 'as' 'const'
+	case 3958: // BinaryExpression_Yield_Await_NoLet : BinaryExpression_Yield_Await_NoLet .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 3961: // BinaryExpression_Yield_NoLet : BinaryExpression_Yield_NoLet .noLineBreak 'as' 'const'
+	case 4011: // BinaryExpression_Yield_NoLet : BinaryExpression_Yield_NoLet .noLineBreak 'as' 'const'
 		p.listener(TsConst, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4539: // ElementElision : Elision ','
+	case 4589: // ElementElision : Elision ','
 		p.listener(NoElement, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 4592: // SingleNameBinding : IdentifierReference Initializeropt_In
+	case 4642: // SingleNameBinding : IdentifierReference Initializeropt_In
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4593: // SingleNameBinding_Await : IdentifierReference_Await Initializeropt_In_Await
+	case 4643: // SingleNameBinding_Await : IdentifierReference_Await Initializeropt_In_Await
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4594: // SingleNameBinding_Yield : IdentifierReference_Yield Initializeropt_In_Yield
+	case 4644: // SingleNameBinding_Yield : IdentifierReference_Yield Initializeropt_In_Yield
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4595: // SingleNameBinding_Yield_Await : IdentifierReference_Yield_Await Initializeropt_In_Yield_Await
+	case 4645: // SingleNameBinding_Yield_Await : IdentifierReference_Yield_Await Initializeropt_In_Yield_Await
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4635: // IterationStatement : 'for' '(' 'var' VariableDeclarationList ';' .forSC ForCondition ';' .forSC ForFinalExpression ')' Statement
+	case 4685: // IterationStatement : 'for' '(' 'var' VariableDeclarationList ';' .forSC ForCondition ';' .forSC ForFinalExpression ')' Statement
 		p.listener(Var, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
-	case 4640: // IterationStatement : 'for' '(' 'var' ForBinding 'in' Expression_In ')' Statement
+	case 4690: // IterationStatement : 'for' '(' 'var' ForBinding 'in' Expression_In ')' Statement
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4643: // IterationStatement : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In ')' Statement
+	case 4693: // IterationStatement : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In ')' Statement
 		p.listener(ReferenceIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(IdentExpr, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4644: // IterationStatement : 'for' '(' 'var' ForBinding 'of' AssignmentExpression_In ')' Statement
+	case 4694: // IterationStatement : 'for' '(' 'var' ForBinding 'of' AssignmentExpression_In ')' Statement
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4646: // IterationStatement : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In ')' Statement
+	case 4696: // IterationStatement : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In ')' Statement
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4652: // IterationStatement_Await : 'for' '(' 'var' VariableDeclarationList_Await ';' .forSC ForCondition_Await ';' .forSC ForFinalExpression_Await ')' Statement_Await
+	case 4702: // IterationStatement_Await : 'for' '(' 'var' VariableDeclarationList_Await ';' .forSC ForCondition_Await ';' .forSC ForFinalExpression_Await ')' Statement_Await
 		p.listener(Var, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
-	case 4658: // IterationStatement_Await : 'for' '(' 'var' ForBinding_Await 'in' Expression_In_Await ')' Statement_Await
+	case 4708: // IterationStatement_Await : 'for' '(' 'var' ForBinding_Await 'in' Expression_In_Await ')' Statement_Await
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4660: // IterationStatement_Await : 'for' 'await' '(' LeftHandSideExpression_Await_NoAsync_NoLet 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4710: // IterationStatement_Await : 'for' 'await' '(' LeftHandSideExpression_Await_NoAsync_NoLet 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(Await, stack[len(stack)-7].sym.offset, stack[len(stack)-7].sym.endoffset)
-	case 4662: // IterationStatement_Await : 'for' 'await' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4712: // IterationStatement_Await : 'for' 'await' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(ReferenceIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(IdentExpr, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4663: // IterationStatement_Await : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4713: // IterationStatement_Await : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(ReferenceIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(IdentExpr, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4664: // IterationStatement_Await : 'for' 'await' '(' 'var' ForBinding_Await 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4714: // IterationStatement_Await : 'for' 'await' '(' 'var' ForBinding_Await 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4665: // IterationStatement_Await : 'for' '(' 'var' ForBinding_Await 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4715: // IterationStatement_Await : 'for' '(' 'var' ForBinding_Await 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4666: // IterationStatement_Await : 'for' 'await' '(' ForDeclaration_Await 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4716: // IterationStatement_Await : 'for' 'await' '(' ForDeclaration_Await 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(Await, stack[len(stack)-7].sym.offset, stack[len(stack)-7].sym.endoffset)
-	case 4668: // IterationStatement_Await : 'for' 'await' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4718: // IterationStatement_Await : 'for' 'await' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4669: // IterationStatement_Await : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4719: // IterationStatement_Await : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4670: // IterationStatement_Await : 'for' 'await' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4720: // IterationStatement_Await : 'for' 'await' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4671: // IterationStatement_Await : 'for' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Await ')' Statement_Await
+	case 4721: // IterationStatement_Await : 'for' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Await ')' Statement_Await
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4677: // IterationStatement_Yield : 'for' '(' 'var' VariableDeclarationList_Yield ';' .forSC ForCondition_Yield ';' .forSC ForFinalExpression_Yield ')' Statement_Yield
+	case 4727: // IterationStatement_Yield : 'for' '(' 'var' VariableDeclarationList_Yield ';' .forSC ForCondition_Yield ';' .forSC ForFinalExpression_Yield ')' Statement_Yield
 		p.listener(Var, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
-	case 4682: // IterationStatement_Yield : 'for' '(' 'var' ForBinding_Yield 'in' Expression_In_Yield ')' Statement_Yield
+	case 4732: // IterationStatement_Yield : 'for' '(' 'var' ForBinding_Yield 'in' Expression_In_Yield ')' Statement_Yield
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4685: // IterationStatement_Yield : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Yield ')' Statement_Yield
+	case 4735: // IterationStatement_Yield : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Yield ')' Statement_Yield
 		p.listener(ReferenceIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(IdentExpr, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4686: // IterationStatement_Yield : 'for' '(' 'var' ForBinding_Yield 'of' AssignmentExpression_In_Yield ')' Statement_Yield
+	case 4736: // IterationStatement_Yield : 'for' '(' 'var' ForBinding_Yield 'of' AssignmentExpression_In_Yield ')' Statement_Yield
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4688: // IterationStatement_Yield : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Yield ')' Statement_Yield
+	case 4738: // IterationStatement_Yield : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Yield ')' Statement_Yield
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4694: // IterationStatement_Yield_Await : 'for' '(' 'var' VariableDeclarationList_Yield_Await ';' .forSC ForCondition_Yield_Await ';' .forSC ForFinalExpression_Yield_Await ')' Statement_Yield_Await
+	case 4744: // IterationStatement_Yield_Await : 'for' '(' 'var' VariableDeclarationList_Yield_Await ';' .forSC ForCondition_Yield_Await ';' .forSC ForFinalExpression_Yield_Await ')' Statement_Yield_Await
 		p.listener(Var, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
-	case 4700: // IterationStatement_Yield_Await : 'for' '(' 'var' ForBinding_Yield_Await 'in' Expression_In_Yield_Await ')' Statement_Yield_Await
+	case 4750: // IterationStatement_Yield_Await : 'for' '(' 'var' ForBinding_Yield_Await 'in' Expression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4702: // IterationStatement_Yield_Await : 'for' 'await' '(' LeftHandSideExpression_Yield_Await_NoAsync_NoLet 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4752: // IterationStatement_Yield_Await : 'for' 'await' '(' LeftHandSideExpression_Yield_Await_NoAsync_NoLet 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Await, stack[len(stack)-7].sym.offset, stack[len(stack)-7].sym.endoffset)
-	case 4704: // IterationStatement_Yield_Await : 'for' 'await' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4754: // IterationStatement_Yield_Await : 'for' 'await' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(ReferenceIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(IdentExpr, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4705: // IterationStatement_Yield_Await : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4755: // IterationStatement_Yield_Await : 'for' '(' 'async' lookahead_notStartOfArrowFunction 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(ReferenceIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(IdentExpr, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4706: // IterationStatement_Yield_Await : 'for' 'await' '(' 'var' ForBinding_Yield_Await 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4756: // IterationStatement_Yield_Await : 'for' 'await' '(' 'var' ForBinding_Yield_Await 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4707: // IterationStatement_Yield_Await : 'for' '(' 'var' ForBinding_Yield_Await 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4757: // IterationStatement_Yield_Await : 'for' '(' 'var' ForBinding_Yield_Await 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Var, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 4708: // IterationStatement_Yield_Await : 'for' 'await' '(' ForDeclaration_Yield_Await 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4758: // IterationStatement_Yield_Await : 'for' 'await' '(' ForDeclaration_Yield_Await 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Await, stack[len(stack)-7].sym.offset, stack[len(stack)-7].sym.endoffset)
-	case 4710: // IterationStatement_Yield_Await : 'for' 'await' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4760: // IterationStatement_Yield_Await : 'for' 'await' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4711: // IterationStatement_Yield_Await : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4761: // IterationStatement_Yield_Await : 'for' '(' UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4712: // IterationStatement_Yield_Await : 'for' 'await' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4762: // IterationStatement_Yield_Await : 'for' 'await' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(Await, stack[len(stack)-8].sym.offset, stack[len(stack)-8].sym.endoffset)
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4713: // IterationStatement_Yield_Await : 'for' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
+	case 4763: // IterationStatement_Yield_Await : 'for' '(' AwaitUsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies 'of' AssignmentExpression_In_Yield_Await ')' Statement_Yield_Await
 		p.listener(ForBinding, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 4766: // CaseClause : 'case' Expression_In ':' StatementList
+	case 4816: // CaseClause : 'case' Expression_In ':' StatementList
 		p.listener(Cond, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4767: // CaseClause : 'case' Expression_In ':'
+	case 4817: // CaseClause : 'case' Expression_In ':'
 		p.listener(Cond, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4770: // CaseClause_Await : 'case' Expression_In_Await ':' StatementList_Await
+	case 4820: // CaseClause_Await : 'case' Expression_In_Await ':' StatementList_Await
 		p.listener(Cond, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4771: // CaseClause_Await : 'case' Expression_In_Await ':'
+	case 4821: // CaseClause_Await : 'case' Expression_In_Await ':'
 		p.listener(Cond, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4774: // CaseClause_Yield : 'case' Expression_In_Yield ':' StatementList_Yield
+	case 4824: // CaseClause_Yield : 'case' Expression_In_Yield ':' StatementList_Yield
 		p.listener(Cond, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4775: // CaseClause_Yield : 'case' Expression_In_Yield ':'
+	case 4825: // CaseClause_Yield : 'case' Expression_In_Yield ':'
 		p.listener(Cond, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4778: // CaseClause_Yield_Await : 'case' Expression_In_Yield_Await ':' StatementList_Yield_Await
+	case 4828: // CaseClause_Yield_Await : 'case' Expression_In_Yield_Await ':' StatementList_Yield_Await
 		p.listener(Cond, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 4779: // CaseClause_Yield_Await : 'case' Expression_In_Yield_Await ':'
+	case 4829: // CaseClause_Yield_Await : 'case' Expression_In_Yield_Await ':'
 		p.listener(Cond, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4859: // ArrowFunction : BindingIdentifier .noLineBreak '=>' ConciseBody
+	case 4909: // ArrowFunction : BindingIdentifier .noLineBreak '=>' ConciseBody
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4860: // ArrowFunction : lookahead_StartOfArrowFunction FormalParameters .noLineBreak '=>' ConciseBody
+	case 4910: // ArrowFunction : lookahead_StartOfArrowFunction FormalParameters .noLineBreak '=>' ConciseBody
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4861: // ArrowFunction_In : BindingIdentifier .noLineBreak '=>' ConciseBody_In
+	case 4911: // ArrowFunction_In : BindingIdentifier .noLineBreak '=>' ConciseBody_In
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4862: // ArrowFunction_In : lookahead_StartOfArrowFunction FormalParameters .noLineBreak '=>' ConciseBody_In
+	case 4912: // ArrowFunction_In : lookahead_StartOfArrowFunction FormalParameters .noLineBreak '=>' ConciseBody_In
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4877: // AsyncArrowFunction : 'async' .afterAsync .noLineBreak lookahead_StartOfArrowFunction ArrowParameters .noLineBreak '=>' AsyncConciseBody
+	case 4927: // AsyncArrowFunction : 'async' .afterAsync .noLineBreak lookahead_StartOfArrowFunction ArrowParameters .noLineBreak '=>' AsyncConciseBody
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 4878: // AsyncArrowFunction_In : 'async' .afterAsync .noLineBreak lookahead_StartOfArrowFunction ArrowParameters .noLineBreak '=>' AsyncConciseBody_In
+	case 4928: // AsyncArrowFunction_In : 'async' .afterAsync .noLineBreak lookahead_StartOfArrowFunction ArrowParameters .noLineBreak '=>' AsyncConciseBody_In
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5162: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause .noLineBreak AssertClause ';'
+	case 5269: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5163: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause ';'
+	case 5270: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5164: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'defer' NameSpaceImport FromClause .noLineBreak AssertClause ';'
+	case 5271: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' FromClause .noLineBreak AssertClause ';'
+		p.listener(NameIdent, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+	case 5272: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' FromClause ';'
+		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
+	case 5273: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ',' NameSpaceImport FromClause .noLineBreak AssertClause ';'
+		p.listener(NameIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
+	case 5274: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ',' NameSpaceImport FromClause ';'
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5275: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ',' NamedImports FromClause .noLineBreak AssertClause ';'
+		p.listener(NameIdent, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
+	case 5276: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ',' NamedImports FromClause ';'
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5277: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'defer' NameSpaceImport FromClause .noLineBreak AssertClause ';'
 		p.listener(ImportPhase, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5165: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'defer' NameSpaceImport FromClause ';'
+	case 5278: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'defer' NameSpaceImport FromClause ';'
 		p.listener(ImportPhase, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5166: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ImportedBinding_WithoutFrom FromClause .noLineBreak AssertClause ';'
+	case 5279: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ImportedBinding_WithoutFrom FromClause .noLineBreak AssertClause ';'
 		p.listener(ImportPhase, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5167: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ImportedBinding_WithoutFrom FromClause ';'
+	case 5280: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' ImportedBinding_WithoutFrom FromClause ';'
 		p.listener(ImportPhase, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5186: // ImportRequireDeclaration : 'export' 'import' lookahead_notStartOfTypeImport BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';'
+	case 5281: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' 'from' FromClause .noLineBreak AssertClause ';'
+		p.listener(ImportPhase, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+		p.listener(NameIdent, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+	case 5282: // ImportDeclaration : 'import' lookahead_notStartOfTypeImport 'source' 'from' FromClause ';'
+		p.listener(ImportPhase, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
+	case 5301: // ImportRequireDeclaration : 'export' 'import' lookahead_notStartOfTypeImport BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';'
 		p.listener(TsExport, stack[len(stack)-10].sym.offset, stack[len(stack)-10].sym.endoffset)
-	case 5201: // NamedImport : 'type' IdentifierNameRef
+	case 5322: // NamedImport : 'type' IdentifierNameRef
 		p.listener(TsTypeOnly, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5202: // NamedImport : IdentifierNameRef
+	case 5323: // NamedImport : IdentifierNameRef
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5204: // NamedImport : StringLiteral 'as' ImportedBinding
+	case 5325: // NamedImport : StringLiteral 'as' ImportedBinding
 		p.listener(Literal, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5205: // NamedImport : 'type' IdentifierNameRef 'as' ImportedBinding
+	case 5326: // NamedImport : 'type' IdentifierNameRef 'as' ImportedBinding
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5206: // NamedImport : 'type' 'as' ImportedBinding
+	case 5327: // NamedImport : 'type' 'as' ImportedBinding
 		p.listener(TsTypeOnly, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5211: // ExportDeclaration : 'export' 'type' '*' 'as' ModuleExportName FromClause .noLineBreak AssertClause ';'
+	case 5333: // ExportDeclaration : 'export' 'type' '*' 'as' ModuleExportName FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-7].sym.offset, stack[len(stack)-7].sym.endoffset)
-	case 5212: // ExportDeclaration : 'export' 'type' '*' 'as' ModuleExportName FromClause ';'
+	case 5334: // ExportDeclaration : 'export' 'type' '*' 'as' ModuleExportName FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
-	case 5213: // ExportDeclaration : 'export' 'type' '*' FromClause .noLineBreak AssertClause ';'
+	case 5335: // ExportDeclaration : 'export' 'type' '*' FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5214: // ExportDeclaration : 'export' 'type' '*' FromClause ';'
+	case 5336: // ExportDeclaration : 'export' 'type' '*' FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5219: // ExportDeclaration : 'export' 'type' ExportClause FromClause .noLineBreak AssertClause ';'
+	case 5341: // ExportDeclaration : 'export' 'type' ExportClause FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5220: // ExportDeclaration : 'export' 'type' ExportClause FromClause ';'
+	case 5342: // ExportDeclaration : 'export' 'type' ExportClause FromClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5223: // ExportDeclaration : 'export' 'type' ExportClause ';'
+	case 5345: // ExportDeclaration : 'export' 'type' ExportClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5241: // ExportElement : 'type' IdentifierNameRef
+	case 5363: // ExportElement : 'type' IdentifierNameRef
 		p.listener(TsTypeOnly, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5242: // ExportElement : IdentifierNameRef
+	case 5364: // ExportElement : IdentifierNameRef
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5244: // ExportElement : 'type' IdentifierNameRef 'as' ModuleExportName
+	case 5366: // ExportElement : 'type' IdentifierNameRef 'as' ModuleExportName
 		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5245: // ExportElement : 'type' 'as' ModuleExportName
+	case 5367: // ExportElement : 'type' 'as' ModuleExportName
 		p.listener(TsTypeOnly, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5246: // ExportElement : StringLiteral 'as' ModuleExportName
+	case 5368: // ExportElement : StringLiteral 'as' ModuleExportName
 		p.listener(Literal, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5247: // ExportElement : StringLiteral
+	case 5369: // ExportElement : StringLiteral
 		p.listener(Literal, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5252: // Decorator : '@' '(' Expression_In ')'
+	case 5374: // Decorator : '@' '(' Expression_In ')'
 		p.listener(Parenthesized, stack[len(stack)-3].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5255: // DecoratorMemberExpression : DecoratorMemberExpression '.' IdentifierName
+	case 5377: // Decorator_Await : '@' '(' Expression_In_Await ')'
+		p.listener(Parenthesized, stack[len(stack)-3].sym.offset, stack[len(stack)-1].sym.endoffset)
+	case 5380: // Decorator_Yield : '@' '(' Expression_In_Yield ')'
+		p.listener(Parenthesized, stack[len(stack)-3].sym.offset, stack[len(stack)-1].sym.endoffset)
+	case 5383: // Decorator_Yield_Await : '@' '(' Expression_In_Yield_Await ')'
+		p.listener(Parenthesized, stack[len(stack)-3].sym.offset, stack[len(stack)-1].sym.endoffset)
+	case 5386: // DecoratorMemberExpression : DecoratorMemberExpression '.' IdentifierName
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5374: // TypePredicate : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
+	case 5389: // DecoratorMemberExpression_Await : DecoratorMemberExpression_Await '.' IdentifierName
+		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
+	case 5392: // DecoratorMemberExpression_Yield : DecoratorMemberExpression_Yield '.' IdentifierName
+		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
+	case 5395: // DecoratorMemberExpression_Yield_Await : DecoratorMemberExpression_Yield_Await '.' IdentifierName
+		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
+	case 5517: // TypePredicate : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
 		p.listener(ReferenceIdent, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5376: // TypePredicate_NoQuest : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
+	case 5519: // TypePredicate_NoQuest : 'asserts' lookahead_StartOfIs 'is' Type_NoQuest
 		p.listener(ReferenceIdent, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5378: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this' 'is' Type
+	case 5521: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this' 'is' Type
 		p.listener(This, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5379: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this'
+	case 5522: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs 'this'
 		p.listener(This, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5380: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies 'is' Type
+	case 5523: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies 'is' Type
 		p.listener(ReferenceIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5381: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies
+	case 5524: // AssertsType : 'asserts' .noLineBreak lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5418: // TypeOperator : 'infer' IdentifierName %prec resolveShift
+	case 5561: // TypeOperator : 'infer' IdentifierName %prec resolveShift
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5419: // TypeOperator : 'infer' IdentifierName InferConstraint
+	case 5562: // TypeOperator : 'infer' IdentifierName InferConstraint
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5424: // TypeOperator_NoQuest : 'infer' IdentifierName %prec resolveShift
+	case 5567: // TypeOperator_NoQuest : 'infer' IdentifierName %prec resolveShift
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5425: // TypeOperator_NoQuest : 'infer' IdentifierName InferConstraint
+	case 5568: // TypeOperator_NoQuest : 'infer' IdentifierName InferConstraint
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5477: // TypeName : NamespaceName '.' IdentifierReference_WithDefault
+	case 5620: // TypeName : NamespaceName '.' IdentifierReference_WithDefault
 		p.listener(TsNamespaceName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5578: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName '?' ':' Type
+	case 5721: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName '?' ':' Type
 		p.listener(TsRestType, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5579: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName ':' Type
+	case 5722: // TupleElementType : '...' lookahead_StartOfTupleElementName IdentifierName ':' Type
 		p.listener(TsRestType, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5607: // FunctionType : TypeParameters FunctionTypeParameterList '=>' Type
+	case 5750: // FunctionType : TypeParameters FunctionTypeParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5608: // FunctionType : FunctionTypeParameterList '=>' Type
+	case 5751: // FunctionType : FunctionTypeParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5609: // FunctionType_NoQuest : TypeParameters FunctionTypeParameterList '=>' Type_NoQuest
+	case 5752: // FunctionType_NoQuest : TypeParameters FunctionTypeParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5610: // FunctionType_NoQuest : FunctionTypeParameterList '=>' Type_NoQuest
+	case 5753: // FunctionType_NoQuest : FunctionTypeParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5611: // ConstructorType : 'abstract' 'new' TypeParameters ParameterList '=>' Type
+	case 5754: // ConstructorType : 'abstract' 'new' TypeParameters ParameterList '=>' Type
 		p.listener(TsAbstract, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5612: // ConstructorType : 'abstract' 'new' ParameterList '=>' Type
+	case 5755: // ConstructorType : 'abstract' 'new' ParameterList '=>' Type
 		p.listener(TsAbstract, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5613: // ConstructorType : 'new' TypeParameters ParameterList '=>' Type
+	case 5756: // ConstructorType : 'new' TypeParameters ParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5614: // ConstructorType : 'new' ParameterList '=>' Type
+	case 5757: // ConstructorType : 'new' ParameterList '=>' Type
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5615: // ConstructorType_NoQuest : 'abstract' 'new' TypeParameters ParameterList '=>' Type_NoQuest
+	case 5758: // ConstructorType_NoQuest : 'abstract' 'new' TypeParameters ParameterList '=>' Type_NoQuest
 		p.listener(TsAbstract, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5616: // ConstructorType_NoQuest : 'abstract' 'new' ParameterList '=>' Type_NoQuest
+	case 5759: // ConstructorType_NoQuest : 'abstract' 'new' ParameterList '=>' Type_NoQuest
 		p.listener(TsAbstract, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5617: // ConstructorType_NoQuest : 'new' TypeParameters ParameterList '=>' Type_NoQuest
+	case 5760: // ConstructorType_NoQuest : 'new' TypeParameters ParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5618: // ConstructorType_NoQuest : 'new' ParameterList '=>' Type_NoQuest
+	case 5761: // ConstructorType_NoQuest : 'new' ParameterList '=>' Type_NoQuest
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5623: // ImportTypeStart : 'typeof' 'import' '(' Type ')'
+	case 5766: // ImportTypeStart : 'typeof' 'import' '(' Type ')'
 		p.listener(TsTypeOf, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5637: // PropertySignature : Modifiers 'new' '?' TypeAnnotation
+	case 5780: // PropertySignature : Modifiers 'new' '?' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5638: // PropertySignature : Modifiers 'new' '?'
+	case 5781: // PropertySignature : Modifiers 'new' '?'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5639: // PropertySignature : Modifiers 'new' TypeAnnotation
+	case 5782: // PropertySignature : Modifiers 'new' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5640: // PropertySignature : Modifiers 'new'
+	case 5783: // PropertySignature : Modifiers 'new'
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5641: // PropertySignature : 'new' '?' TypeAnnotation
+	case 5784: // PropertySignature : 'new' '?' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5642: // PropertySignature : 'new' '?'
+	case 5785: // PropertySignature : 'new' '?'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5643: // PropertySignature : 'new' TypeAnnotation
+	case 5786: // PropertySignature : 'new' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5644: // PropertySignature : 'new'
+	case 5787: // PropertySignature : 'new'
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5690: // Parameter : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5833: // Parameter : Modifiers BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5691: // Parameter : Modifiers BindingIdentifier '?'
+	case 5834: // Parameter : Modifiers BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5694: // Parameter : BindingIdentifier '?' TypeAnnotation
+	case 5837: // Parameter : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5695: // Parameter : BindingIdentifier '?'
+	case 5838: // Parameter : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5698: // Parameter : Modifiers BindingPattern '?' TypeAnnotation
+	case 5841: // Parameter : Modifiers BindingPattern '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5699: // Parameter : Modifiers BindingPattern '?'
+	case 5842: // Parameter : Modifiers BindingPattern '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5702: // Parameter : BindingPattern '?' TypeAnnotation
+	case 5845: // Parameter : BindingPattern '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5703: // Parameter : BindingPattern '?'
+	case 5846: // Parameter : BindingPattern '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5720: // Parameter_Await : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5863: // Parameter_Await : Modifiers_Await BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5721: // Parameter_Await : Modifiers BindingIdentifier '?'
+	case 5864: // Parameter_Await : Modifiers_Await BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5724: // Parameter_Await : BindingIdentifier '?' TypeAnnotation
+	case 5867: // Parameter_Await : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5725: // Parameter_Await : BindingIdentifier '?'
+	case 5868: // Parameter_Await : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5728: // Parameter_Await : Modifiers BindingPattern_Await '?' TypeAnnotation
+	case 5871: // Parameter_Await : Modifiers_Await BindingPattern_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5729: // Parameter_Await : Modifiers BindingPattern_Await '?'
+	case 5872: // Parameter_Await : Modifiers_Await BindingPattern_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5732: // Parameter_Await : BindingPattern_Await '?' TypeAnnotation
+	case 5875: // Parameter_Await : BindingPattern_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5733: // Parameter_Await : BindingPattern_Await '?'
+	case 5876: // Parameter_Await : BindingPattern_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5750: // Parameter_Yield : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5893: // Parameter_Yield : Modifiers_Yield BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5751: // Parameter_Yield : Modifiers BindingIdentifier '?'
+	case 5894: // Parameter_Yield : Modifiers_Yield BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5754: // Parameter_Yield : BindingIdentifier '?' TypeAnnotation
+	case 5897: // Parameter_Yield : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5755: // Parameter_Yield : BindingIdentifier '?'
+	case 5898: // Parameter_Yield : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5758: // Parameter_Yield : Modifiers BindingPattern_Yield '?' TypeAnnotation
+	case 5901: // Parameter_Yield : Modifiers_Yield BindingPattern_Yield '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5759: // Parameter_Yield : Modifiers BindingPattern_Yield '?'
+	case 5902: // Parameter_Yield : Modifiers_Yield BindingPattern_Yield '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5762: // Parameter_Yield : BindingPattern_Yield '?' TypeAnnotation
+	case 5905: // Parameter_Yield : BindingPattern_Yield '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5763: // Parameter_Yield : BindingPattern_Yield '?'
+	case 5906: // Parameter_Yield : BindingPattern_Yield '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5780: // Parameter_Yield_Await : Modifiers BindingIdentifier '?' TypeAnnotation
+	case 5923: // Parameter_Yield_Await : Modifiers_Yield_Await BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5781: // Parameter_Yield_Await : Modifiers BindingIdentifier '?'
+	case 5924: // Parameter_Yield_Await : Modifiers_Yield_Await BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5784: // Parameter_Yield_Await : BindingIdentifier '?' TypeAnnotation
+	case 5927: // Parameter_Yield_Await : BindingIdentifier '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5785: // Parameter_Yield_Await : BindingIdentifier '?'
+	case 5928: // Parameter_Yield_Await : BindingIdentifier '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5788: // Parameter_Yield_Await : Modifiers BindingPattern_Yield_Await '?' TypeAnnotation
+	case 5931: // Parameter_Yield_Await : Modifiers_Yield_Await BindingPattern_Yield_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5789: // Parameter_Yield_Await : Modifiers BindingPattern_Yield_Await '?'
+	case 5932: // Parameter_Yield_Await : Modifiers_Yield_Await BindingPattern_Yield_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5792: // Parameter_Yield_Await : BindingPattern_Yield_Await '?' TypeAnnotation
+	case 5935: // Parameter_Yield_Await : BindingPattern_Yield_Await '?' TypeAnnotation
 		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5793: // Parameter_Yield_Await : BindingPattern_Yield_Await '?'
+	case 5936: // Parameter_Yield_Await : BindingPattern_Yield_Await '?'
 		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
-	case 5821: // IndexSignature : Modifiers '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5964: // IndexSignature : Modifiers '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5822: // IndexSignature : '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5965: // IndexSignature : '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5823: // IndexSignature_WithDeclare : Modifiers_WithDeclare '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5966: // IndexSignature_Await_WithDeclare : Modifiers_Await_WithDeclare '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5824: // IndexSignature_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
+	case 5967: // IndexSignature_Await_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
-	case 5829: // MethodSignature : Modifiers 'new' '?' FormalParameters
+	case 5968: // IndexSignature_WithDeclare : Modifiers_WithDeclare '[' IdentifierName ':' Type ']' TypeAnnotation
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5969: // IndexSignature_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5970: // IndexSignature_Yield_Await_WithDeclare : Modifiers_Yield_Await_WithDeclare '[' IdentifierName ':' Type ']' TypeAnnotation
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5971: // IndexSignature_Yield_Await_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5972: // IndexSignature_Yield_WithDeclare : Modifiers_Yield_WithDeclare '[' IdentifierName ':' Type ']' TypeAnnotation
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5973: // IndexSignature_Yield_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
+		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5978: // MethodSignature : Modifiers 'new' '?' FormalParameters
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5830: // MethodSignature : 'new' '?' FormalParameters
+	case 5979: // MethodSignature : 'new' '?' FormalParameters
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5840: // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
+	case 5989: // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 		p.listener(TsConst, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5852: // NamespaceDeclaration : 'module' .afterModifier StringLiteral NamespaceBody
+	case 6001: // NamespaceDeclaration : 'module' .afterModifier StringLiteral NamespaceBody
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5868: // AmbientVariableDeclaration : 'var' AmbientBindingList ';'
+	case 6017: // AmbientVariableDeclaration : 'var' AmbientBindingList ';'
 		p.listener(Var, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5869: // AmbientVariableDeclaration : 'let' AmbientBindingList ';'
+	case 6018: // AmbientVariableDeclaration : 'let' AmbientBindingList ';'
 		p.listener(Let, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5870: // AmbientVariableDeclaration : 'const' AmbientBindingList ';'
+	case 6019: // AmbientVariableDeclaration : 'const' AmbientBindingList ';'
 		p.listener(Const, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 5884: // AmbientEnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
+	case 6033: // AmbientEnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 		p.listener(TsConst, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
-	case 5912: // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral AmbientModuleBody
+	case 6061: // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral AmbientModuleBody
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 5913: // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral ';'
+	case 6062: // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral ';'
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 6002:
+	case 6151:
 		var ok bool
 		if ok, err = AtStartOfArrowFunction(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 838 /* lookahead_StartOfArrowFunction */
+			lhs.sym.symbol = 839 /* lookahead_StartOfArrowFunction */
 		} else {
 			lhs.sym.symbol = 191 /* lookahead_notStartOfArrowFunction */
 		}
 		return
-	case 6003:
+	case 6152:
 		var ok bool
 		if ok, err = AtStartOfTypeImport(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 933 /* lookahead_StartOfTypeImport */
+			lhs.sym.symbol = 946 /* lookahead_StartOfTypeImport */
 		} else {
-			lhs.sym.symbol = 934 /* lookahead_notStartOfTypeImport */
+			lhs.sym.symbol = 947 /* lookahead_notStartOfTypeImport */
 		}
 		return
-	case 6004:
+	case 6153:
 		var ok bool
 		if ok, err = AtStartOfParametrizedCall(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 322 /* lookahead_StartOfParametrizedCall */
+			lhs.sym.symbol = 323 /* lookahead_StartOfParametrizedCall */
 		} else {
-			lhs.sym.symbol = 355 /* lookahead_notStartOfParametrizedCall */
+			lhs.sym.symbol = 356 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
-	case 6005:
+	case 6154:
 		var ok bool
 		if ok, err = AtStartOfIs(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1005 /* lookahead_StartOfIs */
+			lhs.sym.symbol = 1030 /* lookahead_StartOfIs */
 		} else {
-			lhs.sym.symbol = 1007 /* lookahead_notStartOfIs */
+			lhs.sym.symbol = 1032 /* lookahead_notStartOfIs */
 		}
 		return
-	case 6006:
+	case 6155:
 		var ok bool
 		if ok, err = AtStartOfMappedType(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1045 /* lookahead_StartOfMappedType */
+			lhs.sym.symbol = 1070 /* lookahead_StartOfMappedType */
 		} else {
-			lhs.sym.symbol = 1035 /* lookahead_notStartOfMappedType */
+			lhs.sym.symbol = 1060 /* lookahead_notStartOfMappedType */
 		}
 		return
-	case 6007:
+	case 6156:
 		var ok bool
 		if ok, err = AtStartOfFunctionType(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1077 /* lookahead_StartOfFunctionType */
+			lhs.sym.symbol = 1102 /* lookahead_StartOfFunctionType */
 		} else {
-			lhs.sym.symbol = 1028 /* lookahead_notStartOfFunctionType */
+			lhs.sym.symbol = 1053 /* lookahead_notStartOfFunctionType */
 		}
 		return
-	case 6008:
+	case 6157:
 		var ok bool
 		if ok, err = AtStartOfTupleElementName(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1049 /* lookahead_StartOfTupleElementName */
+			lhs.sym.symbol = 1074 /* lookahead_StartOfTupleElementName */
 		} else {
-			lhs.sym.symbol = 1050 /* lookahead_notStartOfTupleElementName */
+			lhs.sym.symbol = 1075 /* lookahead_notStartOfTupleElementName */
 		}
 		return
-	case 6009:
+	case 6158:
 		var ok bool
 		if ok, err = AtStartOfExtendsTypeRef(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 899 /* lookahead_StartOfExtendsTypeRef */
+			lhs.sym.symbol = 900 /* lookahead_StartOfExtendsTypeRef */
 		} else {
-			lhs.sym.symbol = 900 /* lookahead_notStartOfExtendsTypeRef */
+			lhs.sym.symbol = 901 /* lookahead_notStartOfExtendsTypeRef */
 		}
 		return
 	}

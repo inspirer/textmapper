@@ -20,6 +20,7 @@ type TokenStream struct {
 	lastToken token.Type
 	lastEnd   int
 	lastLine  int // 1-based
+	laSession *session
 }
 
 type symbol struct {
@@ -39,7 +40,9 @@ func (s *TokenStream) Init(content string, l Listener) {
 	s.delayed.symbol = noToken
 	s.recoveryMode = false
 	s.lastToken = token.UNAVAILABLE
+	s.lastEnd = 0
 	s.lastLine = 1
+	s.laSession = nil
 }
 
 func (s *TokenStream) Copy() TokenStream {

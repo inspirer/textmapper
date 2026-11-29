@@ -95,7 +95,7 @@ const (
 	ImportMeta       // ReferenceIdent
 	ImportPhase
 	ImportSpec     // Literal? TsTypeOnly? ReferenceIdent? NameIdent
-	InExpr         // left=(Expr | IdentExpr) right=Expr
+	InExpr         // left=Expr right=Expr
 	IndexAccess    // expr=Expr index=Expr
 	Initializer    // Expr
 	InstanceOfExpr // left=Expr right=Expr

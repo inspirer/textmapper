@@ -2474,15 +2474,13 @@ type InExpr struct {
 	*Node
 }
 
-var selectorInExprLeft = selector.OneOf(js.AdditiveExpr, js.ArrayLiteral, js.ArrowFunc, js.AssignmentExpr, js.AsyncArrowFunc, js.AsyncFuncExpr, js.AsyncGeneratorExpression, js.AwaitExpr, js.BitwiseAND, js.BitwiseOR, js.BitwiseXOR, js.CallExpr, js.ClassExpr, js.CoalesceExpr, js.CommaExpr, js.ConditionalExpr, js.EqualityExpr, js.ExponentiationExpr, js.FuncExpr, js.GeneratorExpr, js.IdentExpr, js.ImportMeta, js.InExpr, js.IndexAccess, js.InstanceOfExpr, js.JSXElement, js.JSXFragment, js.Literal, js.LogicalAND, js.LogicalOR, js.MultiplicativeExpr, js.NewExpr, js.NewTarget, js.NoElement, js.NotExpr, js.ObjectLiteral, js.OptionalCallExpr, js.OptionalIndexAccess, js.OptionalPropertyAccess, js.OptionalTaggedTemplate, js.Parenthesized, js.PostDec, js.PostInc, js.PreDec, js.PreInc, js.PropertyAccess, js.Regexp, js.RelationalExpr, js.ShiftExpr, js.SpreadElement, js.SuperExpr, js.SyntaxProblem, js.TaggedTemplate, js.TemplateLiteral, js.ThisExpr, js.TsAsConstExpr, js.TsAsExpr, js.TsCastExpr, js.TsDynamicImport, js.TsInstantiationExpr, js.TsNonNull, js.TsSatisfiesExpr, js.UnaryExpr, js.Yield)
-
-func (n InExpr) Left() JsNode {
-	child := n.Child(selectorInExprLeft)
-	return ToJsNode(child).(JsNode)
+func (n InExpr) Left() Expr {
+	child := n.Child(selector.Expr)
+	return ToJsNode(child).(Expr)
 }
 
 func (n InExpr) Right() Expr {
-	child := n.Child(selectorInExprLeft).Next(selector.Expr)
+	child := n.Child(selector.Expr).Next(selector.Expr)
 	return ToJsNode(child).(Expr)
 }
 

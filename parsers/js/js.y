@@ -1644,6 +1644,57 @@ BindingIdentifier_WithoutImplements :
 | SOURCE
 ;
 
+BindingIdentifier_WithoutSource :
+  IDENTIFIER
+| YIELD
+| AWAIT
+| AS
+| ASSERT
+| ASSERTS
+| FROM
+| GET
+| LET
+| OF
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| TYPE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| SATISFIES
+| ACCESSOR
+| USING
+| DEFER
+;
+
 LabelIdentifier :
   IDENTIFIER
 | YIELD
@@ -1675,6 +1726,8 @@ LabelIdentifier :
 | UNDEFINED
 | NEVER
 | OBJECT
+| ABSTRACT
+| CONSTRUCTOR
 | DECLARE
 | IS
 | MODULE
@@ -2224,9 +2277,9 @@ PropertyDefinition :
 
 PropertyDefinition_Await :
   IdentifierReference_Await
-| Modifiers PropertyName_Await COLON AssignmentExpression_In_Await
+| Modifiers_Await PropertyName_Await COLON AssignmentExpression_In_Await
 | PropertyName_Await COLON AssignmentExpression_In_Await
-| Modifiers MethodDefinition_Await
+| Modifiers_Await MethodDefinition_Await
 | MethodDefinition_Await
 | CoverInitializedName_Await
 | SyntaxError
@@ -2235,9 +2288,9 @@ PropertyDefinition_Await :
 
 PropertyDefinition_Yield :
   IdentifierReference_Yield
-| Modifiers PropertyName_Yield COLON AssignmentExpression_In_Yield
+| Modifiers_Yield PropertyName_Yield COLON AssignmentExpression_In_Yield
 | PropertyName_Yield COLON AssignmentExpression_In_Yield
-| Modifiers MethodDefinition_Yield
+| Modifiers_Yield MethodDefinition_Yield
 | MethodDefinition_Yield
 | CoverInitializedName_Yield
 | SyntaxError
@@ -2246,9 +2299,9 @@ PropertyDefinition_Yield :
 
 PropertyDefinition_Yield_Await :
   IdentifierReference_Yield_Await
-| Modifiers PropertyName_Yield_Await COLON AssignmentExpression_In_Yield_Await
+| Modifiers_Yield_Await PropertyName_Yield_Await COLON AssignmentExpression_In_Yield_Await
 | PropertyName_Yield_Await COLON AssignmentExpression_In_Yield_Await
-| Modifiers MethodDefinition_Yield_Await
+| Modifiers_Yield_Await MethodDefinition_Yield_Await
 | MethodDefinition_Yield_Await
 | CoverInitializedName_Yield_Await
 | SyntaxError
@@ -7299,22 +7352,22 @@ ClassDeclaration :
 ;
 
 ClassDeclaration_Await :
-  Modifiers CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Await
-| Modifiers CLASS TypeParametersopt ClassTail_Await
+  Modifiers_Await CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Await
+| Modifiers_Await CLASS TypeParametersopt ClassTail_Await
 | CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Await
 | CLASS TypeParametersopt ClassTail_Await
 ;
 
 ClassDeclaration_Yield :
-  Modifiers CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Yield
-| Modifiers CLASS TypeParametersopt ClassTail_Yield
+  Modifiers_Yield CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Yield
+| Modifiers_Yield CLASS TypeParametersopt ClassTail_Yield
 | CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Yield
 | CLASS TypeParametersopt ClassTail_Yield
 ;
 
 ClassDeclaration_Yield_Await :
-  Modifiers CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Yield_Await
-| Modifiers CLASS TypeParametersopt ClassTail_Yield_Await
+  Modifiers_Yield_Await CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Yield_Await
+| Modifiers_Yield_Await CLASS TypeParametersopt ClassTail_Yield_Await
 | CLASS BindingIdentifier_WithoutImplements TypeParametersopt ClassTail_Yield_Await
 | CLASS TypeParametersopt ClassTail_Yield_Await
 ;
@@ -7331,10 +7384,10 @@ ClassExpression :
 ;
 
 ClassExpression_Await :
-  Modifiers CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Await
-| Modifiers CLASS BindingIdentifier_WithoutImplements ClassTail_Await
-| Modifiers CLASS TypeParameters ClassTail_Await
-| Modifiers CLASS ClassTail_Await
+  Modifiers_Await CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Await
+| Modifiers_Await CLASS BindingIdentifier_WithoutImplements ClassTail_Await
+| Modifiers_Await CLASS TypeParameters ClassTail_Await
+| Modifiers_Await CLASS ClassTail_Await
 | CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Await
 | CLASS BindingIdentifier_WithoutImplements ClassTail_Await
 | CLASS TypeParameters ClassTail_Await
@@ -7342,10 +7395,10 @@ ClassExpression_Await :
 ;
 
 ClassExpression_Yield :
-  Modifiers CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Yield
-| Modifiers CLASS BindingIdentifier_WithoutImplements ClassTail_Yield
-| Modifiers CLASS TypeParameters ClassTail_Yield
-| Modifiers CLASS ClassTail_Yield
+  Modifiers_Yield CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Yield
+| Modifiers_Yield CLASS BindingIdentifier_WithoutImplements ClassTail_Yield
+| Modifiers_Yield CLASS TypeParameters ClassTail_Yield
+| Modifiers_Yield CLASS ClassTail_Yield
 | CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Yield
 | CLASS BindingIdentifier_WithoutImplements ClassTail_Yield
 | CLASS TypeParameters ClassTail_Yield
@@ -7353,10 +7406,10 @@ ClassExpression_Yield :
 ;
 
 ClassExpression_Yield_Await :
-  Modifiers CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Yield_Await
-| Modifiers CLASS BindingIdentifier_WithoutImplements ClassTail_Yield_Await
-| Modifiers CLASS TypeParameters ClassTail_Yield_Await
-| Modifiers CLASS ClassTail_Yield_Await
+  Modifiers_Yield_Await CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Yield_Await
+| Modifiers_Yield_Await CLASS BindingIdentifier_WithoutImplements ClassTail_Yield_Await
+| Modifiers_Yield_Await CLASS TypeParameters ClassTail_Yield_Await
+| Modifiers_Yield_Await CLASS ClassTail_Yield_Await
 | CLASS BindingIdentifier_WithoutImplements TypeParameters ClassTail_Yield_Await
 | CLASS BindingIdentifier_WithoutImplements ClassTail_Yield_Await
 | CLASS TypeParameters ClassTail_Yield_Await
@@ -7501,9 +7554,72 @@ Modifier :
 | ACCESSOR /*.afterModifier*/
 ;
 
+Modifier_Await :
+  AccessibilityModifier
+| Decorator_Await
+| STATIC
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
+;
+
+Modifier_Await_WithDeclare :
+  AccessibilityModifier
+| Decorator_Await
+| STATIC
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
+| DECLARE /*.afterModifier*/
+;
+
 Modifier_WithDeclare :
   AccessibilityModifier
 | Decorator
+| STATIC
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
+| DECLARE /*.afterModifier*/
+;
+
+Modifier_Yield :
+  AccessibilityModifier
+| Decorator_Yield
+| STATIC
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
+;
+
+Modifier_Yield_Await :
+  AccessibilityModifier
+| Decorator_Yield_Await
+| STATIC
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
+;
+
+Modifier_Yield_Await_WithDeclare :
+  AccessibilityModifier
+| Decorator_Yield_Await
+| STATIC
+| ABSTRACT /*.afterModifier*/
+| OVERRIDE /*.afterModifier*/
+| READONLY /*.afterModifier*/
+| ACCESSOR /*.afterModifier*/
+| DECLARE /*.afterModifier*/
+;
+
+Modifier_Yield_WithDeclare :
+  AccessibilityModifier
+| Decorator_Yield
 | STATIC
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
@@ -7517,9 +7633,39 @@ Modifiers :
 | Modifiers Modifier
 ;
 
+Modifiers_Await :
+  Modifier_Await
+| Modifiers_Await Modifier_Await
+;
+
+Modifiers_Await_WithDeclare :
+  Modifier_Await_WithDeclare
+| Modifiers_Await_WithDeclare Modifier_Await_WithDeclare
+;
+
 Modifiers_WithDeclare :
   Modifier_WithDeclare
 | Modifiers_WithDeclare Modifier_WithDeclare
+;
+
+Modifiers_Yield :
+  Modifier_Yield
+| Modifiers_Yield Modifier_Yield
+;
+
+Modifiers_Yield_Await :
+  Modifier_Yield_Await
+| Modifiers_Yield_Await Modifier_Yield_Await
+;
+
+Modifiers_Yield_Await_WithDeclare :
+  Modifier_Yield_Await_WithDeclare
+| Modifiers_Yield_Await_WithDeclare Modifier_Yield_Await_WithDeclare
+;
+
+Modifiers_Yield_WithDeclare :
+  Modifier_Yield_WithDeclare
+| Modifiers_Yield_WithDeclare Modifier_Yield_WithDeclare
 ;
 
 ClassElement :
@@ -7534,33 +7680,33 @@ ClassElement :
 ;
 
 ClassElement_Await :
-  Modifiers_WithDeclare MethodDefinition_Await
+  Modifiers_Await_WithDeclare MethodDefinition_Await
 | MethodDefinition_Await
-| Modifiers_WithDeclare FieldDefinition_Await
+| Modifiers_Await_WithDeclare FieldDefinition_Await
 | FieldDefinition_Await
-| IndexSignature_WithDeclare SEMICOLON
+| IndexSignature_Await_WithDeclare SEMICOLON
 | ClassStaticBlock
 | SEMICOLON
 | SyntaxError SEMICOLON
 ;
 
 ClassElement_Yield :
-  Modifiers_WithDeclare MethodDefinition_Yield
+  Modifiers_Yield_WithDeclare MethodDefinition_Yield
 | MethodDefinition_Yield
-| Modifiers_WithDeclare FieldDefinition_Yield
+| Modifiers_Yield_WithDeclare FieldDefinition_Yield
 | FieldDefinition_Yield
-| IndexSignature_WithDeclare SEMICOLON
+| IndexSignature_Yield_WithDeclare SEMICOLON
 | ClassStaticBlock
 | SEMICOLON
 | SyntaxError SEMICOLON
 ;
 
 ClassElement_Yield_Await :
-  Modifiers_WithDeclare MethodDefinition_Yield_Await
+  Modifiers_Yield_Await_WithDeclare MethodDefinition_Yield_Await
 | MethodDefinition_Yield_Await
-| Modifiers_WithDeclare FieldDefinition_Yield_Await
+| Modifiers_Yield_Await_WithDeclare FieldDefinition_Yield_Await
 | FieldDefinition_Yield_Await
-| IndexSignature_WithDeclare SEMICOLON
+| IndexSignature_Yield_Await_WithDeclare SEMICOLON
 | ClassStaticBlock
 | SEMICOLON
 | SyntaxError SEMICOLON
@@ -7636,14 +7782,22 @@ ModuleItem :
 ;
 
 ImportDeclaration :
-  IMPORT lookahead_notStartOfTypeImport ImportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
-| IMPORT lookahead_notStartOfTypeImport ImportClause FromClause SEMICOLON
+  IMPORT lookahead_notStartOfTypeImport ImportClause_WithoutSource FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport ImportClause_WithoutSource FromClause SEMICOLON
 | IMPORT lookahead_StartOfTypeImport TYPE ImportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | IMPORT lookahead_StartOfTypeImport TYPE ImportClause FromClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE FromClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE COMMA NameSpaceImport FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE COMMA NameSpaceImport FromClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE COMMA NamedImports FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE COMMA NamedImports FromClause SEMICOLON
 | IMPORT lookahead_notStartOfTypeImport DEFER NameSpaceImport FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | IMPORT lookahead_notStartOfTypeImport DEFER NameSpaceImport FromClause SEMICOLON
 | IMPORT lookahead_notStartOfTypeImport SOURCE ImportedBinding_WithoutFrom FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | IMPORT lookahead_notStartOfTypeImport SOURCE ImportedBinding_WithoutFrom FromClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE FROM FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| IMPORT lookahead_notStartOfTypeImport SOURCE FROM FromClause SEMICOLON
 | IMPORT ModuleSpecifier /*.noLineBreak*/ AssertClause SEMICOLON
 | IMPORT ModuleSpecifier SEMICOLON
 ;
@@ -7700,8 +7854,20 @@ ImportClause :
 | ImportedDefaultBinding COMMA NamedImports
 ;
 
+ImportClause_WithoutSource :
+  ImportedDefaultBinding_WithoutSource
+| NameSpaceImport
+| NamedImports
+| ImportedDefaultBinding_WithoutSource COMMA NameSpaceImport
+| ImportedDefaultBinding_WithoutSource COMMA NamedImports
+;
+
 ImportedDefaultBinding :
   ImportedBinding
+;
+
+ImportedDefaultBinding_WithoutSource :
+  ImportedBinding_WithoutSource
 ;
 
 NameSpaceImport :
@@ -7745,6 +7911,10 @@ ImportedBinding_WithoutFrom :
   BindingIdentifier_WithoutFrom
 ;
 
+ImportedBinding_WithoutSource :
+  BindingIdentifier_WithoutSource
+;
+
 ExportDeclaration :
   EXPORT TYPE MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | EXPORT TYPE MULT AS ModuleExportName FromClause SEMICOLON
@@ -7761,10 +7931,10 @@ ExportDeclaration :
 | EXPORT TYPE ExportClause SEMICOLON
 | EXPORT ExportClause SEMICOLON
 | EXPORT VariableStatement_Await
-| Modifiers EXPORT Declaration_Await
+| Modifiers_Await EXPORT Declaration_Await
 | EXPORT Declaration_Await
 | EXPORT DEFAULT HoistableDeclaration
-| Modifiers EXPORT DEFAULT ClassDeclaration_Await
+| Modifiers_Await EXPORT DEFAULT ClassDeclaration_Await
 | EXPORT DEFAULT ClassDeclaration_Await
 | EXPORT DEFAULT DefaultInterface
 | EXPORT DEFAULT AssignmentExpression_In_Await_NoFuncClass SEMICOLON
@@ -7809,14 +7979,62 @@ Decorator :
 | ATSIGN DecoratorCallExpression
 ;
 
+Decorator_Await :
+  ATSIGN DecoratorMemberExpression_Await
+| ATSIGN LPAREN Expression_In_Await RPAREN
+| ATSIGN DecoratorCallExpression_Await
+;
+
+Decorator_Yield :
+  ATSIGN DecoratorMemberExpression_Yield
+| ATSIGN LPAREN Expression_In_Yield RPAREN
+| ATSIGN DecoratorCallExpression_Yield
+;
+
+Decorator_Yield_Await :
+  ATSIGN DecoratorMemberExpression_Yield_Await
+| ATSIGN LPAREN Expression_In_Yield_Await RPAREN
+| ATSIGN DecoratorCallExpression_Yield_Await
+;
+
 DecoratorMemberExpression :
   IdentifierReference
 | DecoratorMemberExpression DOT IdentifierName
 | DecoratorMemberExpression DOT ClassPrivateRef
 ;
 
+DecoratorMemberExpression_Await :
+  IdentifierReference_Await
+| DecoratorMemberExpression_Await DOT IdentifierName
+| DecoratorMemberExpression_Await DOT ClassPrivateRef
+;
+
+DecoratorMemberExpression_Yield :
+  IdentifierReference_Yield
+| DecoratorMemberExpression_Yield DOT IdentifierName
+| DecoratorMemberExpression_Yield DOT ClassPrivateRef
+;
+
+DecoratorMemberExpression_Yield_Await :
+  IdentifierReference_Yield_Await
+| DecoratorMemberExpression_Yield_Await DOT IdentifierName
+| DecoratorMemberExpression_Yield_Await DOT ClassPrivateRef
+;
+
 DecoratorCallExpression :
   DecoratorMemberExpression Arguments
+;
+
+DecoratorCallExpression_Await :
+  DecoratorMemberExpression_Await Arguments_Await
+;
+
+DecoratorCallExpression_Yield :
+  DecoratorMemberExpression_Yield Arguments_Yield
+;
+
+DecoratorCallExpression_Yield_Await :
+  DecoratorMemberExpression_Yield_Await Arguments_Yield_Await
 ;
 
 JSXChild_Await_optlist :
@@ -8647,28 +8865,28 @@ Parameter :
 ;
 
 Parameter_Await :
-  Modifiers BindingIdentifier QUEST TypeAnnotation
-| Modifiers BindingIdentifier QUEST
-| Modifiers BindingIdentifier TypeAnnotation
-| Modifiers BindingIdentifier
+  Modifiers_Await BindingIdentifier QUEST TypeAnnotation
+| Modifiers_Await BindingIdentifier QUEST
+| Modifiers_Await BindingIdentifier TypeAnnotation
+| Modifiers_Await BindingIdentifier
 | BindingIdentifier QUEST TypeAnnotation
 | BindingIdentifier QUEST
 | BindingIdentifier TypeAnnotation
 | BindingIdentifier
-| Modifiers BindingPattern_Await QUEST TypeAnnotation
-| Modifiers BindingPattern_Await QUEST
-| Modifiers BindingPattern_Await TypeAnnotation
-| Modifiers BindingPattern_Await
+| Modifiers_Await BindingPattern_Await QUEST TypeAnnotation
+| Modifiers_Await BindingPattern_Await QUEST
+| Modifiers_Await BindingPattern_Await TypeAnnotation
+| Modifiers_Await BindingPattern_Await
 | BindingPattern_Await QUEST TypeAnnotation
 | BindingPattern_Await QUEST
 | BindingPattern_Await TypeAnnotation
 | BindingPattern_Await
-| Modifiers BindingIdentifier TypeAnnotation Initializer_In_Await
-| Modifiers BindingIdentifier Initializer_In_Await
+| Modifiers_Await BindingIdentifier TypeAnnotation Initializer_In_Await
+| Modifiers_Await BindingIdentifier Initializer_In_Await
 | BindingIdentifier TypeAnnotation Initializer_In_Await
 | BindingIdentifier Initializer_In_Await
-| Modifiers BindingPattern_Await TypeAnnotation Initializer_In_Await
-| Modifiers BindingPattern_Await Initializer_In_Await
+| Modifiers_Await BindingPattern_Await TypeAnnotation Initializer_In_Await
+| Modifiers_Await BindingPattern_Await Initializer_In_Await
 | BindingPattern_Await TypeAnnotation Initializer_In_Await
 | BindingPattern_Await Initializer_In_Await
 | DOTDOTDOT BindingIdentifier TypeAnnotation
@@ -8680,28 +8898,28 @@ Parameter_Await :
 ;
 
 Parameter_Yield :
-  Modifiers BindingIdentifier QUEST TypeAnnotation
-| Modifiers BindingIdentifier QUEST
-| Modifiers BindingIdentifier TypeAnnotation
-| Modifiers BindingIdentifier
+  Modifiers_Yield BindingIdentifier QUEST TypeAnnotation
+| Modifiers_Yield BindingIdentifier QUEST
+| Modifiers_Yield BindingIdentifier TypeAnnotation
+| Modifiers_Yield BindingIdentifier
 | BindingIdentifier QUEST TypeAnnotation
 | BindingIdentifier QUEST
 | BindingIdentifier TypeAnnotation
 | BindingIdentifier
-| Modifiers BindingPattern_Yield QUEST TypeAnnotation
-| Modifiers BindingPattern_Yield QUEST
-| Modifiers BindingPattern_Yield TypeAnnotation
-| Modifiers BindingPattern_Yield
+| Modifiers_Yield BindingPattern_Yield QUEST TypeAnnotation
+| Modifiers_Yield BindingPattern_Yield QUEST
+| Modifiers_Yield BindingPattern_Yield TypeAnnotation
+| Modifiers_Yield BindingPattern_Yield
 | BindingPattern_Yield QUEST TypeAnnotation
 | BindingPattern_Yield QUEST
 | BindingPattern_Yield TypeAnnotation
 | BindingPattern_Yield
-| Modifiers BindingIdentifier TypeAnnotation Initializer_In_Yield
-| Modifiers BindingIdentifier Initializer_In_Yield
+| Modifiers_Yield BindingIdentifier TypeAnnotation Initializer_In_Yield
+| Modifiers_Yield BindingIdentifier Initializer_In_Yield
 | BindingIdentifier TypeAnnotation Initializer_In_Yield
 | BindingIdentifier Initializer_In_Yield
-| Modifiers BindingPattern_Yield TypeAnnotation Initializer_In_Yield
-| Modifiers BindingPattern_Yield Initializer_In_Yield
+| Modifiers_Yield BindingPattern_Yield TypeAnnotation Initializer_In_Yield
+| Modifiers_Yield BindingPattern_Yield Initializer_In_Yield
 | BindingPattern_Yield TypeAnnotation Initializer_In_Yield
 | BindingPattern_Yield Initializer_In_Yield
 | DOTDOTDOT BindingIdentifier TypeAnnotation
@@ -8713,28 +8931,28 @@ Parameter_Yield :
 ;
 
 Parameter_Yield_Await :
-  Modifiers BindingIdentifier QUEST TypeAnnotation
-| Modifiers BindingIdentifier QUEST
-| Modifiers BindingIdentifier TypeAnnotation
-| Modifiers BindingIdentifier
+  Modifiers_Yield_Await BindingIdentifier QUEST TypeAnnotation
+| Modifiers_Yield_Await BindingIdentifier QUEST
+| Modifiers_Yield_Await BindingIdentifier TypeAnnotation
+| Modifiers_Yield_Await BindingIdentifier
 | BindingIdentifier QUEST TypeAnnotation
 | BindingIdentifier QUEST
 | BindingIdentifier TypeAnnotation
 | BindingIdentifier
-| Modifiers BindingPattern_Yield_Await QUEST TypeAnnotation
-| Modifiers BindingPattern_Yield_Await QUEST
-| Modifiers BindingPattern_Yield_Await TypeAnnotation
-| Modifiers BindingPattern_Yield_Await
+| Modifiers_Yield_Await BindingPattern_Yield_Await QUEST TypeAnnotation
+| Modifiers_Yield_Await BindingPattern_Yield_Await QUEST
+| Modifiers_Yield_Await BindingPattern_Yield_Await TypeAnnotation
+| Modifiers_Yield_Await BindingPattern_Yield_Await
 | BindingPattern_Yield_Await QUEST TypeAnnotation
 | BindingPattern_Yield_Await QUEST
 | BindingPattern_Yield_Await TypeAnnotation
 | BindingPattern_Yield_Await
-| Modifiers BindingIdentifier TypeAnnotation Initializer_In_Yield_Await
-| Modifiers BindingIdentifier Initializer_In_Yield_Await
+| Modifiers_Yield_Await BindingIdentifier TypeAnnotation Initializer_In_Yield_Await
+| Modifiers_Yield_Await BindingIdentifier Initializer_In_Yield_Await
 | BindingIdentifier TypeAnnotation Initializer_In_Yield_Await
 | BindingIdentifier Initializer_In_Yield_Await
-| Modifiers BindingPattern_Yield_Await TypeAnnotation Initializer_In_Yield_Await
-| Modifiers BindingPattern_Yield_Await Initializer_In_Yield_Await
+| Modifiers_Yield_Await BindingPattern_Yield_Await TypeAnnotation Initializer_In_Yield_Await
+| Modifiers_Yield_Await BindingPattern_Yield_Await Initializer_In_Yield_Await
 | BindingPattern_Yield_Await TypeAnnotation Initializer_In_Yield_Await
 | BindingPattern_Yield_Await Initializer_In_Yield_Await
 | DOTDOTDOT BindingIdentifier TypeAnnotation
@@ -8767,8 +8985,23 @@ IndexSignature :
 | LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 ;
 
+IndexSignature_Await_WithDeclare :
+  Modifiers_Await_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+;
+
 IndexSignature_WithDeclare :
   Modifiers_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+;
+
+IndexSignature_Yield_Await_WithDeclare :
+  Modifiers_Yield_Await_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+;
+
+IndexSignature_Yield_WithDeclare :
+  Modifiers_Yield_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 | LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 ;
 

@@ -26,3 +26,34 @@ func TestStateValues(t *testing.T) {
 		t.Error("div states must be odd and one greater than non-div states")
 	}
 }
+
+func TestTokenStreamNilStack(t *testing.T) {
+	// lookahead() calls stream.next(nil, end) with a non-negative endState when entered without a
+	// buffered token; stream.next must not panic when probing the parser stack.
+	cases := []struct {
+		dialect Dialect
+		src     string
+		setup   func(*TokenStream)
+	}{
+		{Javascript, ") /a/", func(s *TokenStream) { s.next(nil, -1) }},
+		{TypescriptJsx, ") <a/>", func(s *TokenStream) { s.next(nil, -1) }},
+		{TypescriptJsx, "<a/>", nil},
+		{Typescript, ">>", nil},
+	}
+	for _, tc := range cases {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("next(nil, 100) on %q panicked: %v", tc.src, r)
+				}
+			}()
+			var s TokenStream
+			s.Init(tc.src, nil)
+			s.SetDialect(tc.dialect)
+			if tc.setup != nil {
+				tc.setup(&s)
+			}
+			_ = s.next(nil, 100)
+		}()
+	}
+}
