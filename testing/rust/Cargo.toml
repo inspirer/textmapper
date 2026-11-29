@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["markup", "json", "calc"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+publish = false
+
+[profile.release]
+debug = "line-tables-only"
+
+[profile.bench]
+debug = "line-tables-only"

@@ -1,0 +1,7 @@
+[package]
+name = "markup"
+version = "0.1.0"
+description = "Test helpers that mark expected ranges in source text with guillemets."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true

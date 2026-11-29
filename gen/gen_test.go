@@ -11,12 +11,17 @@ import (
 	"github.com/inspirer/textmapper/util/diff"
 )
 
-var grammars = []string{
-	"../parsers/json/json.tm",
-	"../parsers/simple/simple.tm",
-	"../parsers/test/test.tm",
-	"../parsers/tm/textmapper.tm",
-	"../parsers/js/js.tm",
+var grammars = []struct {
+	path   string
+	outDir string // relative to the grammar
+}{
+	{"../parsers/json/json.tm", ""},
+	{"../parsers/simple/simple.tm", ""},
+	{"../parsers/test/test.tm", ""},
+	{"../parsers/tm/textmapper.tm", ""},
+	{"../parsers/js/js.tm", ""},
+	{"../testing/rust/json/json.tm", "src"},
+	{"../testing/rust/calc/calc.tm", "src"},
 }
 
 type mapWriter struct {
@@ -32,8 +37,8 @@ func (w *mapWriter) Write(filename, content string) error {
 
 func TestGenerate(t *testing.T) {
 	ctx := context.Background()
-	for _, filename := range grammars {
-		filename := filename
+	for _, g := range grammars {
+		filename := g.path
 		t.Run(filename, func(t *testing.T) {
 			w := &mapWriter{content: make(map[string]string)}
 			_, err := gen.GenerateFile(ctx, filename, w, gen.Options{})
@@ -48,7 +53,7 @@ func TestGenerate(t *testing.T) {
 
 			for _, genfile := range w.files {
 				content := w.content[genfile]
-				p := filepath.Join(filepath.Dir(filename), genfile)
+				p := filepath.Join(filepath.Dir(filename), g.outDir, genfile)
 				ondisk, err := os.ReadFile(p)
 				if err != nil {
 					t.Errorf("ReadFile(%v) failure: %v", genfile, err)
