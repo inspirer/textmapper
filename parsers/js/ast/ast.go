@@ -335,6 +335,7 @@ type Decl interface {
 func (AsyncFunc) declNode()                 {}
 func (AsyncGeneratorDeclaration) declNode() {}
 func (Class) declNode()                     {}
+func (ExportDecl) declNode()                {}
 func (ExportDefault) declNode()             {}
 func (Func) declNode()                      {}
 func (Generator) declNode()                 {}
@@ -726,6 +727,7 @@ func (ContinueStmt) stmtListItemNode()              {}
 func (DebuggerStmt) stmtListItemNode()              {}
 func (DoWhileStmt) stmtListItemNode()               {}
 func (EmptyStmt) stmtListItemNode()                 {}
+func (ExportDecl) stmtListItemNode()                {}
 func (ExportDefault) stmtListItemNode()             {}
 func (ExprStmt) stmtListItemNode()                  {}
 func (ForInStmt) stmtListItemNode()                 {}
@@ -798,6 +800,7 @@ type TsAmbientElement interface {
 
 // tsAmbientElementNode() ensures that only the following types can be
 // assigned to TsAmbientElement.
+func (ExportDecl) tsAmbientElementNode()           {}
 func (ExportDefault) tsAmbientElementNode()        {}
 func (ImportDecl) tsAmbientElementNode()           {}
 func (TsAmbientClass) tsAmbientElementNode()       {}
@@ -2840,6 +2843,11 @@ func (n MemberVar) PropertyName() PropertyName {
 	return ToJsNode(child).(PropertyName)
 }
 
+func (n MemberVar) TsOptional() (TsOptional, bool) {
+	child := n.Child(selector.TsOptional)
+	return TsOptional{child}, child.IsValid()
+}
+
 func (n MemberVar) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	child := n.Child(selector.TsTypeAnnotation)
 	return TsTypeAnnotation{child}, child.IsValid()
@@ -4255,6 +4263,11 @@ func (n TsMethodSignature) PropertyName() PropertyName {
 	return ToJsNode(child).(PropertyName)
 }
 
+func (n TsMethodSignature) TsOptional() (TsOptional, bool) {
+	child := n.Child(selector.TsOptional)
+	return TsOptional{child}, child.IsValid()
+}
+
 func (n TsMethodSignature) TsTypeParameters() (TsTypeParameters, bool) {
 	child := n.Child(selector.TsTypeParameters)
 	return TsTypeParameters{child}, child.IsValid()
@@ -4409,6 +4422,11 @@ func (n TsPropertySignature) Modifier() []Modifier {
 func (n TsPropertySignature) PropertyName() PropertyName {
 	child := n.Child(selector.PropertyName)
 	return ToJsNode(child).(PropertyName)
+}
+
+func (n TsPropertySignature) TsOptional() (TsOptional, bool) {
+	child := n.Child(selector.TsOptional)
+	return TsOptional{child}, child.IsValid()
 }
 
 func (n TsPropertySignature) TsTypeAnnotation() (TsTypeAnnotation, bool) {

@@ -1485,7 +1485,7 @@ ClassElement<Yield, Await> -> ClassElement /* interface */:
 ;
 
 FieldDefinition<Yield, Await>:
-    PropertyName ('?' | '!')? TypeAnnotationopt Initializeropt<+In> ';' ;
+    PropertyName (('?' -> TsOptional) | '!')? TypeAnnotationopt Initializeropt<+In> ';' ;
 
 ClassStaticBlock -> StaticBlock:
     'static' ClassStaticBlockBody ;
@@ -1956,8 +1956,8 @@ TypeQueryExpression:
 ;
 
 PropertySignature -> TsPropertySignature:
-    Modifiers<~Yield, ~Await>? PropertyName<+WithoutNew, ~Yield, ~Await> '?'? TypeAnnotation?
-  | Modifiers<~Yield, ~Await>? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) '?'? TypeAnnotation?
+    Modifiers<~Yield, ~Await>? PropertyName<+WithoutNew, ~Yield, ~Await> ('?' -> TsOptional)? TypeAnnotation?
+  | Modifiers<~Yield, ~Await>? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) ('?' -> TsOptional)? TypeAnnotation?
 ;
 
 TypeAnnotation -> TsTypeAnnotation:
@@ -2009,8 +2009,8 @@ IndexSignature<WithDeclare, Yield, Await> -> TsIndexSignature:
     Modifiers? '[' (IdentifierName -> NameIdent) ':' Type ']' TypeAnnotation ;
 
 MethodSignature -> TsMethodSignature:
-    Modifiers<~Yield, ~Await>? PropertyName<+WithoutNew, ~Yield, ~Await> '?'? FormalParameters<~Yield, ~Await>
-  | Modifiers<~Yield, ~Await>? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) '?' FormalParameters<~Yield, ~Await>
+    Modifiers<~Yield, ~Await>? PropertyName<+WithoutNew, ~Yield, ~Await> ('?' -> TsOptional)? FormalParameters<~Yield, ~Await>
+  | Modifiers<~Yield, ~Await>? ((('new' -> NameIdent) -> LiteralPropertyName) -> PropertyName) ('?' -> TsOptional) FormalParameters<~Yield, ~Await>
 ;
 
 AccessorSignature -> TsTypeMember:
@@ -2146,7 +2146,10 @@ AmbientModuleElement -> TsAmbientElement /* interface */:
   | 'export'? AmbientModuleDeclaration                                              -> TsAmbientModule
   | 'export'? ImportAliasDeclaration                                                -> TsAmbientImportAlias
   | 'export'? TypeAliasDeclaration                                                  -> TsAmbientTypeAlias
+  | AmbientGlobalDeclaration                                                        -> TsAmbientGlobal
   | 'export' ExportClause ';'                                                       -> TsAmbientExportDecl
+  | 'export' ('type' -> TsTypeOnly)? '*' ('as' ModuleExportName)? FromClause (.noLineBreak AssertClause)? ';'  -> ExportDecl
+  | 'export' ('type' -> TsTypeOnly)? ExportClause FromClause (.noLineBreak AssertClause)? ';'                 -> ExportDecl
   | 'export' 'default' AssignmentExpression<+In, ~Yield, ~Await, +NoFuncClass> ';'  -> ExportDefault
   | 'export' '=' AssignmentExpression<+In, ~Yield, ~Await, +NoFuncClass> ';'        -> TsExportAssignment
 ;

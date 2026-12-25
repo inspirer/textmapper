@@ -41,23 +41,23 @@ const (
 )
 
 func (p *Parser) ParseModule(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 0, 10657, stream)
+	return p.parse(ctx, 0, 10690, stream)
 }
 
 func (p *Parser) ParseScript(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 1, 10658, stream)
+	return p.parse(ctx, 1, 10691, stream)
 }
 
 func (p *Parser) ParseTypeSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 2, 10659, stream)
+	return p.parse(ctx, 2, 10692, stream)
 }
 
 func (p *Parser) ParseExpressionSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 3, 10660, stream)
+	return p.parse(ctx, 3, 10693, stream)
 }
 
 func (p *Parser) ParseNamespaceNameSnippet(ctx context.Context, stream *TokenStream) error {
-	return p.parse(ctx, 4, 10661, stream)
+	return p.parse(ctx, 4, 10694, stream)
 }
 
 const errSymbol = 2
@@ -154,73 +154,73 @@ func gotoState(state int16, symbol int32) int16 {
 
 func lookaheadRule(ctx context.Context, stream *TokenStream, next symbol, rule int32, s *session) (sym int32, err error) {
 	switch rule {
-	case 6192:
+	case 6205:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 5, 10648, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 5, 10681, s); ok {
 			sym = 840 /* lookahead_StartOfArrowFunction */
 		} else {
 			sym = 190 /* lookahead_notStartOfArrowFunction */
 		}
 		return
-	case 6193:
+	case 6206:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 8, 10651, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 8, 10684, s); ok {
 			sym = 950 /* lookahead_StartOfTypeImport */
 		} else {
 			sym = 951 /* lookahead_notStartOfTypeImport */
 		}
 		return
-	case 6194:
+	case 6207:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 6, 10649, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 6, 10682, s); ok {
 			sym = 322 /* lookahead_StartOfParametrizedCall */
 		} else {
 			sym = 355 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
-	case 6195:
+	case 6208:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 9, 10652, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 9, 10685, s); ok {
 			sym = 1035 /* lookahead_StartOfIs */
 		} else {
 			sym = 1037 /* lookahead_notStartOfIs */
 		}
 		return
-	case 6196:
+	case 6209:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 12, 10655, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 12, 10688, s); ok {
 			sym = 1080 /* lookahead_StartOfMappedType */
 		} else {
 			sym = 1070 /* lookahead_notStartOfMappedType */
 		}
 		return
-	case 6197:
+	case 6210:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 11, 10654, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 11, 10687, s); ok {
 			sym = 1112 /* lookahead_StartOfFunctionType */
 		} else {
 			sym = 1063 /* lookahead_notStartOfFunctionType */
 		}
 		return
-	case 6198:
+	case 6211:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 13, 10656, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 13, 10689, s); ok {
 			sym = 1084 /* lookahead_StartOfTupleElementName */
 		} else {
 			sym = 1085 /* lookahead_notStartOfTupleElementName */
 		}
 		return
-	case 6199:
+	case 6212:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 10, 10653, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 10, 10686, s); ok {
 			sym = 1056 /* lookahead_StartOfInferConditional */
 		} else {
 			sym = 1057 /* lookahead_notStartOfInferConditional */
 		}
 		return
-	case 6200:
+	case 6213:
 		var ok bool
-		if ok, err = lookahead(ctx, stream, next, 7, 10650, s); ok {
+		if ok, err = lookahead(ctx, stream, next, 7, 10683, s); ok {
 			sym = 901 /* lookahead_StartOfExtendsTypeRef */
 		} else {
 			sym = 902 /* lookahead_notStartOfExtendsTypeRef */
@@ -234,63 +234,63 @@ func AtStartOfArrowFunction(ctx context.Context, stream *TokenStream, next symbo
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfArrowFunction, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 5, 10648, s)
+	return lookahead(ctx, stream, next, 5, 10681, s)
 }
 
 func AtStartOfParametrizedCall(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfParametrizedCall, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 6, 10649, s)
+	return lookahead(ctx, stream, next, 6, 10682, s)
 }
 
 func AtStartOfExtendsTypeRef(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfExtendsTypeRef, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 7, 10650, s)
+	return lookahead(ctx, stream, next, 7, 10683, s)
 }
 
 func AtStartOfTypeImport(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfTypeImport, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 8, 10651, s)
+	return lookahead(ctx, stream, next, 8, 10684, s)
 }
 
 func AtStartOfIs(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfIs, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 9, 10652, s)
+	return lookahead(ctx, stream, next, 9, 10685, s)
 }
 
 func AtStartOfInferConditional(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfInferConditional, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 10, 10653, s)
+	return lookahead(ctx, stream, next, 10, 10686, s)
 }
 
 func AtStartOfFunctionType(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfFunctionType, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 11, 10654, s)
+	return lookahead(ctx, stream, next, 11, 10687, s)
 }
 
 func AtStartOfMappedType(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfMappedType, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 12, 10655, s)
+	return lookahead(ctx, stream, next, 12, 10688, s)
 }
 
 func AtStartOfTupleElementName(ctx context.Context, stream *TokenStream, next symbol, s *session) (bool, error) {
 	if debugSyntax {
 		fmt.Printf("lookahead StartOfTupleElementName, next: %v\n", symbolName(next.symbol))
 	}
-	return lookahead(ctx, stream, next, 13, 10656, s)
+	return lookahead(ctx, stream, next, 13, 10689, s)
 }
 
 func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int16, s *session) (bool, error) {
@@ -650,6 +650,14 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 4915: // AsyncArrowFunction_In : 'async' .afterAsync .noLineBreak lookahead_StartOfArrowFunction ArrowParameters .noLineBreak '=>' AsyncConciseBody_In
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
+	case 5224: // FieldDefinition : PropertyName '?' TypeAnnotationopt Initializeropt_In ';'
+		p.listener(TsOptional, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+	case 5227: // FieldDefinition_Await : PropertyName_Await '?' TypeAnnotationopt Initializeropt_In_Await ';'
+		p.listener(TsOptional, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+	case 5230: // FieldDefinition_Yield : PropertyName_Yield '?' TypeAnnotationopt Initializeropt_In_Yield ';'
+		p.listener(TsOptional, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+	case 5233: // FieldDefinition_Yield_Await : PropertyName_Yield_Await '?' TypeAnnotationopt Initializeropt_In_Yield_Await ';'
+		p.listener(TsOptional, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
 	case 5263: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause .noLineBreak AssertClause ';'
 		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
 	case 5264: // ImportDeclaration : 'import' lookahead_StartOfTypeImport 'type' ImportClause FromClause ';'
@@ -823,12 +831,22 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(FnArrow, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 5803: // ImportTypeStart : 'typeof' 'import' '(' Type ')'
 		p.listener(TsTypeOf, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 5809: // PropertySignature : Modifiers PropertyName_WithoutNew '?' TypeAnnotation
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
+	case 5810: // PropertySignature : Modifiers PropertyName_WithoutNew '?'
+		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
+	case 5813: // PropertySignature : PropertyName_WithoutNew '?' TypeAnnotation
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
+	case 5814: // PropertySignature : PropertyName_WithoutNew '?'
+		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 	case 5817: // PropertySignature : Modifiers 'new' '?' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 5818: // PropertySignature : Modifiers 'new' '?'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
+		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 	case 5819: // PropertySignature : Modifiers 'new' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
@@ -838,9 +856,11 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 	case 5821: // PropertySignature : 'new' '?' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 5822: // PropertySignature : 'new' '?'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
+		p.listener(TsOptional, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 	case 5823: // PropertySignature : 'new' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
@@ -931,12 +951,18 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
 	case 6010: // IndexSignature_Yield_WithDeclare : '[' IdentifierName ':' Type ']' TypeAnnotation
 		p.listener(NameIdent, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 6011: // MethodSignature : Modifiers PropertyName_WithoutNew '?' FormalParameters
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
+	case 6013: // MethodSignature : PropertyName_WithoutNew '?' FormalParameters
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 6015: // MethodSignature : Modifiers 'new' '?' FormalParameters
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 6016: // MethodSignature : 'new' '?' FormalParameters
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 		p.listener(LiteralPropertyName, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
+		p.listener(TsOptional, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 6026: // EnumDeclaration : 'const' 'enum' BindingIdentifier EnumBody
 		p.listener(TsConst, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
 	case 6038: // NamespaceDeclaration : 'module' .afterModifier StringLiteral NamespaceBody
@@ -953,7 +979,19 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 6101: // AmbientModuleDeclaration : 'module' .afterModifier StringLiteral ';'
 		p.listener(Literal, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 6192:
+	case 6129: // AmbientModuleElement : 'export' 'type' '*' 'as' ModuleExportName FromClause .noLineBreak AssertClause ';'
+		p.listener(TsTypeOnly, stack[len(stack)-7].sym.offset, stack[len(stack)-7].sym.endoffset)
+	case 6130: // AmbientModuleElement : 'export' 'type' '*' 'as' ModuleExportName FromClause ';'
+		p.listener(TsTypeOnly, stack[len(stack)-6].sym.offset, stack[len(stack)-6].sym.endoffset)
+	case 6131: // AmbientModuleElement : 'export' 'type' '*' FromClause .noLineBreak AssertClause ';'
+		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 6132: // AmbientModuleElement : 'export' 'type' '*' FromClause ';'
+		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+	case 6137: // AmbientModuleElement : 'export' 'type' ExportClause FromClause .noLineBreak AssertClause ';'
+		p.listener(TsTypeOnly, stack[len(stack)-5].sym.offset, stack[len(stack)-5].sym.endoffset)
+	case 6138: // AmbientModuleElement : 'export' 'type' ExportClause FromClause ';'
+		p.listener(TsTypeOnly, stack[len(stack)-4].sym.offset, stack[len(stack)-4].sym.endoffset)
+	case 6205:
 		var ok bool
 		if ok, err = AtStartOfArrowFunction(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 840 /* lookahead_StartOfArrowFunction */
@@ -961,7 +999,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 190 /* lookahead_notStartOfArrowFunction */
 		}
 		return
-	case 6193:
+	case 6206:
 		var ok bool
 		if ok, err = AtStartOfTypeImport(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 950 /* lookahead_StartOfTypeImport */
@@ -969,7 +1007,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 951 /* lookahead_notStartOfTypeImport */
 		}
 		return
-	case 6194:
+	case 6207:
 		var ok bool
 		if ok, err = AtStartOfParametrizedCall(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 322 /* lookahead_StartOfParametrizedCall */
@@ -977,7 +1015,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 355 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
-	case 6195:
+	case 6208:
 		var ok bool
 		if ok, err = AtStartOfIs(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 1035 /* lookahead_StartOfIs */
@@ -985,7 +1023,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 1037 /* lookahead_notStartOfIs */
 		}
 		return
-	case 6196:
+	case 6209:
 		var ok bool
 		if ok, err = AtStartOfMappedType(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 1080 /* lookahead_StartOfMappedType */
@@ -993,7 +1031,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 1070 /* lookahead_notStartOfMappedType */
 		}
 		return
-	case 6197:
+	case 6210:
 		var ok bool
 		if ok, err = AtStartOfFunctionType(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 1112 /* lookahead_StartOfFunctionType */
@@ -1001,7 +1039,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 1063 /* lookahead_notStartOfFunctionType */
 		}
 		return
-	case 6198:
+	case 6211:
 		var ok bool
 		if ok, err = AtStartOfTupleElementName(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 1084 /* lookahead_StartOfTupleElementName */
@@ -1009,7 +1047,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 1085 /* lookahead_notStartOfTupleElementName */
 		}
 		return
-	case 6199:
+	case 6212:
 		var ok bool
 		if ok, err = AtStartOfInferConditional(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 1056 /* lookahead_StartOfInferConditional */
@@ -1017,7 +1055,7 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 			lhs.sym.symbol = 1057 /* lookahead_notStartOfInferConditional */
 		}
 		return
-	case 6200:
+	case 6213:
 		var ok bool
 		if ok, err = AtStartOfExtendsTypeRef(ctx, stream, p.next, s); ok {
 			lhs.sym.symbol = 901 /* lookahead_StartOfExtendsTypeRef */

@@ -64,6 +64,7 @@ var parseTests = []struct {
 		`/*no expectations*/ var b = 7;`,
 		`var e = «aa»;`,
 		`var e = «let»;`,
+		`var e = «out»;`,
 		`for (; «b» < «a»; «b»++) { };`,
 		`/*no expectations*/ var c = (function() {})();`,
 
@@ -109,6 +110,8 @@ var parseTests = []struct {
 		`try {} catch («e») {
 		   throw e
 		 }`,
+
+		`var «x»: {«new»: number }`,
 	}},
 	{js.Javascript, js.LabelIdent, []string{
 		`«A»: for (;;) {continue «A»; }`,
@@ -171,6 +174,8 @@ var parseTests = []struct {
 
 		// parse as expr
 		` «1»+«"a"» /*asexpr*/ `,
+
+		`«123n»`,
 	}},
 	{js.Javascript, js.ArrayLiteral, []string{
 		`c = «[4]».concat(«[1, 2, 3]»);`,
@@ -745,6 +750,7 @@ var parseTests = []struct {
 
 		// in arrow functions
 		`a = «(a,)» => b;`,
+		`a = «()» => b;`,
 		`(async «(a)» => a + 1)(1);`,
 		`(«(a,b)» => { return a*b; })(1);`,
 	}},
@@ -1052,6 +1058,10 @@ var parseTests = []struct {
 	{js.Javascript, js.ImportSpec, []string{
 		`import {«q»,«o»,} from './aaa'`,
 		`import aaa, {«t as b»} from './aaa'`,
+		`import {«type q»,«o»,} from './aaa'`,
+		`import aaa, {«type t as b»} from './aaa'`,
+		`import {«type», «type type», «type type as type», «type as type»} from './aaa'`,
+		`import {«as», «type as», «type as as as», «as as as»} from './aaa'`,
 
 		// Exported names can be strings (but they must be renamed on import).
 		`import {«"☿" as a», «default as b»} from './aaa'`,
@@ -1113,6 +1123,8 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.ExportSpec, []string{
 		`export {«a as b», «c», }`,
+		`export {«type a as b», «type c», }`,
+		`export {«type type as b», «type c», }`,
 		`export {«a as "☿"», «b as default»}`,
 		`export {«"☿"», «"a" as b», «"c" as "d"», «default»} from "x"`,
 	}},
@@ -1410,6 +1422,7 @@ var parseTests = []struct {
 		`export «type» {A}`,
 		`import { «type» "foo" as bar } from "m";`,
 		`export { «type» "foo" as "bar" } from "m"; export { «type» "foo" } from "m";`,
+		`export {«type» type as b, «type» c, }`,
 	}},
 	{js.Typescript, js.TsCastExpr, []string{
 		`var a = «<string>b»;`,
@@ -1435,6 +1448,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsTupleType, []string{
 		`let x: «[string, number]»;`,
+		`let x: «[]»;`,
 		`type x = «[...Strings, ...Numbers]»;`,
 		`type Unbounded = «[...Strings, ...Numbers, boolean]»;`,
 		`let t: «[number, string?, boolean?]»;`,
@@ -1582,6 +1596,8 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsTypeParameter, []string{
 		`function foo<«T», «Q extends T»>() {}`,
+		`function foo<«T», «in Q extends T»>() {}`,
+		`function foo<«T», «in out Q extends T»>() {}`,
 		`declare function create<«T extends Foo = Bar»>() : Baz<T>;`,
 	}},
 	{js.Typescript, js.TsVarianceModifier, []string{
@@ -1628,6 +1644,9 @@ var parseTests = []struct {
 	{js.Typescript, js.TsTypeQuery, []string{
 		`function foo(a) : «typeof a.b.c» {}`,
 		`function foo(a) : «typeof is» {}`,
+		`function foo(a) : «typeof a<b>» {}`,
+		`function foo(a) : «typeof a.b<c>» {}`,
+		`function foo(a) : «typeof a.b.c<d>» {}`,
 
 		// Type arguments instantiate the queried function (on the same line).
 		`let x: ReturnType<«typeof f<string | undefined>»>; let y: «typeof a.b<T, U>»[];`,
@@ -1743,6 +1762,7 @@ var parseTests = []struct {
 		   «private b! : string;»
 		   «static a : int = 5;»
 		   «declare tt : foo;»
+		   «declare readonly ttr : foo;»
 		 }`,
 		`declare class A {
 		  «a : Q<X>;»
@@ -1753,6 +1773,7 @@ var parseTests = []struct {
 		`class A {
 		   «declare» tt : foo;
 		   private «declare» static tt : foo;
+		   «declare» readonly tt : foo;
 		 }`,
 	}},
 	{js.Typescript, js.Static, []string{
@@ -1778,6 +1799,7 @@ var parseTests = []struct {
 	{js.Typescript, js.TsReadonly, []string{
 		`class Foo {
 		   «readonly» a = 1;
+		   declare «readonly» c: string;
 		   «readonly» b: string;
 		 }`,
 		`export interface ReadonlyMap<T> {
@@ -1921,10 +1943,19 @@ var parseTests = []struct {
 		`«declare module "foo";»`,
 		`«declare module foo.bar { export = foo; }»`,
 		`declare namespace Foo { «export module bar {}» }`,
+		`«declare module "foo" { export * from 'bar'; }»`,
+		`«declare module "foo" { export type * from 'bar'; }»`,
+		`«declare module "foo" { export { baz } from 'bar'; }»`,
+		`«declare module "foo" { export { baz as qux } from 'bar'; }»`,
+		`«declare module "foo" { export type { baz } from 'bar'; }»`,
+		`«declare module "foo" { export { foo }; }»`,
+		`«declare module "foo" { export function bar(): number; }»`,
+		`«declare module "foo" { global {} }»`,
 	}},
 	{js.Typescript, js.TsAmbientGlobal, []string{
 		`«declare global { export = foo; }»`,
 		`«declare global;»`,
+		`declare module "foo" { «global {}» }`,
 	}},
 	{js.Typescript, js.TsNonNull, []string{
 		`var a = «a!».b
@@ -1974,6 +2005,8 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsOptional, []string{
 		`function f(a«?»: number) {}`,
+		`class A { x«?»: number; }`,
+		`interface I { a«?»: number; m«?»(): void; }`,
 	}},
 	{js.Typescript, js.Catch, []string{
 		`try {} «catch { throw e }» /* 2.5 Optional catch clause variables */`,
@@ -2010,6 +2043,8 @@ var parseTests = []struct {
 		"var a = «<input value={`test ${index/4|0}`} disabled={foo%10 ? null : true} />»",
 		// Type arguments.
 		`const x = «<GenericComponent<Props> a={10} b="hi"/>»;`, // TS 2.9
+		`var a = «<out>«<in a="1"/>»</out>»;`,
+		`const x = «<div>(hello)</div>»;`,
 
 		// tsc lexes '<' as JSX after export default, for-of's of, and statements ended by ASI.
 		`export default «<div />»;`,
@@ -2024,6 +2059,30 @@ var parseTests = []struct {
 	{js.TypescriptJsx, js.TsFuncType, []string{
 		// No JSX in types.
 		`x = y as («<C>(x: C) => C»); let z: («<T>() => T»);`,
+		`let x: «<T>(a: T) => T»;`,
+		`interface I {
+		   readonly f: «<T>(a: P<T>) => P<T>»;
+		 }`,
+		`export function f(
+		   a: A,
+		   b: Omit<B, 'get'>,
+		   read: «<T>(x: C<T>) => T» = d,
+		 ): E {
+		 }`,
+		`export const e = (
+		   b: Omit<B, 'get'>,
+		   read: «<T>(x: C<T>) => T» = d,
+		 ): E => {
+		 };`,
+		`let x: «<T,>(a: T) => T»;`,
+		`let x: «<T, U>(a: T) => U»;`,
+		`let x: «<T>
+		   (a: T) => T»;`,
+		`let x: «<T /*c*/>(a: T) => T»;`,
+		`let x: «</*c*/T>(a: T) => T»;`,
+		`let x: «<out T>(a: T) => T»;`,
+		`let x: «<in out T>(a: T) => T»;`,
+		`let y = <A b={(read: «<T>(a: T) => T») => <B/>}>{(read: «<T>(a: T) => T») => 1}</A>;`,
 	}},
 	{js.TypescriptJsx, js.TsImportType, []string{
 		// In TSX (and JS), '<' after ')' in type position starts type arguments, not JSX (tsc).

@@ -9282,7 +9282,20 @@ AmbientModuleElement :
 | ImportAliasDeclaration
 | EXPORT TypeAliasDeclaration
 | TypeAliasDeclaration
+| AmbientGlobalDeclaration
 | EXPORT ExportClause SEMICOLON
+| EXPORT TYPE MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT TYPE MULT AS ModuleExportName FromClause SEMICOLON
+| EXPORT TYPE MULT FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT TYPE MULT FromClause SEMICOLON
+| EXPORT MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT MULT AS ModuleExportName FromClause SEMICOLON
+| EXPORT MULT FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT MULT FromClause SEMICOLON
+| EXPORT TYPE ExportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT TYPE ExportClause FromClause SEMICOLON
+| EXPORT ExportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
+| EXPORT ExportClause FromClause SEMICOLON
 | EXPORT DEFAULT AssignmentExpression_In_NoFuncClass SEMICOLON
 | EXPORT ASSIGN AssignmentExpression_In_NoFuncClass SEMICOLON
 ;

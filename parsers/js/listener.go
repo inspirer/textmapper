@@ -122,7 +122,7 @@ const (
 	LogicalAND          // left=Expr right=Expr
 	LogicalOR           // left=Expr right=Expr
 	MemberMethod        // (Modifier)* MethodDefinition
-	MemberVar           // (Modifier)* PropertyName TsTypeAnnotation? Initializer?
+	MemberVar           // (Modifier)* PropertyName TsOptional? TsTypeAnnotation? Initializer?
 	Method              // PropertyName TsTypeParameters? Parameters TsTypeAnnotation? Body?
 	ModuleSpec
 	MultiplicativeExpr // left=Expr right=Expr
@@ -219,7 +219,7 @@ const (
 	TsKeyOfType           // TsType
 	TsLiteralType         // TsTemplateLiteralType?
 	TsMappedType          // NameIdent inType=TsType asType=TsType? TsTypeAnnotation
-	TsMethodSignature     // (Modifier)* PropertyName TsTypeParameters? Parameters TsTypeAnnotation?
+	TsMethodSignature     // (Modifier)* PropertyName TsOptional? TsTypeParameters? Parameters TsTypeAnnotation?
 	TsNamespace           // Literal? (NameIdent)* TsNamespaceBody
 	TsNamespaceBody       // (ModuleItem)*
 	TsNamespaceExportDecl // NameIdent
@@ -233,7 +233,7 @@ const (
 	TsParenthesizedType // TsType
 	TsPredefinedType
 	TsPrivate
-	TsPropertySignature // (Modifier)* PropertyName TsTypeAnnotation?
+	TsPropertySignature // (Modifier)* PropertyName TsOptional? TsTypeAnnotation?
 	TsProtected
 	TsPublic
 	TsReadonly
@@ -577,6 +577,7 @@ var Decl = []NodeType{
 	AsyncFunc,
 	AsyncGeneratorDeclaration,
 	Class,
+	ExportDecl,
 	ExportDefault,
 	Func,
 	Generator,
@@ -860,6 +861,7 @@ var StmtListItem = []NodeType{
 	DebuggerStmt,
 	DoWhileStmt,
 	EmptyStmt,
+	ExportDecl,
 	ExportDefault,
 	ExprStmt,
 	ForInStmt,
@@ -915,6 +917,7 @@ var TsAccessibilityModifier = []NodeType{
 }
 
 var TsAmbientElement = []NodeType{
+	ExportDecl,
 	ExportDefault,
 	ImportDecl,
 	TsAmbientClass,
