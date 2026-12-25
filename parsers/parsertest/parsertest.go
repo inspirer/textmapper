@@ -129,7 +129,7 @@ func splitInput(t *testing.T, name, input string) (out string, exp map[node]int,
 	if len(stack) > 0 {
 		t.Fatalf("Test %s: missing closing separator at %d in `%s`", name, stack[len(stack)-1], input)
 	}
-	if len(exp) == 0 && !strings.HasPrefix(input, "/*no expectations*/") {
+	if len(exp) == 0 && !strings.Contains(input, "no expectations") {
 		t.Errorf("Test %s: no expectations in `%s`", name, input)
 	}
 	return

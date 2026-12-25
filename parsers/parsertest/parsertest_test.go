@@ -23,6 +23,11 @@ func TestSplitInput(t *testing.T) {
 		t.Errorf("got: %s, %v, %v, want: /*no expectations*/, [], []", res, exp, errors)
 	}
 
+	res, exp, errors = splitInput(t, "test", "# no expectations\nx = 1")
+	if string(res) != "# no expectations\nx = 1" || len(exp) != 0 || len(errors) != 0 {
+		t.Errorf("got: %s, %v, %v, want no expectations", res, exp, errors)
+	}
+
 	res, exp, errors = splitInput(t, "test", `«abc» «a«b§«c»»»`)
 	if string(res) != `abc abc` {
 		t.Errorf("got: %s, want: abc abc", res)
