@@ -475,6 +475,91 @@ func TestArgRefTemplates(t *testing.T) {
 	}
 }
 
+func TestArgRefTemplatesWithConditionalList(t *testing.T) {
+	input := `
+		language notebook(go);
+
+		package = "notebook"
+
+		:: lexer
+
+		Line: /a/
+		Separator: /b/
+
+		:: parser
+
+		%input file;
+
+		file: cell<~with_separator>? cell<+with_separator>* ;
+
+		cell<flag with_separator>:
+			([!with_separator] Line+ | [with_separator] Separator Line*) {
+				_ = ${first().offset}
+				_ = ${last().endoffset}
+			} ;
+	`
+	if _, err := parseToGrammar(input); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestArgRefTemplatesWithPrunedNonterm checks semantic actions that can see a nonterminal which
+// has no instances at all because all the references to it were pruned by conditions.
+func TestArgRefTemplatesWithPrunedNonterm(t *testing.T) {
+	for _, header := range []string{`language medium(go); package = "medium"`, `language medium(cc); namespace = "medium"`} {
+		input := header + `
+
+			:: lexer
+
+			KW_A: /a/
+			KW_B: /b/
+
+			:: parser
+
+			%input Z;
+
+			%flag F;
+
+			Z {int}: T<+F> { } ;
+
+			T<F> {int}: ([!F] X | [F] KW_A) { } ;
+
+			X {char}: KW_B ;
+		`
+		g, err := parseToGrammar(input)
+		if err != nil {
+			t.Fatalf("%v: %v", header, err)
+		}
+		var got []string
+		for _, r := range g.Parser.Rules {
+			act := g.Parser.Actions[r.Action]
+			if act.Vars == nil {
+				continue
+			}
+			var refs []string
+			for pos := 1; pos < act.Vars.MaxPos; pos++ {
+				ref, ok := act.Vars.ArgRefs[pos]
+				if !ok {
+					continue
+				}
+				name := "-"
+				if ref.Symbol >= 0 {
+					name = g.Syms[ref.Symbol].Name
+				}
+				refs = append(refs, fmt.Sprintf("$%v[%v %v]", pos, name, act.Vars.Types[pos]))
+			}
+			got = append(got, fmt.Sprintf("%v => %v", g.RuleString(*r), strings.Join(refs, " ")))
+		}
+		want := []string{
+			"Z : T_F => $1[T_F int]",
+			"T_F : KW_A => $1[- ] $2[KW_A ]",
+		}
+		if diff := diff.LineDiff(strings.Join(want, "\n"), strings.Join(got, "\n")); diff != "" {
+			t.Errorf("%v: ArgRefs mismatch (-want +got):\n%v", header, diff)
+		}
+	}
+}
+
 // A convenience function to parse a grammar string and return the corresponding model.
 func parseToGrammar(content string) (*grammar.Grammar, error) {
 	ctx := context.Background()

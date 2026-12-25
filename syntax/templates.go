@@ -423,7 +423,7 @@ func (i *instantiator) doExpr(context *instance, expr *Expr) *Expr {
 // updateArgRefSymbols gives the commands of an instantiated nonterminal their own copies of
 // CmdArgs, with ArgRefs pointing at the symbols of the instantiated rules (rather than at the
 // nonterminals of the template). A symbol that a condition removed from the rule gets one of
-// the instances of its nonterminal, which has the same type.
+// the instances of its nonterminal, which has the same type, or -1 if there are no instances.
 func updateArgRefSymbols(val *Expr, terms int, someInstance map[int]int) {
 	rules := []*Expr{val}
 	if val.Kind == Choice {
@@ -448,6 +448,9 @@ func updateArgRefSymbols(val *Expr, terms int, someInstance map[int]int) {
 				} else if nt := ref.Symbol - terms; nt >= 0 {
 					if index, ok := someInstance[nt]; ok {
 						ref.Symbol = terms + index
+					} else {
+						// All references to the nonterminal were pruned.
+						ref.Symbol = -1
 					}
 				}
 				args.ArgRefs[pos] = ref
