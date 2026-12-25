@@ -13,6 +13,7 @@ eventAST = true
 writeBison = true
 fileNode = "File"
 cancellable = true
+cancellableFetch = true
 recursiveLookaheads = true
 optimizeTables = true
 extraTypes = ["InsertedSemicolon"]

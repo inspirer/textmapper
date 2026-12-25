@@ -88,14 +88,14 @@ func (p *Parser) parse(ctx context.Context, start, end int16, stream *TokenStrea
 
 	var alloc [startStackSize]stackEntry
 	stack := append(alloc[:0], stackEntry{state: state})
-	p.next = stream.next(stack, end)
+	p.next = stream.next(ctx, stack, end)
 
 	for state != end {
 		action := tmAction[state]
 		if action > tmActionBase {
 			// Lookahead is needed.
 			if p.next.symbol == noToken {
-				p.next = stream.next(stack, end)
+				p.next = stream.next(ctx, stack, end)
 			}
 			pos := action + p.next.symbol
 			if pos >= 0 && pos < tmTableLen && int32(tmCheck[pos]) == p.next.symbol {
@@ -124,7 +124,7 @@ func (p *Parser) parse(ctx context.Context, start, end int16, stream *TokenStrea
 			}
 			if len(nonEmpty) == 0 {
 				if p.next.symbol == noToken {
-					p.next = stream.next(stack, end)
+					p.next = stream.next(ctx, stack, end)
 				}
 				entry.sym.offset, entry.sym.endoffset = p.next.offset, p.next.offset
 			} else {
@@ -134,8 +134,8 @@ func (p *Parser) parse(ctx context.Context, start, end int16, stream *TokenStrea
 			if act := tmRuleAction[rule]; act != 0 {
 				if act > 0 {
 					p.listener(NodeType(act), entry.sym.offset, entry.sym.endoffset)
-				} else {
-					p.applyRule(ctx, rule, &entry, rhs, stream, &s)
+				} else if err := p.applyRule(ctx, rule, &entry, rhs, stream, &s); err != nil {
+					return err
 				}
 			}
 			if debugSyntax {
@@ -174,10 +174,14 @@ func (p *Parser) parse(ctx context.Context, start, end int16, stream *TokenStrea
 		}
 
 		if action == -1 || state == -1 {
+			if err := ctx.Err(); err != nil {
+				// Lookaheads give up (reporting false) once ctx is done, which can cause bogus syntax errors.
+				return err
+			}
 			stream.recoveryMode = true
 			if recovering == 0 {
 				if p.next.symbol == noToken {
-					p.next = stream.next(stack, end)
+					p.next = stream.next(ctx, stack, end)
 				}
 				lastErr = SyntaxError{
 					Line:      stream.line(),
@@ -200,7 +204,8 @@ func (p *Parser) parse(ctx context.Context, start, end int16, stream *TokenStrea
 		}
 	}
 
-	return nil
+	// Lookaheads give up (reporting false) once ctx is done, so the result is unreliable.
+	return ctx.Err()
 }
 
 func (p *Parser) skipBrokenCode(ctx context.Context, stream *TokenStream, canRecover func(symbol int32) bool) int {
@@ -231,7 +236,7 @@ func (p *Parser) skipBrokenCode(ctx context.Context, stream *TokenStream, canRec
 		}
 		stream.flush(ctx, p.next)
 		e = p.next.endoffset
-		p.next = stream.next(nil, -1)
+		p.next = stream.next(ctx, nil, -1)
 	}
 	return e
 }
@@ -263,7 +268,7 @@ func (p *Parser) recoverFromError(ctx context.Context, stream *TokenStream, stac
 		return recoverSyms[symbol/8]&(1<<uint32(symbol%8)) != 0
 	}
 	if p.next.symbol == noToken {
-		p.next = stream.next(stack, endState)
+		p.next = stream.next(ctx, stack, endState)
 	}
 	// By default, insert 'error' in front of the next token.
 	s := p.next.offset
@@ -297,7 +302,7 @@ func (p *Parser) recoverFromError(ctx context.Context, stream *TokenStream, stac
 				if _, ok := reduceAll(stack[:pos], errState, stream.delayed.symbol, endState); ok {
 					// Note: semicolons get inserted right after the previous
 					// token, so we don't need to flush pending tokens.
-					p.next = stream.next(stack, endState)
+					p.next = stream.next(ctx, stack, endState)
 					matchingPos = pos
 					break
 				}

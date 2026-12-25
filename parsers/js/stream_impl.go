@@ -17,7 +17,7 @@ func (s *TokenStream) line() int {
 //
 // Note: "stack" can be nil (during error recovery or lookahead entry), and
 // "endState" is -1 during error recovery.
-func (s *TokenStream) next(stack []stackEntry, endState int16) symbol {
+func (s *TokenStream) next(ctx context.Context, stack []stackEntry, endState int16) symbol {
 	if s.delayed.symbol != noToken {
 		ret := s.delayed
 		s.delayed.symbol = noToken
@@ -156,7 +156,7 @@ restart:
 					if s.laSession == nil {
 						s.laSession = &session{}
 					}
-					restricted, _ = AtStartOfArrowFunction(context.Background(), s, ret, s.laSession)
+					restricted, _ = AtStartOfArrowFunction(ctx, s, ret, s.laSession)
 				case startsMemberName(tok):
 					_, canExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DOT), endState)
 					restricted = !canExpr

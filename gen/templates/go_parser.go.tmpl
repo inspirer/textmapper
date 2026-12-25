@@ -968,7 +968,7 @@ func lookahead({{if $.Options.Cancellable}}ctx "context".Context, {{end}}{{ if .
 {{ if .Options.RecursiveLookaheads -}}
 	// Use memoization for recursive lookaheads.
 	if next.symbol == noToken {
-		next = {{ if .Options.TokenStream }}stream.next(nil /*stack*/, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" true}}){{end}}
+		next = {{ if .Options.TokenStream }}stream.next({{if and $.Options.Cancellable $.Options.CancellableFetch}}ctx, {{end}}nil /*stack*/, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" true}}){{end}}
 	}
 	// Note: the key is never zero because end states are non-zero.
 	key := uint64(next.offset) + uint64(end)<<40
@@ -988,7 +988,7 @@ func lookahead({{if $.Options.Cancellable}}ctx "context".Context, {{end}}{{ if .
 		if action > tmActionBase {
 			// Lookahead is needed.
 			if next.symbol == noToken {
-				next = {{ if .Options.TokenStream }}stream.next(stack, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" false}}){{end}}
+				next = {{ if .Options.TokenStream }}stream.next({{if and $.Options.Cancellable $.Options.CancellableFetch}}ctx, {{end}}stack, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" false}}){{end}}
 			}
 			pos := action + next.symbol
 			if pos >= 0 && pos < tmTableLen && int32(tmCheck[pos]) == next.symbol {
@@ -1003,7 +1003,7 @@ func lookahead({{if $.Options.Cancellable}}ctx "context".Context, {{end}}{{ if .
 		if action < -2 {
 			// Lookahead is needed.
 			if next.symbol == noToken {
-				next = {{ if .Options.TokenStream }}stream.next(stack, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" false}}){{end}}
+				next = {{ if .Options.TokenStream }}stream.next({{if and $.Options.Cancellable $.Options.CancellableFetch}}ctx, {{end}}stack, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" false}}){{end}}
 			}
 			action = lalr(action, next.symbol)
 {{ if gt .Parser.Tables.UsedLADepth 0 -}}
@@ -1061,7 +1061,7 @@ func lookahead({{if $.Options.Cancellable}}ctx "context".Context, {{end}}{{ if .
 			state = int{{$stateType}}(-2-action)
 {{ else -}}
 			if next.symbol == noToken {
-				next = {{ if .Options.TokenStream }}stream.next(stack, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" false}}){{end}}
+				next = {{ if .Options.TokenStream }}stream.next({{if and $.Options.Cancellable $.Options.CancellableFetch}}ctx, {{end}}stack, end){{else}}lookaheadNext(&{{template "lexerArg" $}}{{template "lookaheadNextArgs" false}}){{end}}
 			}
 			state = gotoState(state, next.symbol)
 {{ end -}}

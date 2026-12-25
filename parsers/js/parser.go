@@ -297,7 +297,7 @@ func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int
 	stream := ts.Copy()
 	// Use memoization for recursive lookaheads.
 	if next.symbol == noToken {
-		next = stream.next(nil /*stack*/, end)
+		next = stream.next(ctx, nil /*stack*/, end)
 	}
 	// Note: the key is never zero because end states are non-zero.
 	key := uint64(next.offset) + uint64(end)<<40
@@ -315,7 +315,7 @@ func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int
 		if action > tmActionBase {
 			// Lookahead is needed.
 			if next.symbol == noToken {
-				next = stream.next(stack, end)
+				next = stream.next(ctx, stack, end)
 			}
 			pos := action + next.symbol
 			if pos >= 0 && pos < tmTableLen && int32(tmCheck[pos]) == next.symbol {

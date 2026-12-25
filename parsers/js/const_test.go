@@ -28,15 +28,16 @@ func TestStateValues(t *testing.T) {
 }
 
 func TestTokenStreamNilStack(t *testing.T) {
-	// lookahead() calls stream.next(nil, end) with a non-negative endState when entered without a
-	// buffered token; stream.next must not panic when probing the parser stack.
+	// lookahead() calls stream.next(ctx, nil, end) with a non-negative endState when entered
+	// without a buffered token; stream.next must not panic when probing the parser stack.
+	ctx := t.Context()
 	cases := []struct {
 		dialect Dialect
 		src     string
 		setup   func(*TokenStream)
 	}{
-		{Javascript, ") /a/", func(s *TokenStream) { s.next(nil, -1) }},
-		{TypescriptJsx, ") <a/>", func(s *TokenStream) { s.next(nil, -1) }},
+		{Javascript, ") /a/", func(s *TokenStream) { s.next(ctx, nil, -1) }},
+		{TypescriptJsx, ") <a/>", func(s *TokenStream) { s.next(ctx, nil, -1) }},
 		{TypescriptJsx, "<a/>", nil},
 		{Typescript, ">>", nil},
 	}
@@ -44,7 +45,7 @@ func TestTokenStreamNilStack(t *testing.T) {
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
-					t.Errorf("next(nil, 100) on %q panicked: %v", tc.src, r)
+					t.Errorf("next(ctx, nil, 100) on %q panicked: %v", tc.src, r)
 				}
 			}()
 			var s TokenStream
@@ -53,7 +54,7 @@ func TestTokenStreamNilStack(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(&s)
 			}
-			_ = s.next(nil, 100)
+			_ = s.next(ctx, nil, 100)
 		}()
 	}
 }

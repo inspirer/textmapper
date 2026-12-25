@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/inspirer/textmapper/parsers/js"
 	"github.com/inspirer/textmapper/parsers/js/ast"
@@ -2290,3 +2291,61 @@ func BenchmarkLookahead(b *testing.B) {
 }
 
 func noListener(t js.NodeType, offset, endoffset int) {}
+
+// TestDeeplyNestedLookaheads guards against exponential parse time in nested
+// lookaheads. This input used to take over 10s at depth 144.
+func TestDeeplyNestedLookaheads(t *testing.T) {
+	const depth = 400
+	// x = (a = (a = 0) => 0) => 0;
+	input := "x = " + strings.Repeat("(a = ", depth) + "0" + strings.Repeat(") => 0", depth) + ";"
+
+	// The parser checks for cancellation periodically, so a regression fails
+	// fast instead of timing out the whole test.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	var s js.TokenStream
+	var p js.Parser
+	p.Init(func(se js.SyntaxError) bool {
+		t.Errorf("unexpected syntax error: %v", se)
+		return false
+	}, noListener)
+	s.Init(input, noListener)
+	if err := p.ParseModule(ctx, &s); err != nil {
+		t.Fatalf("ParseModule() failed: %v", err)
+	}
+}
+
+// TestCancelledLookaheadInStream checks that lookaheads started by the token stream (to decide on
+// semicolon insertion after "async") honor the context of the parse, and that the parse reports
+// the cancellation rather than syntax errors caused by lookaheads that gave up.
+func TestCancelledLookaheadInStream(t *testing.T) {
+	const depth = 8000
+	tests := []struct {
+		name    string
+		dialect js.Dialect
+		input   string
+	}{
+		// x = async\n(a = async\n(a = 0) => 0) => 0;
+		{"nested", js.Javascript, "x = " + strings.Repeat("async\n(a = ", depth) + "0" + strings.Repeat(") => 0", depth) + ";"},
+		// The lookahead gives up before reaching "=>", so "async\n(a:" is parsed as a call.
+		{"long parameter type", js.Typescript, "x = async\n(a: " + strings.Repeat("T | ", 300) + "T) => 0;"},
+	}
+	for _, tc := range tests {
+		for _, tryToRecover := range []bool{true, false} {
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			var s js.TokenStream
+			var p js.Parser
+			p.Init(func(se js.SyntaxError) bool { return tryToRecover }, noListener)
+			s.Init(tc.input, noListener) // semicolon insertion needs a listener
+			s.SetDialect(tc.dialect)
+			start := time.Now()
+			if err := p.ParseModule(ctx, &s); err != context.Canceled {
+				t.Errorf("%v (tryToRecover=%v): ParseModule() = %v, want %v", tc.name, tryToRecover, err, context.Canceled)
+			}
+			if d := time.Since(start); d > 3*time.Second {
+				t.Errorf("%v (tryToRecover=%v): ParseModule() with a cancelled context took %v", tc.name, tryToRecover, d)
+			}
+		}
+	}
+}
