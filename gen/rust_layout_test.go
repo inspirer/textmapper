@@ -193,9 +193,13 @@ func TestRustBlock(t *testing.T) {
 		{`{ a = 1; b("x; y}"); }`, "{\n            a = 1;\n            b(\"x; y}\");\n        }"},
 		{"{ if x { a(); } b(); }", "{\n            if x { a(); }\n            b();\n        }"},
 		{"{ let c = ';'; f(c); }", "{\n            let c = ';';\n            f(c);\n        }"},
+		{"{ let a = ['\\'', '\"']; let b = \"x; y\"; }", "{\n            let a = ['\\'', '\"'];\n            let b = \"x; y\";\n        }"},
+		{`{ let s = r#"a; b}"#; let t = br"c; d}"; let u = cr##"e; "f"}"##; }`, "{\n            let s = r#\"a; b}\"#;\n            let t = br\"c; d}\";\n            let u = cr##\"e; \"f\"}\"##;\n        }"},
+		{"{ /* a; /* b; } */ c; */ f(); }", "{\n            /* a; /* b; } */ c; */ f();\n        }"},
 		{"{\n      let x = 1;\n      if x > 0 {\n          f(x);\n      }\n    }",
 			"{\n            let x = 1;\n            if x > 0 {\n                f(x);\n            }\n        }"},
 		{"{\n\tf(\"a\n  b\");\n}", "{\n            f(\"a\n  b\");\n        }"},
+		{"{\n\tf(\"a\n\tb\");\n}", "{\n            f(\"a\n\tb\");\n        }"},
 		{"{}", "{}"},
 		{"{ }", "{}"},
 	}

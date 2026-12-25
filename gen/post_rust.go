@@ -84,10 +84,10 @@ func rustLinesInString(lines []string) []bool {
 					state = str
 				case c == '\'':
 					// A character literal or a lifetime.
-					if j+1 < len(line) && line[j+1] == '\\' {
-						k := strings.IndexByte(line[j+2:], '\'')
+					if j+2 < len(line) && line[j+1] == '\\' {
+						k := strings.IndexByte(line[j+3:], '\'')
 						if k >= 0 {
-							j += 2 + k
+							j += 3 + k
 						}
 					} else if j+1 < len(line) {
 						_, w := utf8.DecodeRuneInString(line[j+1:])

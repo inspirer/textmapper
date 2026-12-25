@@ -78,13 +78,17 @@ func (l *Lexer) afterNext(tok token.Type) token.Type {
 // lifetime, `?`, `for` or `(`.
 func (l *Lexer) startsBound() bool {
 	c := *l
+	// Peek under 2018 rules so a following `dyn` does not recurse back into startsBound().
+	// Edition 2018 keywords (async/await/dyn/try) are identifiers in 2015 and can start a bound.
+	c.Edition = Edition2018
 	tok := c.Next()
 	for tok == token.COMMENT {
 		tok = c.Next()
 	}
 	switch tok {
 	case token.IDENT, token.LIFETIME_IDENT, token.QUESTION, token.FOR_KW, token.L_PAREN,
-		token.SELF_TYPE_KW, token.SUPER_KW, token.CRATE_KW, token.SELF_KW:
+		token.SELF_TYPE_KW, token.SUPER_KW, token.CRATE_KW, token.SELF_KW,
+		token.ASYNC_KW, token.AWAIT_KW, token.DYN_KW, token.TRY_KW:
 		return true
 	}
 	return tok >= token.AUTO_KW && tok <= token.YEET_KW

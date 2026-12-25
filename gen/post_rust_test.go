@@ -57,6 +57,13 @@ b"#;
 	if got := FormatRust(input); got != want {
 		t.Errorf("FormatRust() =\n%v\nwant:\n%v", got, want)
 	}
+
+	// Escaped quote char literal before a string quote must not corrupt string tracking.
+	charInput := "fn f() {\n    let a = ['\\'', '\"'];\n\n\n    let b = 1;\n}\n"
+	charWant := "fn f() {\n    let a = ['\\'', '\"'];\n\n    let b = 1;\n}\n"
+	if got := FormatRust(charInput); got != charWant {
+		t.Errorf("FormatRust(char literal) =\n%v\nwant:\n%v", got, charWant)
+	}
 }
 
 func TestRustSplitSignature(t *testing.T) {

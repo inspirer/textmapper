@@ -190,7 +190,7 @@ var lexerTests = []struct {
 	{token.ASYNC_KW, []string{"«async»", "//@ edition:2018\n«async»", "/*no expectations*/ //@ edition:2015\nasync"}},
 	{token.AWAIT_KW, []string{"x.«await»", "/*no expectations*/ //@ edition:2015\nx.await"}},
 	{token.DYN_KW, []string{"«dyn»", "/*no expectations*/ //@ edition:2015\ndyn",
-		"//@ edition:2015\n&«dyn» Trait + Send, Box<«dyn» ?Sized>, «dyn» for<'a> Fn(&'a u8), «dyn» 'a, «dyn» (Tr)"}},
+		"//@ edition:2015\n&«dyn» Trait + Send, Box<«dyn» ?Sized>, «dyn» for<'a> Fn(&'a u8), «dyn» 'a, «dyn» (Tr), «dyn» async, «dyn» dyn"}},
 	{token.TRY_KW, []string{"«try»", "/*no expectations*/ //@ edition:2015\ntry"}},
 	{token.GEN_KW, []string{"«gen»", "//@ edition:2021\ngen «k#gen»"}},
 
@@ -540,6 +540,28 @@ pub fn count<'a>(text: &'a str) -> HashMap<&'a str, usize> {
     map
 }
 `
+
+func TestDyn2015LinearTime(t *testing.T) {
+	const n = 50000
+	input := strings.Repeat("dyn ", n)
+	var l rust.Lexer
+	l.Init(input)
+	l.Edition = rust.Edition2015
+	count := 0
+	for tok := l.Next(); tok != token.EOI; tok = l.Next() {
+		count++
+		want := token.DYN_KW
+		if count == n {
+			want = token.IDENT
+		}
+		if tok != want {
+			t.Fatalf("token #%d = %v, want %v", count, tok, want)
+		}
+	}
+	if count != n {
+		t.Fatalf("got %d tokens, want %d", count, n)
+	}
+}
 
 func BenchmarkLexer(b *testing.B) {
 	var l rust.Lexer

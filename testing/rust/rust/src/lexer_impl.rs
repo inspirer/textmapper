@@ -133,6 +133,9 @@ impl Lexer<'_> {
     /// `for` or `(`.
     fn starts_bound(&self) -> bool {
         let mut c = self.clone();
+        // Peek under 2018 rules so a following `dyn` does not recurse back into starts_bound().
+        // Edition 2018 keywords (async/await/dyn/try) are identifiers in 2015 and can start a bound.
+        c.edition = Edition::Edition2018;
         let mut tok = c.next();
         while tok == Token::COMMENT {
             tok = c.next();
@@ -146,7 +149,11 @@ impl Lexer<'_> {
             | Token::SELF_TYPE_KW
             | Token::SUPER_KW
             | Token::CRATE_KW
-            | Token::SELF_KW => true,
+            | Token::SELF_KW
+            | Token::ASYNC_KW
+            | Token::AWAIT_KW
+            | Token::DYN_KW
+            | Token::TRY_KW => true,
             _ => tok >= Token::AUTO_KW && tok <= Token::YEET_KW,
         }
     }

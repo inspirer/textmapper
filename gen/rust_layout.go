@@ -502,9 +502,12 @@ func rustBlockLines(code string, indent int) ([]string, bool) {
 	inStr := rustLinesInString(lines)
 	common := -1
 	for i, line := range lines {
+		if inStr[i] {
+			continue
+		}
 		line = expandTabs(line)
 		lines[i] = line
-		if i == 0 || inStr[i] || strings.TrimSpace(line) == "" {
+		if i == 0 || strings.TrimSpace(line) == "" {
 			continue
 		}
 		n := len(line) - len(strings.TrimLeft(line, " "))
@@ -562,6 +565,25 @@ func rustSplitStatements(code string) []string {
 	}
 	for i := 0; i < len(code); i++ {
 		switch c := code[i]; c {
+		case '/':
+			if i+1 < len(code) && code[i+1] == '/' {
+				i = len(code)
+			} else if i+1 < len(code) && code[i+1] == '*' {
+				commentDepth := 1
+				for i += 2; i < len(code) && commentDepth > 0; {
+					switch {
+					case code[i] == '/' && i+1 < len(code) && code[i+1] == '*':
+						commentDepth++
+						i += 2
+					case code[i] == '*' && i+1 < len(code) && code[i+1] == '/':
+						commentDepth--
+						i += 2
+					default:
+						i++
+					}
+				}
+				i--
+			}
 		case '"':
 			for i++; i < len(code) && code[i] != '"'; i++ {
 				if code[i] == '\\' {
@@ -569,14 +591,37 @@ func rustSplitStatements(code string) []string {
 				}
 			}
 		case '\'':
-			if i+1 < len(code) && code[i+1] == '\\' {
-				if k := strings.IndexByte(code[i+2:], '\''); k >= 0 {
-					i += 2 + k
+			if i+2 < len(code) && code[i+1] == '\\' {
+				if k := strings.IndexByte(code[i+3:], '\''); k >= 0 {
+					i += 3 + k
 				}
 			} else if i+1 < len(code) {
 				_, w := utf8.DecodeRuneInString(code[i+1:])
 				if i+1+w < len(code) && code[i+1+w] == '\'' {
 					i += 1 + w
+				}
+			}
+		case 'r', 'b', 'c':
+			if i > 0 && isRustIdentChar(code[i-1]) {
+				continue
+			}
+			k := i
+			if c != 'r' && k+1 < len(code) && code[k+1] == 'r' {
+				k++
+			}
+			if code[k] != 'r' {
+				continue
+			}
+			hashes := 0
+			for k+1+hashes < len(code) && code[k+1+hashes] == '#' {
+				hashes++
+			}
+			if k+1+hashes < len(code) && code[k+1+hashes] == '"' {
+				for i = k + 2 + hashes; i < len(code); i++ {
+					if code[i] == '"' && i+hashes < len(code) && strings.Count(code[i+1:i+1+hashes], "#") == hashes {
+						i += hashes
+						break
+					}
 				}
 			}
 		case '(', '[', '{':
