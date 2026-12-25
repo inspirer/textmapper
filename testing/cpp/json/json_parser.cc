@@ -25,13 +25,16 @@ inline auto GetLocationEnd(const Lexer::Location& loc) { return loc.end; }
 [[maybe_unused]] constexpr int8_t fooState = 27;
 bool Parser::IsInfooState() const { return state_ == 27; }
 
-static const std::unordered_set<int8_t> barStates = {
-    0,
-    2,
-    20,
-    32,
-};
-bool Parser::IsInbarState() const { return barStates.count(state_) != 0; }
+static const std::unordered_set<int8_t>& barStates() {
+  static const auto* kSet = new std::unordered_set<int8_t>({
+      0,
+      2,
+      20,
+      32,
+  });
+  return *kSet;
+}
+bool Parser::IsInbarState() const { return barStates().count(state_) != 0; }
 
 constexpr inline absl::string_view tmNonterminals[] = {
     "JSONText",

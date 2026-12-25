@@ -88,10 +88,13 @@ Token CreateTokenFromFlex(int32_t t) {
 [[maybe_unused]] constexpr int{{$stateType}}_t {{.Name}}State = {{index .States 0}};
 bool Parser::IsIn{{.Name}}State() const { return state_ == {{index .States 0}}; }
 {{ else -}}
-static const std::unordered_set<int{{$stateType}}_t> {{.Name}}States = {
-{{- int_array .States "\t" 79 -}}
-};
-bool Parser::IsIn{{.Name}}State() const { return {{.Name}}States.count(state_) != 0; }
+static const std::unordered_set<int{{$stateType}}_t>& {{.Name}}States() {
+  static const auto* kSet = new std::unordered_set<int{{$stateType}}_t>({
+    {{- int_array .States "\t" 79 -}}
+  });
+  return *kSet;
+}
+bool Parser::IsIn{{.Name}}State() const { return {{.Name}}States().count(state_) != 0; }
 {{ end }}
 {{ end -}}
 {{ end -}}
@@ -103,7 +106,7 @@ constexpr inline absl::string_view tmNonterminals[] = {
 };
 constexpr size_t tmNonterminalsLen =
     sizeof(tmNonterminals) / sizeof(tmNonterminals[0]);
-    
+
 {{- range all_casts . }}
 static_assert(std::is_convertible_v<{{.RHS}}, {{.LHS}}>,
               "Implicit conversion in TM default semantic action failed: {{.RHS}} to {{.LHS}}");

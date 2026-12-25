@@ -203,7 +203,7 @@ bool IsIn{{.Name}}State() const;
   absl::Status Parse(
     int{{$stateType}}_t start, int{{$stateType}}_t end, {{template "LexerClass"}}& lexer);
 
-  int{{$stateType}}_t state_;
+  int{{$stateType}}_t state_ = -1;
   symbol next_symbol_;
 {{ if .Parser.Types -}}
   absl::FunctionRef<void(NodeType, {{if or .Parser.UsedFlags .Lexer.UsedFlags}}NodeFlags, {{end}}{{ template "LocationClass" }})> listener_;

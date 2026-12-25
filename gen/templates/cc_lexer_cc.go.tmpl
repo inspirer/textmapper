@@ -330,11 +330,13 @@ recovered:
 {{ template "handleInvalidToken" . -}}
     break;
 {{ if $spaceRules -}}
-  case {{range $i, $val := $spaceRules}}{{if gt $i 0}}, {{end}}Token({{$val}}){{end}}:
+{{ range $spaceRules -}}
+  case Token({{.}}):
+{{ end -}}
     goto restart;
 {{ end -}}
-    default:
-      break;
+  default:
+    break;
   }
 {{ end -}}
 {{ block "onAfterNext" .}}{{end -}}

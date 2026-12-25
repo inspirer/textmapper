@@ -73,10 +73,13 @@ Token CreateTokenFromFlex(int32_t t) {
 [[maybe_unused]] constexpr int8_t fooState = 26;
 bool Parser::IsInfooState() const { return state_ == 26; }
 
-static const std::unordered_set<int8_t> barStates = {
+static const std::unordered_set<int8_t>& barStates() {
+  static const auto* kSet = new std::unordered_set<int8_t>({
 	0, 2, 19, 28,
-};
-bool Parser::IsInbarState() const { return barStates.count(state_) != 0; }
+  });
+  return *kSet;
+}
+bool Parser::IsInbarState() const { return barStates().count(state_) != 0; }
 
 
 constexpr inline absl::string_view tmNonterminals[] = {

@@ -145,7 +145,7 @@ class Parser final {
                          [[maybe_unused]] stackEntry* rhs, Lexer& lexer);
   absl::Status Parse(int8_t start, int8_t end, Lexer& lexer);
 
-  int8_t state_;
+  int8_t state_ = -1;
   symbol next_symbol_;
   absl::FunctionRef<void(NodeType, NodeFlags, Lexer::Location)> listener_;
   absl::FunctionRef<bool(absl::Status)>
