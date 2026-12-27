@@ -50,9 +50,16 @@ a:hover, a:focus {
     line-height: 0;
 }
 
-/* The 860px container leaves room for the 76px corner only on wider screens. */
+/* The 860px container leaves room for the 76px corner only on wider screens.
+   The wider documentation layout needs extra room so the corner never overlaps nav links. */
 @media (max-width: 979px) {
     .github-corner {
+        display: none;
+    }
+}
+
+@media (max-width: 1339px) {
+    .page-documentation .github-corner {
         display: none;
     }
 }
@@ -242,6 +249,7 @@ h1, h2, h3, h4, h5, h6 {
     font-weight: 700;
     letter-spacing: -0.015em;
     line-height: 1.3;
+    scroll-margin-top: 24px;
 }
 
 h1 {
@@ -316,49 +324,186 @@ hr {
     margin: 32px 0;
 }
 
-/* Documentation Table of Contents */
+/* Documentation Layout & Collapsible Table of Contents */
+.docs-layout {
+    display: block;
+}
+
+.docs-sidebar:empty {
+    display: none;
+}
+
 .docs-toc {
     background-color: var(--tm-surface);
     border: 1px solid var(--tm-border);
     border-radius: 8px;
-    padding: 16px 20px;
-    margin: 20px 0 32px;
+    padding: 14px 18px;
+    margin: 0 0 28px;
 }
 
 .docs-toc-title {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--tm-muted);
-    margin-bottom: 10px;
+    margin: 0 0 10px 6px;
 }
 
-.docs-toc ul {
+.toc-group {
+    margin-bottom: 6px;
+}
+
+.toc-group:last-child {
+    margin-bottom: 0;
+}
+
+.toc-group > summary {
     list-style: none;
-    margin: 0;
-    padding: 0;
-    columns: 2;
-    column-gap: 24px;
-}
-
-.docs-toc li {
-    margin-bottom: 5px;
-    break-inside: avoid;
-    font-size: 14px;
-}
-
-.docs-toc li.toc-section {
-    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 13.5px;
     font-weight: 700;
+    color: #111827;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.docs-toc li a {
+.toc-group > summary::-webkit-details-marker {
+    display: none;
+}
+
+.toc-group > summary:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+}
+
+.toc-chevron {
+    flex-shrink: 0;
+    color: var(--tm-muted);
+    transition: transform 0.15s ease;
+}
+
+.toc-group[open] > summary .toc-chevron {
+    transform: rotate(90deg);
+}
+
+.toc-group > ul {
+    list-style: none;
+    margin: 4px 0 8px 11px;
+    padding: 0 0 0 10px;
+    border-left: 1px solid var(--tm-border);
+}
+
+.toc-group > ul > li {
+    margin: 1px 0;
+    line-height: 1.4;
+}
+
+.toc-group > ul > li > a {
+    display: block;
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 13.5px;
+    color: var(--tm-muted);
+    text-decoration: none;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.toc-group > ul > li > a:hover {
     color: var(--tm-text);
+    background-color: rgba(0, 0, 0, 0.035);
+    text-decoration: none;
 }
 
-.docs-toc li a:hover {
+.toc-group > ul > li > a.active {
     color: var(--tm-accent);
+    background-color: var(--tm-accent-soft);
+    font-weight: 600;
+}
+
+.toc-standalone {
+    display: block;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #111827;
+    text-decoration: none;
+    margin-bottom: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.toc-standalone:hover {
+    color: #111827;
+    background-color: rgba(0, 0, 0, 0.04);
+    text-decoration: none;
+}
+
+.toc-standalone.active {
+    color: var(--tm-accent);
+    background-color: var(--tm-accent-soft);
+}
+
+/* On medium viewports, lay inline TOC groups cleanly in two columns */
+@media (min-width: 721px) and (max-width: 1119px) {
+    .docs-toc {
+        columns: 2;
+        column-gap: 24px;
+    }
+
+    .docs-toc-title {
+        column-span: all;
+    }
+
+    .toc-group {
+        break-inside: avoid;
+    }
+}
+
+/* On wide viewports, render TOC as a fixed/sticky left column */
+@media (min-width: 1120px) {
+    .page-documentation .container-narrow {
+        max-width: 1180px;
+    }
+
+    .docs-layout {
+        display: grid;
+        grid-template-columns: 256px minmax(0, 1fr);
+        gap: 44px;
+        align-items: start;
+    }
+
+    .docs-sidebar {
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        padding-right: 18px;
+        border-right: 1px solid var(--tm-border);
+        scrollbar-width: thin;
+    }
+
+    .docs-toc {
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        padding: 0 0 16px;
+        margin: 0;
+    }
+
+    .toc-group > summary:hover,
+    .toc-standalone:hover {
+        background-color: var(--tm-surface);
+    }
+
+    .toc-group > ul > li > a:hover {
+        background-color: var(--tm-surface);
+    }
 }
 
 /* Code & Preformatted Blocks */
@@ -501,10 +646,6 @@ table.table tbody tr:hover {
 
     .jumbotron h1 {
         font-size: 34px;
-    }
-
-    .docs-toc ul {
-        columns: 1;
     }
 
     table.table {

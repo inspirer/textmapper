@@ -44,7 +44,11 @@ Option names are case-sensitive, and each option can be set only once. Values ar
 
 See [Target languages](#target-languages) below for the full reference of common and language-specific options.
 
-## Lexer
+---
+
+# Lexer
+
+## Lexer rules
 
 A lexer breaks an input string into a stream of tokens. The `:: lexer` section consists of rules mapping regular expressions to terminal symbols, with optional priorities, attributes, and semantic actions.
 
@@ -361,7 +365,11 @@ Z              Separator (Zs space, Zl line, Zp paragraph)
 C              Other (Cc control, Cf format, Cs surrogate, Co private use, Cn unassigned)
 ```
 
-## Parser
+---
+
+# Parser
+
+## Production rules
 
 The `:: parser` section defines EBNF-like production rules that rewrite tokens bottom-up to one or more start symbols. By default, the start symbol is named `input`:
 
@@ -801,6 +809,74 @@ ifexpr :
 ;
 ```
 
+## Grammar templates
+
+Nonterminals can be parameterized with boolean flags to enable or disable productions statically at compile time. Textmapper instantiates only the combinations actually reached from `%input`.
+
+```
+%flag withComma;
+
+list<withComma> :
+    elem
+  | [withComma]  list ',' elem
+  | [!withComma] list elem
+;
+
+file :
+    list<withComma: true>
+  | '[' list<withComma: false> ']'
+;
+```
+
+Use `+` and `~` as shorthand for `true` and `false`:
+
+```
+file :
+    list<+withComma>
+  | '[' list<~withComma> ']'
+;
+```
+
+Grammar-level `%flag` parameters propagate automatically from a caller into any referenced nonterminal that declares the same parameter (both recursive `list` references above inherit `withComma`). You can also give a flag a default value or declare a local flag inline on a nonterminal:
+
+```
+%flag a;
+%flag b = true;
+
+nt<a, b> : '(' nt ')' | elem ;
+file     : nt<+a> ;              # b defaults to true
+
+localNt<flag foo = false> :
+    [foo] 'x' | 'y' ;
+```
+
+Predicates support `!`, `&&`, and `||`:
+
+```
+nt<a, b, c> :
+    '(' ')'
+  | [a && b || c] '(' nt<a: b> ')'
+;
+```
+
+### Lookahead flags
+
+Regular flags must be listed on every intermediate nonterminal between the caller and the predicate. **Lookahead flags** (`%lookahead flag`) do not need to be listed on nonterminals at all; they propagate automatically down the **left-most** nonterminal of every rule. This makes excluding constructs at the start of a statement effortless (as in JavaScript):
+
+```
+%lookahead flag NoFuncClass = false;
+
+PrimaryExpression :
+    Identifier
+  | [!NoFuncClass] ClassExpression
+;
+
+ExpressionStatement<Yield, Await> -> ExprStmt :
+    Expression<+NoFuncClass> ';' ;
+```
+
+If a lookahead flag argument does not reach any predicate inside the nonterminal it is applied to, Textmapper reports a compile-time error. Lookahead flags also cannot propagate through a nonterminal that has an empty alternative or a rule starting with an optional clause (`?` or `*`); Textmapper reports those cases as errors too.
+
 ## Parser-powered lookaheads
 
 Some ambiguities cannot be solved by LALR(1) or precedence, for instance distinguishing `(a, b) => ...` (a lambda) from `(a, b)` (a parenthesized expression) or `(Type) expr` (a cast). Textmapper lets you express these declaratively with lookahead predicates `(?= ...)`.
@@ -906,7 +982,9 @@ Block :
 
 In C++ and Rust, you can also set `trackReduces = true` to record the states reduced since the last shift, enabling richer syntax error diagnostics.
 
-## Abstract syntax trees, arrow notation, and event-based parsing
+---
+
+# AST
 
 Textmapper supports two ways to produce an AST:
 
@@ -923,7 +1001,7 @@ Textmapper supports two ways to produce an AST:
 
 2. **Event-based parsing (`eventBased = true`)**: keep the grammar free of target-language code and annotate rules with **arrow notation** (`->`).
 
-### Arrow notation
+## Arrow notation
 
 Enable event-based mode with:
 
@@ -958,7 +1036,7 @@ Foo {int} -> Foo :
     IntegerConstant { $$ = $IntegerConstant } %prec IntegerConstant -> IntFoo ;
 ```
 
-### Node flags
+## Node flags
 
 Attach one or more flags after a slash (`/`) on any arrow clause or `%inject` directive:
 
@@ -980,7 +1058,7 @@ const (
 )
 ```
 
-### Interfaces and field roles
+## Interfaces and field roles
 
 Use `%interface` to declare an abstract node category covering a set of concrete node types. Interface nodes are never emitted as events; instead, they generate selectors and typed Go interfaces, and verify at compile time that every production produces a matching child:
 
@@ -1011,7 +1089,7 @@ CtorBody -> Body :
     '{' stmt+=CtorCall? stmt+=Statement* '}' ;
 ```
 
-### Injecting tokens (`%inject`)
+## Injecting tokens (`%inject`)
 
 Use `%inject` in `:: parser` to emit individual tokens as AST events, including `(space)` tokens like comments and `invalid_token`:
 
@@ -1024,7 +1102,7 @@ Use `%inject` in `:: parser` to emit individual tokens as AST events, including 
 
 When a `(space)` token is injected, the lexer stops discarding it and passes it to the parser (or `TokenStream`), which buffers it and emits it in the right place in the event stream without affecting grammar matching.
 
-### AST options and `TokenStream`
+## AST options and `TokenStream`
 
 Several options build on `eventBased = true`:
 
@@ -1037,75 +1115,33 @@ Several options build on `eventBased = true`:
 * `fixWhitespace = true` (Go, TypeScript, Rust): trims trailing whitespace from reported node ranges when rules end with nullable nonterminals.
 * `tokenStream = true` (Go, TypeScript, Rust): generates a `TokenStream` adapter between `Lexer` and `Parser`. It handles injected token buffering, lookahead copying, and provides clean hooks for context-sensitive token rewriting (such as JavaScript semicolon insertion or Rust token splitting).
 
-## Grammar templates
+---
 
-Nonterminals can be parameterized with boolean flags to enable or disable productions statically at compile time. Textmapper instantiates only the combinations actually reached from `%input`.
+# Target languages
 
-```
-%flag withComma;
+Textmapper generates self-contained, production-grade lexers and parsers for four target languages: **Go** (`go`), **C++** (`cc`), **TypeScript** (`ts`), and **Rust** (`rust`).
 
-list<withComma> :
-    elem
-  | [withComma]  list ',' elem
-  | [!withComma] list elem
-;
+All targets share the same grammar syntax, lexer DFA compiler, LALR(1) engine, displacement table compressor, and template override system, but each target generates idiomatic code tailored to its language's memory model, error handling, and ecosystem.
 
-file :
-    list<withComma: true>
-  | '[' list<withComma: false> ']'
-;
-```
+## Target comparison
 
-Use `+` and `~` as shorthand for `true` and `false`:
+{:.table .table-bordered}
+| Feature | Go (`go`) | C++ (`cc`) | TypeScript (`ts`) | Rust (`rust`) |
+|---|---|---|---|---|
+| Runtime dependencies | None (stdlib) | C++17 + Abseil | None | None (`std`) |
+| Lexer DFA & Unicode | Yes | Yes (or Flex) | Yes | Yes |
+| Event-based (`eventBased`) | Yes | Yes | Yes (required) | Yes |
+| Generated AST (`eventAST`) | Yes (+ typed `eventFields`) | No | Yes (untyped `Tree`) | No |
+| Selectors (`genSelector`) | Yes | No | Yes | No |
+| `TokenStream` | Yes | No | Yes | Yes |
+| `fixWhitespace` | Yes | No | Yes | Yes |
+| Parser semantic actions | 0-based (`$0`, `${a.offset}`) | 1-based (`$1`, `@1`, `absl::Status`) | Not emitted | 1-based (`$1`, `@1`, `Result`) |
+| Auto `Option`/`Vec` for `?`/`+`/`*` | No | Yes (`std::optional`/`std::vector`) | No | Yes (`Option`/`Vec`) |
+| `recursiveLookaheads` | Yes | Yes | Yes | No |
+| `lalr(k)` (experimental) | Yes (unoptimized) | No | No | No |
+| Context cancellation | Yes (`cancellable`) | No | No | No |
 
-```
-file :
-    list<+withComma>
-  | '[' list<~withComma> ']'
-;
-```
-
-Grammar-level `%flag` parameters propagate automatically from a caller into any referenced nonterminal that declares the same parameter (both recursive `list` references above inherit `withComma`). You can also give a flag a default value or declare a local flag inline on a nonterminal:
-
-```
-%flag a;
-%flag b = true;
-
-nt<a, b> : '(' nt ')' | elem ;
-file     : nt<+a> ;              # b defaults to true
-
-localNt<flag foo = false> :
-    [foo] 'x' | 'y' ;
-```
-
-Predicates support `!`, `&&`, and `||`:
-
-```
-nt<a, b, c> :
-    '(' ')'
-  | [a && b || c] '(' nt<a: b> ')'
-;
-```
-
-### Lookahead flags
-
-Regular flags must be listed on every intermediate nonterminal between the caller and the predicate. **Lookahead flags** (`%lookahead flag`) do not need to be listed on nonterminals at all; they propagate automatically down the **left-most** nonterminal of every rule. This makes excluding constructs at the start of a statement effortless (as in JavaScript):
-
-```
-%lookahead flag NoFuncClass = false;
-
-PrimaryExpression :
-    Identifier
-  | [!NoFuncClass] ClassExpression
-;
-
-ExpressionStatement<Yield, Await> -> ExprStmt :
-    Expression<+NoFuncClass> ';' ;
-```
-
-If a lookahead flag argument does not reach any predicate inside the nonterminal it is applied to, Textmapper reports a compile-time error. Lookahead flags also cannot propagate through a nonterminal that has an empty alternative or a rule starting with an optional clause (`?` or `*`); Textmapper reports those cases as errors too.
-
-## Customizing generated code and CLI
+## Customizing generated code
 
 ### Inline templates (`%%`) and external overrides
 
@@ -1140,52 +1176,6 @@ When a generated method needs complex custom logic (such as automatic semicolon 
 ```
 customImpl = ["fetchNext", "recoverFromError", "skipBrokenCode"]
 ```
-
-### Command-line interface
-
-```
-textmapper generate [flags] [grammars...]   # compile grammars (default: *.tm in cwd)
-  -o dir         output directory
-  -i dirs        comma-separated template override directories
-  -x             do not use built-in templates
-  -diff          print diff against files on disk instead of writing
-  -verbose       verbose explanations of grammar conflicts
-  -cpuprofile f  write a CPU profile
-
-textmapper debug [flags] [grammars...]      # inspect grammar without generating code
-  -stats         print lexer and parser table size/optimization statistics
-  -tables        dump all parser states and actions in human-readable form
-  -conflicts     dump all conflicts (including expected ones)
-
-textmapper ls                               # start the LSP language server (stdin/stdout)
-textmapper version                          # print version
-```
-
----
-
-# Target languages
-
-Textmapper generates self-contained, production-grade lexers and parsers for four target languages: **Go** (`go`), **C++** (`cc`), **TypeScript** (`ts`), and **Rust** (`rust`).
-
-All targets share the same grammar syntax, lexer DFA compiler, LALR(1) engine, displacement table compressor, and template override system, but each target generates idiomatic code tailored to its language's memory model, error handling, and ecosystem.
-
-## Target comparison
-
-{:.table .table-bordered}
-| Feature | Go (`go`) | C++ (`cc`) | TypeScript (`ts`) | Rust (`rust`) |
-|---|---|---|---|---|
-| Runtime dependencies | None (stdlib) | C++17 + Abseil | None | None (`std`) |
-| Lexer DFA & Unicode | Yes | Yes (or Flex) | Yes | Yes |
-| Event-based (`eventBased`) | Yes | Yes | Yes (required) | Yes |
-| Generated AST (`eventAST`) | Yes (+ typed `eventFields`) | No | Yes (untyped `Tree`) | No |
-| Selectors (`genSelector`) | Yes | No | Yes | No |
-| `TokenStream` | Yes | No | Yes | Yes |
-| `fixWhitespace` | Yes | No | Yes | Yes |
-| Parser semantic actions | 0-based (`$0`, `${a.offset}`) | 1-based (`$1`, `@1`, `absl::Status`) | Not emitted | 1-based (`$1`, `@1`, `Result`) |
-| Auto `Option`/`Vec` for `?`/`+`/`*` | No | Yes (`std::optional`/`std::vector`) | No | Yes (`Option`/`Vec`) |
-| `recursiveLookaheads` | Yes | Yes | Yes | No |
-| `lalr(k)` (experimental) | Yes (unoptimized) | No | No | No |
-| Context cancellation | Yes (`cancellable`) | No | No | No |
 
 ## Common generation options
 
@@ -1540,3 +1530,25 @@ use crate::{Expr, Stmt};
 Rust also supports `tokenStream`, `fixWhitespace`, `eventBased`, `fileNode`, `nodePrefix`, `extraTypes`, `customImpl`, and all common lexer/parser/optimization options (`optimizeTables`, `minimizeDFA`, `defaultReduce`, `scanBytes`, `caseInsensitive`, `nonBacktracking`, `noEmptyRules`, `maxLookahead`, etc.).
 
 **Common customization blocks**: `lexerUses`, `parserUses`, `streamUses`, `parseError`, `LexerType`, `Location`, `createLocationFromRHS`, `tokenValueTrait`, `Listener`, `stateVars`, `initStateVars`, `onAfterNext`, `streamStateVars`, `initStreamStateVars`, `streamMethods`, `parserVars`, `initParserVars`, `parserMethods`, `fetchImpl`, `onAfterFetchNext`, `onAfterShift`, `returnParserErr`, `customReportNext`, `node_id`.
+
+---
+
+# Command-line interface
+
+```
+textmapper generate [flags] [grammars...]   # compile grammars (default: *.tm in cwd)
+  -o dir         output directory
+  -i dirs        comma-separated template override directories
+  -x             do not use built-in templates
+  -diff          print diff against files on disk instead of writing
+  -verbose       verbose explanations of grammar conflicts
+  -cpuprofile f  write a CPU profile
+
+textmapper debug [flags] [grammars...]      # inspect grammar without generating code
+  -stats         print lexer and parser table size/optimization statistics
+  -tables        dump all parser states and actions in human-readable form
+  -conflicts     dump all conflicts (including expected ones)
+
+textmapper ls                               # start the LSP language server (stdin/stdout)
+textmapper version                          # print version
+```

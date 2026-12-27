@@ -12,7 +12,7 @@
 <link rel="shortcut icon" href="/img/favicon.png">
 </head>
 
-<body>
+<body class="page-{{ page.kind }}">
 <a href="https://github.com/inspirer/textmapper" class="github-corner" aria-label="View source on GitHub" title="Fork me on GitHub">
     <svg width="76" height="76" viewBox="0 0 250 250" aria-hidden="true">
         <path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path>
@@ -54,11 +54,20 @@
     </div>
 {% endif %}
 
-    <div class="row-fluid">
-        <div class="span12{% if page.kind == 'documentation' %} bs-docs-content{% endif %}">
+{% if page.kind == 'documentation' %}
+    <div class="docs-layout">
+        <aside class="docs-sidebar" aria-label="Table of contents"></aside>
+        <div class="bs-docs-content">
 {{ content }}
         </div>
     </div>
+{% else %}
+    <div class="row-fluid">
+        <div class="span12">
+{{ content }}
+        </div>
+    </div>
+{% endif %}
 
     <div class="footer">
         <p>&copy; Evgeny Gryaznov 2013-2026 &middot; <a href="https://github.com/inspirer/textmapper">GitHub</a> &middot; <a href="https://github.com/inspirer/textmapper/blob/main/LICENSE">MIT License</a></p>
@@ -66,36 +75,142 @@
 
 </div>
 <script>
-  for (let h of document.querySelectorAll('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')) {
+  for (const h of document.querySelectorAll('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')) {
       h.innerHTML = `<a class="heading-link" href="#${h.id}">${h.innerHTML}<span class="anchor-mark" aria-hidden="true">#</span></a>`;
   }
 
   const docs = document.querySelector('.bs-docs-content');
-  if (docs) {
-      const firstH1 = docs.querySelector('h1');
-      const headings = Array.from(docs.querySelectorAll('h1[id], h2[id]')).filter(h => h !== firstH1);
-      if (firstH1 && headings.length > 3) {
-          const toc = document.createElement('nav');
-          toc.className = 'docs-toc';
-          toc.setAttribute('aria-label', 'Table of contents');
+  const sidebar = document.querySelector('.docs-sidebar');
+  if (docs && sidebar) {
+      const headings = Array.from(docs.querySelectorAll('h1[id], h2[id]'));
+      const groups = [];
+      let currentGroup = null;
+      for (const h of headings) {
+          // Heading text ends with the "#" anchor mark added above.
+          const label = h.textContent.replace(/#$/, '').trim();
+          if (h.tagName === 'H1') {
+              currentGroup = { id: h.id, label, heading: h, items: [] };
+              groups.push(currentGroup);
+          } else if (currentGroup) {
+              currentGroup.items.push({ id: h.id, label, heading: h });
+          }
+      }
+
+      if (groups.length > 0) {
+          const nav = document.createElement('nav');
+          nav.className = 'docs-toc';
+          nav.setAttribute('aria-label', 'Table of contents');
+
           const title = document.createElement('div');
           title.className = 'docs-toc-title';
-          title.textContent = 'On this page';
-          const list = document.createElement('ul');
-          for (const h of headings) {
-              const item = document.createElement('li');
-              if (h.tagName === 'H1') {
-                  item.className = 'toc-section';
+          title.textContent = 'Contents';
+          nav.appendChild(title);
+
+          const startOpen = window.innerWidth > 720;
+          const linkById = new Map();
+          const trackedHeadings = [];
+
+          for (const group of groups) {
+              if (group.items.length === 0) {
+                  const link = document.createElement('a');
+                  link.className = 'toc-standalone';
+                  link.href = '#' + group.id;
+                  link.textContent = group.label;
+                  nav.appendChild(link);
+                  linkById.set(group.id, { link, details: null });
+                  trackedHeadings.push(group.heading);
+                  continue;
               }
-              const link = document.createElement('a');
-              link.href = '#' + h.id;
-              // Heading text ends with the "#" anchor mark added above.
-              link.textContent = h.textContent.replace(/#$/, '').trim();
-              item.appendChild(link);
-              list.appendChild(item);
+              const details = document.createElement('details');
+              details.className = 'toc-group';
+              if (startOpen) details.open = true;
+
+              const summary = document.createElement('summary');
+              const labelSpan = document.createElement('span');
+              labelSpan.textContent = group.label;
+              const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              chevron.setAttribute('class', 'toc-chevron');
+              chevron.setAttribute('viewBox', '0 0 16 16');
+              chevron.setAttribute('width', '14');
+              chevron.setAttribute('height', '14');
+              chevron.setAttribute('aria-hidden', 'true');
+              const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              path.setAttribute('d', 'M6 4l4 4-4 4');
+              path.setAttribute('fill', 'none');
+              path.setAttribute('stroke', 'currentColor');
+              path.setAttribute('stroke-width', '1.75');
+              path.setAttribute('stroke-linecap', 'round');
+              path.setAttribute('stroke-linejoin', 'round');
+              chevron.appendChild(path);
+              summary.append(labelSpan, chevron);
+              details.appendChild(summary);
+
+              const list = document.createElement('ul');
+              for (const item of group.items) {
+                  const li = document.createElement('li');
+                  const link = document.createElement('a');
+                  link.href = '#' + item.id;
+                  link.textContent = item.label;
+                  li.appendChild(link);
+                  list.appendChild(li);
+                  linkById.set(item.id, { link, details });
+                  trackedHeadings.push(item.heading);
+              }
+              details.appendChild(list);
+              nav.appendChild(details);
           }
-          toc.append(title, list);
-          firstH1.insertAdjacentElement('afterend', toc);
+
+          sidebar.appendChild(nav);
+
+          let activeId = null;
+          const setActive = (id, ensureVisible) => {
+              if (!id || id === activeId) return;
+              if (activeId && linkById.has(activeId)) {
+                  linkById.get(activeId).link.classList.remove('active');
+              }
+              activeId = id;
+              const entry = linkById.get(id);
+              if (entry) {
+                  entry.link.classList.add('active');
+                  if (ensureVisible && entry.details) {
+                      entry.details.open = true;
+                  }
+              }
+          };
+
+          const updateActiveOnScroll = () => {
+              const offset = 96;
+              let current = trackedHeadings[0]?.id;
+              for (const h of trackedHeadings) {
+                  if (h.getBoundingClientRect().top <= offset) {
+                      current = h.id;
+                  } else {
+                      break;
+                  }
+              }
+              setActive(current, false);
+          };
+
+          let ticking = false;
+          window.addEventListener('scroll', () => {
+              if (!ticking) {
+                  ticking = true;
+                  requestAnimationFrame(() => {
+                      updateActiveOnScroll();
+                      ticking = false;
+                  });
+              }
+          }, { passive: true });
+
+          const syncHash = () => {
+              const id = decodeURIComponent(location.hash.slice(1));
+              if (linkById.has(id)) {
+                  setActive(id, true);
+              }
+          };
+          window.addEventListener('hashchange', syncHash);
+          updateActiveOnScroll();
+          syncHash();
       }
   }
 </script>
