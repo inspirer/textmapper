@@ -4,45 +4,85 @@ title: Textmapper &middot; Download
 kind: download
 ---
 
-Installation
-============
+# Download & Install
 
-Assuming the Go toolchain is installed (see https://go.dev/doc/install),
-execute the following command to download and install the latest build.
+## Installing the CLI
 
-    $ go install github.com/inspirer/textmapper/cmd/textmapper@main
+With the [Go toolchain](https://go.dev/doc/install) installed, build and install the latest version directly from `main`:
 
-You can also install a VS Code extension for syntax highlighting, navigation,
-and continuous grammar analysis.
+```sh
+go install github.com/inspirer/textmapper/cmd/textmapper@main
+```
 
-    $ code --install-extension inspirer.textmapper-support
+Verify the installation:
 
-Alternatively, search for 'textmapper' in the VS Code Marketplace. Once the
-extension is installed, go to settings, and set 'Textmapper: Path' to point
-to the location of the installed binary. This can also be done via
-settings.json:
+```sh
+textmapper version
+textmapper help
+```
 
-    {
-        "textmapper.path": ".../go/bin/textmapper",
-    }
+## VS Code Extension
 
+Install the official VS Code extension for syntax highlighting, continuous diagnostics (including LALR conflict reporting), and go-to-definition via the built-in language server (`textmapper ls`):
 
-Building from Sources
-=====================
+```sh
+code --install-extension inspirer.textmapper-support
+```
 
-Cloning and building the repository:
+You can also search for **Textmapper** in the VS Code Marketplace. Once installed, point `Textmapper: Path` to your installed binary in `settings.json`:
 
-    $ git clone https://github.com/inspirer/textmapper.git
-    $ cd textmapper
-    $ go test ./...
-    $ go install ./cmd/textmapper
+```json
+{
+    "textmapper.path": "/path/to/go/bin/textmapper"
+}
+```
 
-Regenerating built-in grammars:
+## Building from Source
 
-    $ ./regen.sh
+Clone the repository, run the Go test suite, and install the binary:
 
-Regenerating and testing C++ examples:
+```sh
+git clone https://github.com/inspirer/textmapper.git
+cd textmapper
+go test ./...
+go install ./cmd/textmapper
+```
 
-    $ cd cpp
-    $ ./gen.sh
-    $ bazel test //...
+Regenerate the built-in Go parsers in `parsers/` (JavaScript/TypeScript, Rust, JSON, Textmapper, and the test grammars). The script reinstalls `textmapper`, formats the output with `goimports` (install it with `go install golang.org/x/tools/cmd/goimports@latest`), and reruns the Go test suite:
+
+```sh
+./regen.sh
+```
+
+## Multi-Language Examples & Tests
+
+The `testing/` directory contains example grammars and test suites for **C++**, **TypeScript**, and **Rust**.
+
+Regenerate all multi-language test grammars. The script also formats the generated C++ code and Bazel files, so it expects `clang-format` and `buildifier` on your `PATH`:
+
+```sh
+cd testing
+./gen.sh
+```
+
+Run C++ and TypeScript tests with Bazel:
+
+```sh
+cd testing
+bazel test //...
+```
+
+Run TypeScript tests directly with pnpm/Jest:
+
+```sh
+cd testing/ts
+pnpm install
+pnpm test
+```
+
+Run Rust tests with Cargo:
+
+```sh
+cd testing/rust
+cargo test
+```
