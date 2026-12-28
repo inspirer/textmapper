@@ -404,7 +404,7 @@ NamespaceNameSnippet -> TsNamespaceName:
 SyntaxError -> SyntaxProblem:
     error ;
 
-IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, WithoutAs, WithoutSatisfies, WithoutType>:
+IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, WithoutAs, WithoutSatisfies, WithoutType, WithoutOf>:
     Identifier
 
 # Keywords
@@ -435,7 +435,7 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
   | [!WithoutFrom] 'from'
   | 'get'
   | 'let'
-  | 'of'
+  | [!WithoutOf] 'of'
   | 'set'
   | 'static'
   | 'target'
@@ -785,6 +785,8 @@ MemberExpression<Yield, Await, NoAsync, flag NoLetOnly=false> -> Expr /* interfa
   | [StartWithLet && !NoLetOnly] ('let' -> ReferenceIdent)                                             -> IdentExpr
   | [StartWithLet] expr=MemberExpression<+NoLetOnly, ~NoAsync> '[' index=Expression<+In> ']'           -> IndexAccess
   | [!StartWithLet] expr=MemberExpression<~NoAsync, ~NoLetOnly> '[' index=Expression<+In> ']'           -> IndexAccess
+  | [!StartWithLet] expr=((expr=MemberExpression<~NoAsync, ~NoLetOnly> (?= StartOfParametrizedCall) TypeArguments -> TsInstantiationExpr) -> Expr)
+        '[' index=Expression<+In> ']' -> IndexAccess
   | expr=MemberExpression<~NoAsync, ~NoLetOnly> '.' selector=IdentifierNameRef                         -> PropertyAccess
   | expr=MemberExpression<~NoAsync, ~NoLetOnly> '.' selector=ClassPrivateRef                           -> PropertyAccess
   | tag=MemberExpression<~NoAsync, ~NoLetOnly> literal=TemplateLiteral                                 -> TaggedTemplate
@@ -933,8 +935,9 @@ UnaryExpression<Yield, Await> -> Expr /* interface */:
 
 %left resolveShift;
 
-# Type arguments followed by '(' or a template are not an instantiation expression.
-%nonassoc '(' NoSubstitutionTemplate TemplateHead;
+# Type arguments followed by '(', '[' or a template do not end a member expression, also after new:
+# "new A<T>\n[0](1)" is "new (A<T>[0])(1)".
+%nonassoc '(' '[' NoSubstitutionTemplate TemplateHead;
 
 # Mixing ?? with || or && without parentheses is invalid; ?? binds like ||.
 %left '||' '??';
@@ -1749,10 +1752,15 @@ ModuleExportName:
 
 %interface Decorator;
 
+# Non-null assertions and type arguments can follow a name or a call. '<' always starts type
+# arguments here, so the parser does not run the lookahead. It is there because the type arguments
+# of a call (see Arguments) have it, too.
 Decorator<Yield, Await> -> Decorator /* interface */:
     '@' DecoratorMemberExpression                            -> DecoratorExpr
+  | '@' DecoratorMemberExpression (?= StartOfParametrizedCall) TypeArguments  -> DecoratorExpr
   | '@' ('(' Expression<+In> ')' -> Parenthesized)           -> DecoratorExpr
   | '@' DecoratorCallExpression                              -> DecoratorCall
+  | '@' DecoratorCallExpression (?= StartOfParametrizedCall) TypeArguments  -> DecoratorCall
 ;
 
 DecoratorMemberExpression<Yield, Await>:
@@ -1763,7 +1771,7 @@ DecoratorMemberExpression<Yield, Await>:
 ;
 
 DecoratorCallExpression<Yield, Await>:
-    DecoratorMemberExpression Arguments ;
+    DecoratorMemberExpression Arguments ExclToken* ;
 
 # Extensions
 
@@ -1832,7 +1840,8 @@ JSXChild<Yield, Await> -> JSXChild /* interface */:
 
 %interface TsType, TsTypeMember;
 
-# NoQuest: a '?' after the type belongs to the context, as in "x as T ? a : b".
+# NoQuest: a '?' or a word after the type belongs to the context, as in "x as T ? a : b",
+# "x as T as U" and "for (x as T of y)".
 %flag NoQuest = false;
 # NoConditional: in the extends clause of a conditional type, which cannot be conditional.
 %flag NoConditional = false;
@@ -1842,7 +1851,7 @@ Type<NoQuest, NoConditional> -> TsType /* interface */:
   | [!NoConditional] check=UnionOrIntersectionOrPrimaryType .noLineBreak 'extends' ext=Type<+NoQuest, +NoConditional> '?' truet=Type<~NoQuest> ':' falset=Type -> TsConditional
   | FunctionType
   | ConstructorType
-  | [!NoQuest] AssertsType
+  | AssertsType
   | TypePredicate
 ;
 
@@ -1853,7 +1862,12 @@ TypePredicate<NoQuest> -> TsTypePredicate:
 
 # 3.7
 AssertsType<NoQuest> -> TsAssertsType:
-    'asserts' .afterAsserts .noLineBreak (?= !StartOfIs) ('this' -> This | IdentifierName<+WithoutKeywords, +WithoutAs, +WithoutSatisfies> -> ReferenceIdent) ('is' Type)? ;
+    'asserts' .afterAsserts .noLineBreak (?= !StartOfIs) ('this' -> This | AssertedName -> ReferenceIdent) ('is' Type)? ;
+
+AssertedName<NoQuest>:
+    [!NoQuest] IdentifierName<+WithoutKeywords, +WithoutNew>
+  | [NoQuest] IdentifierName<+WithoutKeywords, +WithoutNew, +WithoutAs, +WithoutSatisfies, +WithoutOf>
+;
 
 StartOfIs:
     'is' ;
@@ -2012,7 +2026,7 @@ StartOfMappedType:
 # 2.1
 MappedType -> TsMappedType:
     '{' .recoveryScope (?= StartOfMappedType) (('+' | '-')? 'readonly')?
-          '[' BindingIdentifier 'in' inType=Type ('as' asType=Type)? ']'
+          '[' BindingIdentifier 'in' inType=Type<+NoQuest> ('as' asType=Type)? ']'
           (('+' | '-')? '?')? TypeAnnotationopt ';'? '}' ;
 
 TupleType -> TsTupleType:
@@ -2099,12 +2113,13 @@ FunctionTypeParameterList<Yield, Await> -> Parameters:
 
 %flag WithoutThis = false;
 
+# The decorators of a parameter run outside of the function, where await can be an operator.
 Parameter<Yield, Await, WithoutThis> -> Parameter:
-    Modifiers? BindingIdentifier ('?' -> TsOptional)? TypeAnnotation?  -> DefaultParameter
-  | Modifiers? BindingPattern ('?' -> TsOptional)? TypeAnnotation?     -> DefaultParameter
-  | Modifiers? BindingIdentifier TypeAnnotation? Initializer<+In>      -> DefaultParameter
-  | Modifiers? BindingPattern TypeAnnotation? Initializer<+In>         -> DefaultParameter
-  | Modifiers? '...' (BindingIdentifier | BindingPattern) TypeAnnotation?  -> RestParameter
+    Modifiers<+Await>? BindingIdentifier ('?' -> TsOptional)? TypeAnnotation?  -> DefaultParameter
+  | Modifiers<+Await>? BindingPattern ('?' -> TsOptional)? TypeAnnotation?     -> DefaultParameter
+  | Modifiers<+Await>? BindingIdentifier TypeAnnotation? Initializer<+In>      -> DefaultParameter
+  | Modifiers<+Await>? BindingPattern TypeAnnotation? Initializer<+In>         -> DefaultParameter
+  | Modifiers<+Await>? '...' (BindingIdentifier | BindingPattern) TypeAnnotation?  -> RestParameter
   | [!WithoutThis] ThisParameter
   | SyntaxError
 ;
@@ -2199,10 +2214,12 @@ EntityName:
 
 %interface TsAmbientElement, TsAmbientClassElement;
 
-AmbientDeclaration:
+# Decorators of ambient classes come before declare or export, or after export. (The grammar also
+# accepts other modifiers there.)
+AmbientDeclaration<Yield, Await>:
     'declare' .afterModifier AmbientVariableDeclaration   -> TsAmbientVar
   | 'declare' .afterModifier AmbientFunctionDeclaration   -> TsAmbientFunc
-  | 'declare' .afterModifier AmbientClassDeclaration      -> TsAmbientClass
+  | Modifiers? 'declare' .afterModifier AmbientClassDeclaration  -> TsAmbientClass
   | 'declare' .afterModifier AmbientInterfaceDeclaration  -> TsAmbientInterface
   | 'declare' .afterModifier AmbientEnumDeclaration       -> TsAmbientEnum
   | 'declare' .afterModifier AmbientNamespaceDeclaration  -> TsAmbientNamespace
@@ -2256,6 +2273,7 @@ AmbientNamespaceElement -> TsAmbientElement /* interface */:
     'export'? AmbientVariableDeclaration   -> TsAmbientVar
   | 'export'? AmbientFunctionDeclaration   -> TsAmbientFunc
   | 'export'? AmbientClassDeclaration      -> TsAmbientClass
+  | Modifiers<~Yield, ~Await> 'export' AmbientClassDeclaration  -> TsAmbientClass
   | 'export'? AmbientInterfaceDeclaration  -> TsAmbientInterface
   | 'export'? AmbientEnumDeclaration       -> TsAmbientEnum
   | 'export'? AmbientNamespaceDeclaration  -> TsAmbientNamespace
@@ -2279,6 +2297,7 @@ AmbientModuleElement -> TsAmbientElement /* interface */:
   | 'export'? AmbientVariableDeclaration                                            -> TsAmbientVar
   | 'export'? AmbientFunctionDeclaration                                            -> TsAmbientFunc
   | 'export'? AmbientClassDeclaration                                               -> TsAmbientClass
+  | Modifiers<~Yield, ~Await> 'export' AmbientClassDeclaration                      -> TsAmbientClass
   | 'export'? AmbientInterfaceDeclaration                                           -> TsAmbientInterface
   | 'export'? AmbientEnumDeclaration                                                -> TsAmbientEnum
   | 'export'? AmbientNamespaceDeclaration                                           -> TsAmbientNamespace
@@ -2289,7 +2308,7 @@ AmbientModuleElement -> TsAmbientElement /* interface */:
   | 'export' ('type' -> TsTypeOnly)? '*' ('as' ModuleExportName)? FromClause (.noLineBreak AssertClause)? ';'  -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause FromClause (.noLineBreak AssertClause)? ';'                 -> ExportDecl
   | 'export' 'default' HoistableDeclaration<+Default>                               -> ExportDefault
-  | 'export' 'default' ClassDeclaration<~Yield, ~Await, +Default>                   -> ExportDefault
+  | Modifiers<~Yield, ~Await>? 'export' 'default' ClassDeclaration<~Yield, ~Await, +Default>  -> ExportDefault
   | 'export' 'default' DefaultInterface                                             -> ExportDefault
   | 'export' 'default' AssignmentExpression<+In, ~Yield, ~Await, +NoFuncClass> ';'  -> ExportDefault
   | 'export' '=' AssignmentExpression<+In, ~Yield, ~Await> ';'                      -> TsExportAssignment

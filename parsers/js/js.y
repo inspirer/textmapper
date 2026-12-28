@@ -19,7 +19,7 @@
 %start StartOfTupleElementName // no-eoi
 
 %left RESOLVESHIFT
-%nonassoc LPAREN NOSUBSTITUTIONTEMPLATE TEMPLATEHEAD
+%nonassoc LPAREN LBRACK NOSUBSTITUTIONTEMPLATE TEMPLATEHEAD
 %left OROR QUESTQUEST
 %left ANDAND
 %left OR
@@ -117,7 +117,6 @@
 %token LBRACE
 %token RBRACE
 %token RPAREN
-%token LBRACK
 %token RBRACK
 %token DOT
 %token DOTDOTDOT
@@ -524,57 +523,6 @@ IdentifierName_WithoutFrom :
 | SOURCE
 ;
 
-IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies :
-  IDENTIFIER
-| NEW
-| ASSERTS
-| YIELD
-| AWAIT
-| FROM
-| GET
-| LET
-| OF
-| SET
-| STATIC
-| TARGET
-| ASYNC
-| ASSERT
-| OUT
-| IMPLEMENTS
-| INTERFACE
-| PRIVATE
-| PROTECTED
-| PUBLIC
-| ANY
-| UNKNOWN
-| BOOLEAN
-| NUMBER
-| STRING
-| SYMBOL
-| BIGINT
-| UNDEFINED
-| NEVER
-| OBJECT
-| ABSTRACT
-| CONSTRUCTOR
-| DECLARE
-| IS
-| MODULE
-| NAMESPACE
-| OVERRIDE
-| REQUIRE
-| TYPE
-| GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
-| ACCESSOR
-| USING
-| DEFER
-| SOURCE
-;
-
 IdentifierName_WithoutNew :
   IDENTIFIER
 | ASSERTS
@@ -709,6 +657,55 @@ IdentifierName_WithoutNew_WithoutKeywords :
 | INFER
 | ACCESSOR
 | SATISFIES
+| USING
+| DEFER
+| SOURCE
+;
+
+IdentifierName_WithoutNew_WithoutKeywords_WithoutAs_WithoutSatisfies_WithoutOf :
+  IDENTIFIER
+| ASSERTS
+| YIELD
+| AWAIT
+| FROM
+| GET
+| LET
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| ASSERT
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| TYPE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| ACCESSOR
 | USING
 | DEFER
 | SOURCE
@@ -2535,6 +2532,7 @@ TemplateMiddleListType :
 MemberExpression :
   PrimaryExpression
 | MemberExpression LBRACK Expression_In RBRACK
+| MemberExpression lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In RBRACK
 | MemberExpression DOT IdentifierNameRef
 | MemberExpression DOT ClassPrivateRef
 | MemberExpression TemplateLiteral
@@ -2549,6 +2547,7 @@ MemberExpression :
 MemberExpression_Await :
   PrimaryExpression_Await
 | MemberExpression_Await LBRACK Expression_In_Await RBRACK
+| MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Await RBRACK
 | MemberExpression_Await DOT IdentifierNameRef
 | MemberExpression_Await DOT ClassPrivateRef
 | MemberExpression_Await TemplateLiteral_Await
@@ -2563,6 +2562,7 @@ MemberExpression_Await :
 MemberExpression_Await_NoAsync_NoLet :
   PrimaryExpression_Await_NoAsync_NoLet
 | MemberExpression_Await_NoLet LBRACK Expression_In_Await RBRACK
+| MemberExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Await RBRACK
 | MemberExpression_Await_NoLet DOT IdentifierNameRef
 | MemberExpression_Await_NoLet DOT ClassPrivateRef
 | MemberExpression_Await_NoLet TemplateLiteral_Await
@@ -2577,6 +2577,7 @@ MemberExpression_Await_NoAsync_NoLet :
 MemberExpression_Await_NoFuncClass :
   PrimaryExpression_Await_NoFuncClass
 | MemberExpression_Await_NoFuncClass LBRACK Expression_In_Await RBRACK
+| MemberExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Await RBRACK
 | MemberExpression_Await_NoFuncClass DOT IdentifierNameRef
 | MemberExpression_Await_NoFuncClass DOT ClassPrivateRef
 | MemberExpression_Await_NoFuncClass TemplateLiteral_Await
@@ -2591,6 +2592,7 @@ MemberExpression_Await_NoFuncClass :
 MemberExpression_Await_NoLet :
   PrimaryExpression_Await_NoLet
 | MemberExpression_Await_NoLet LBRACK Expression_In_Await RBRACK
+| MemberExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Await RBRACK
 | MemberExpression_Await_NoLet DOT IdentifierNameRef
 | MemberExpression_Await_NoLet DOT ClassPrivateRef
 | MemberExpression_Await_NoLet TemplateLiteral_Await
@@ -2605,6 +2607,7 @@ MemberExpression_Await_NoLet :
 MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass :
   PrimaryExpression_Await_NoLet_NoObjLiteral_NoFuncClass
 | MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In_Await RBRACK
+| MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Await RBRACK
 | MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral_Await
@@ -2619,6 +2622,7 @@ MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass :
 MemberExpression_Await_NoObjLiteral :
   PrimaryExpression_Await_NoObjLiteral
 | MemberExpression_Await_NoObjLiteral LBRACK Expression_In_Await RBRACK
+| MemberExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Await RBRACK
 | MemberExpression_Await_NoObjLiteral DOT IdentifierNameRef
 | MemberExpression_Await_NoObjLiteral DOT ClassPrivateRef
 | MemberExpression_Await_NoObjLiteral TemplateLiteral_Await
@@ -2652,6 +2656,7 @@ MemberExpression_Await_StartWithLet_NoLetOnly :
 MemberExpression_NoAsync_NoLet :
   PrimaryExpression_NoAsync_NoLet
 | MemberExpression_NoLet LBRACK Expression_In RBRACK
+| MemberExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In RBRACK
 | MemberExpression_NoLet DOT IdentifierNameRef
 | MemberExpression_NoLet DOT ClassPrivateRef
 | MemberExpression_NoLet TemplateLiteral
@@ -2666,6 +2671,7 @@ MemberExpression_NoAsync_NoLet :
 MemberExpression_NoFuncClass :
   PrimaryExpression_NoFuncClass
 | MemberExpression_NoFuncClass LBRACK Expression_In RBRACK
+| MemberExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In RBRACK
 | MemberExpression_NoFuncClass DOT IdentifierNameRef
 | MemberExpression_NoFuncClass DOT ClassPrivateRef
 | MemberExpression_NoFuncClass TemplateLiteral
@@ -2680,6 +2686,7 @@ MemberExpression_NoFuncClass :
 MemberExpression_NoLet :
   PrimaryExpression_NoLet
 | MemberExpression_NoLet LBRACK Expression_In RBRACK
+| MemberExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In RBRACK
 | MemberExpression_NoLet DOT IdentifierNameRef
 | MemberExpression_NoLet DOT ClassPrivateRef
 | MemberExpression_NoLet TemplateLiteral
@@ -2694,6 +2701,7 @@ MemberExpression_NoLet :
 MemberExpression_NoLet_NoObjLiteral_NoFuncClass :
   PrimaryExpression_NoLet_NoObjLiteral_NoFuncClass
 | MemberExpression_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In RBRACK
+| MemberExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In RBRACK
 | MemberExpression_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | MemberExpression_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | MemberExpression_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral
@@ -2708,6 +2716,7 @@ MemberExpression_NoLet_NoObjLiteral_NoFuncClass :
 MemberExpression_NoObjLiteral :
   PrimaryExpression_NoObjLiteral
 | MemberExpression_NoObjLiteral LBRACK Expression_In RBRACK
+| MemberExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In RBRACK
 | MemberExpression_NoObjLiteral DOT IdentifierNameRef
 | MemberExpression_NoObjLiteral DOT ClassPrivateRef
 | MemberExpression_NoObjLiteral TemplateLiteral
@@ -2741,6 +2750,7 @@ MemberExpression_StartWithLet_NoLetOnly :
 MemberExpression_Yield :
   PrimaryExpression_Yield
 | MemberExpression_Yield LBRACK Expression_In_Yield RBRACK
+| MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield RBRACK
 | MemberExpression_Yield DOT IdentifierNameRef
 | MemberExpression_Yield DOT ClassPrivateRef
 | MemberExpression_Yield TemplateLiteral_Yield
@@ -2755,6 +2765,7 @@ MemberExpression_Yield :
 MemberExpression_Yield_Await :
   PrimaryExpression_Yield_Await
 | MemberExpression_Yield_Await LBRACK Expression_In_Yield_Await RBRACK
+| MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield_Await RBRACK
 | MemberExpression_Yield_Await DOT IdentifierNameRef
 | MemberExpression_Yield_Await DOT ClassPrivateRef
 | MemberExpression_Yield_Await TemplateLiteral_Yield_Await
@@ -2769,6 +2780,7 @@ MemberExpression_Yield_Await :
 MemberExpression_Yield_Await_NoAsync_NoLet :
   PrimaryExpression_Yield_Await_NoAsync_NoLet
 | MemberExpression_Yield_Await_NoLet LBRACK Expression_In_Yield_Await RBRACK
+| MemberExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield_Await RBRACK
 | MemberExpression_Yield_Await_NoLet DOT IdentifierNameRef
 | MemberExpression_Yield_Await_NoLet DOT ClassPrivateRef
 | MemberExpression_Yield_Await_NoLet TemplateLiteral_Yield_Await
@@ -2783,6 +2795,7 @@ MemberExpression_Yield_Await_NoAsync_NoLet :
 MemberExpression_Yield_Await_NoLet :
   PrimaryExpression_Yield_Await_NoLet
 | MemberExpression_Yield_Await_NoLet LBRACK Expression_In_Yield_Await RBRACK
+| MemberExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield_Await RBRACK
 | MemberExpression_Yield_Await_NoLet DOT IdentifierNameRef
 | MemberExpression_Yield_Await_NoLet DOT ClassPrivateRef
 | MemberExpression_Yield_Await_NoLet TemplateLiteral_Yield_Await
@@ -2797,6 +2810,7 @@ MemberExpression_Yield_Await_NoLet :
 MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
   PrimaryExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass
 | MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In_Yield_Await RBRACK
+| MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield_Await RBRACK
 | MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral_Yield_Await
@@ -2830,6 +2844,7 @@ MemberExpression_Yield_Await_StartWithLet_NoLetOnly :
 MemberExpression_Yield_NoAsync_NoLet :
   PrimaryExpression_Yield_NoAsync_NoLet
 | MemberExpression_Yield_NoLet LBRACK Expression_In_Yield RBRACK
+| MemberExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield RBRACK
 | MemberExpression_Yield_NoLet DOT IdentifierNameRef
 | MemberExpression_Yield_NoLet DOT ClassPrivateRef
 | MemberExpression_Yield_NoLet TemplateLiteral_Yield
@@ -2844,6 +2859,7 @@ MemberExpression_Yield_NoAsync_NoLet :
 MemberExpression_Yield_NoLet :
   PrimaryExpression_Yield_NoLet
 | MemberExpression_Yield_NoLet LBRACK Expression_In_Yield RBRACK
+| MemberExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield RBRACK
 | MemberExpression_Yield_NoLet DOT IdentifierNameRef
 | MemberExpression_Yield_NoLet DOT ClassPrivateRef
 | MemberExpression_Yield_NoLet TemplateLiteral_Yield
@@ -2858,6 +2874,7 @@ MemberExpression_Yield_NoLet :
 MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass :
   PrimaryExpression_Yield_NoLet_NoObjLiteral_NoFuncClass
 | MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In_Yield RBRACK
+| MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments LBRACK Expression_In_Yield RBRACK
 | MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral_Yield
@@ -6181,7 +6198,7 @@ Declaration_Await :
 | InterfaceDeclaration
 | EnumDeclaration
 | ImportAliasDeclaration
-| AmbientDeclaration
+| AmbientDeclaration_Await
 ;
 
 Declaration_Yield :
@@ -6193,7 +6210,7 @@ Declaration_Yield :
 | InterfaceDeclaration
 | EnumDeclaration
 | ImportAliasDeclaration
-| AmbientDeclaration
+| AmbientDeclaration_Yield
 ;
 
 Declaration_Yield_Await :
@@ -6205,7 +6222,7 @@ Declaration_Yield_Await :
 | InterfaceDeclaration
 | EnumDeclaration
 | ImportAliasDeclaration
-| AmbientDeclaration
+| AmbientDeclaration_Yield_Await
 ;
 
 HoistableDeclaration :
@@ -8698,26 +8715,34 @@ ModuleExportName :
 
 Decorator :
   ATSIGN DecoratorMemberExpression
+| ATSIGN DecoratorMemberExpression lookahead_StartOfParametrizedCall TypeArguments
 | ATSIGN LPAREN Expression_In RPAREN
 | ATSIGN DecoratorCallExpression
+| ATSIGN DecoratorCallExpression lookahead_StartOfParametrizedCall TypeArguments
 ;
 
 Decorator_Await :
   ATSIGN DecoratorMemberExpression_Await
+| ATSIGN DecoratorMemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments
 | ATSIGN LPAREN Expression_In_Await RPAREN
 | ATSIGN DecoratorCallExpression_Await
+| ATSIGN DecoratorCallExpression_Await lookahead_StartOfParametrizedCall TypeArguments
 ;
 
 Decorator_Yield :
   ATSIGN DecoratorMemberExpression_Yield
+| ATSIGN DecoratorMemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments
 | ATSIGN LPAREN Expression_In_Yield RPAREN
 | ATSIGN DecoratorCallExpression_Yield
+| ATSIGN DecoratorCallExpression_Yield lookahead_StartOfParametrizedCall TypeArguments
 ;
 
 Decorator_Yield_Await :
   ATSIGN DecoratorMemberExpression_Yield_Await
+| ATSIGN DecoratorMemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments
 | ATSIGN LPAREN Expression_In_Yield_Await RPAREN
 | ATSIGN DecoratorCallExpression_Yield_Await
+| ATSIGN DecoratorCallExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments
 ;
 
 DecoratorMemberExpression :
@@ -8749,19 +8774,24 @@ DecoratorMemberExpression_Yield_Await :
 ;
 
 DecoratorCallExpression :
-  DecoratorMemberExpression Arguments
+  DecoratorMemberExpression Arguments ExclToken_optlist
 ;
 
 DecoratorCallExpression_Await :
-  DecoratorMemberExpression_Await Arguments_Await
+  DecoratorMemberExpression_Await Arguments_Await ExclToken_optlist
 ;
 
 DecoratorCallExpression_Yield :
-  DecoratorMemberExpression_Yield Arguments_Yield
+  DecoratorMemberExpression_Yield Arguments_Yield ExclToken_optlist
 ;
 
 DecoratorCallExpression_Yield_Await :
-  DecoratorMemberExpression_Yield_Await Arguments_Yield_Await
+  DecoratorMemberExpression_Yield_Await Arguments_Yield_Await ExclToken_optlist
+;
+
+ExclToken_optlist :
+  ExclToken_optlist ExclToken
+| %empty
 ;
 
 JSXChild_Await_optlist :
@@ -8998,6 +9028,7 @@ Type_NoQuest :
 | UnionOrIntersectionOrPrimaryType_NoQuest /*.noLineBreak*/ EXTENDS Type_NoQuest_NoConditional QUEST Type COLON Type_NoQuest
 | FunctionType_NoQuest
 | ConstructorType_NoQuest
+| AssertsType_NoQuest
 | TypePredicate_NoQuest
 ;
 
@@ -9005,6 +9036,7 @@ Type_NoQuest_NoConditional :
   UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional %prec RESOLVESHIFT
 | FunctionType_NoQuest
 | ConstructorType_NoQuest
+| AssertsType_NoQuest
 | TypePredicate_NoQuest
 ;
 
@@ -9026,13 +9058,28 @@ lookahead_StartOfIs :
 AssertsType :
   ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs THIS IS Type
 | ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs THIS
-| ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies IS Type
-| ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies
+| ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs AssertedName IS Type
+| ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs AssertedName
+;
+
+AssertsType_NoQuest :
+  ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs THIS IS Type_NoQuest
+| ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs THIS
+| ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs AssertedName_NoQuest IS Type_NoQuest
+| ASSERTS /*.afterAsserts*/ /*.noLineBreak*/ lookahead_notStartOfIs AssertedName_NoQuest
 ;
 
 // lookahead: !StartOfIs
 lookahead_notStartOfIs :
   %empty
+;
+
+AssertedName :
+  IdentifierName_WithoutNew_WithoutKeywords
+;
+
+AssertedName_NoQuest :
+  IdentifierName_WithoutNew_WithoutKeywords_WithoutAs_WithoutSatisfies_WithoutOf
 ;
 
 StartOfIs :
@@ -9314,70 +9361,70 @@ StartOfMappedType :
 ;
 
 MappedType :
-  LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type AS Type RBRACK TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK QUEST TypeAnnotationopt RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
-| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type RBRACK TypeAnnotationopt RBRACE
+  LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType PLUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType MINUS READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType READONLY LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest AS Type RBRACK TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK PLUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK MINUS QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK QUEST TypeAnnotationopt RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt SEMICOLON RBRACE
+| LBRACE /*.recoveryScope*/ lookahead_StartOfMappedType LBRACK BindingIdentifier IN Type_NoQuest RBRACK TypeAnnotationopt RBRACE
 ;
 
 // lookahead: StartOfMappedType
@@ -9627,34 +9674,34 @@ lookahead_StartOfFunctionType :
 ;
 
 Parameter :
-  Modifiers BindingIdentifier QUEST TypeAnnotation
-| Modifiers BindingIdentifier QUEST
-| Modifiers BindingIdentifier TypeAnnotation
-| Modifiers BindingIdentifier
+  Modifiers_Await BindingIdentifier QUEST TypeAnnotation
+| Modifiers_Await BindingIdentifier QUEST
+| Modifiers_Await BindingIdentifier TypeAnnotation
+| Modifiers_Await BindingIdentifier
 | BindingIdentifier QUEST TypeAnnotation
 | BindingIdentifier QUEST
 | BindingIdentifier TypeAnnotation
 | BindingIdentifier
-| Modifiers BindingPattern QUEST TypeAnnotation
-| Modifiers BindingPattern QUEST
-| Modifiers BindingPattern TypeAnnotation
-| Modifiers BindingPattern
+| Modifiers_Await BindingPattern QUEST TypeAnnotation
+| Modifiers_Await BindingPattern QUEST
+| Modifiers_Await BindingPattern TypeAnnotation
+| Modifiers_Await BindingPattern
 | BindingPattern QUEST TypeAnnotation
 | BindingPattern QUEST
 | BindingPattern TypeAnnotation
 | BindingPattern
-| Modifiers BindingIdentifier TypeAnnotation Initializer_In
-| Modifiers BindingIdentifier Initializer_In
+| Modifiers_Await BindingIdentifier TypeAnnotation Initializer_In
+| Modifiers_Await BindingIdentifier Initializer_In
 | BindingIdentifier TypeAnnotation Initializer_In
 | BindingIdentifier Initializer_In
-| Modifiers BindingPattern TypeAnnotation Initializer_In
-| Modifiers BindingPattern Initializer_In
+| Modifiers_Await BindingPattern TypeAnnotation Initializer_In
+| Modifiers_Await BindingPattern Initializer_In
 | BindingPattern TypeAnnotation Initializer_In
 | BindingPattern Initializer_In
-| Modifiers DOTDOTDOT BindingIdentifier TypeAnnotation
-| Modifiers DOTDOTDOT BindingIdentifier
-| Modifiers DOTDOTDOT BindingPattern TypeAnnotation
-| Modifiers DOTDOTDOT BindingPattern
+| Modifiers_Await DOTDOTDOT BindingIdentifier TypeAnnotation
+| Modifiers_Await DOTDOTDOT BindingIdentifier
+| Modifiers_Await DOTDOTDOT BindingPattern TypeAnnotation
+| Modifiers_Await DOTDOTDOT BindingPattern
 | DOTDOTDOT BindingIdentifier TypeAnnotation
 | DOTDOTDOT BindingIdentifier
 | DOTDOTDOT BindingPattern TypeAnnotation
@@ -9701,34 +9748,34 @@ Parameter_Await :
 ;
 
 Parameter_WithoutThis :
-  Modifiers BindingIdentifier QUEST TypeAnnotation
-| Modifiers BindingIdentifier QUEST
-| Modifiers BindingIdentifier TypeAnnotation
-| Modifiers BindingIdentifier
+  Modifiers_Await BindingIdentifier QUEST TypeAnnotation
+| Modifiers_Await BindingIdentifier QUEST
+| Modifiers_Await BindingIdentifier TypeAnnotation
+| Modifiers_Await BindingIdentifier
 | BindingIdentifier QUEST TypeAnnotation
 | BindingIdentifier QUEST
 | BindingIdentifier TypeAnnotation
 | BindingIdentifier
-| Modifiers BindingPattern QUEST TypeAnnotation
-| Modifiers BindingPattern QUEST
-| Modifiers BindingPattern TypeAnnotation
-| Modifiers BindingPattern
+| Modifiers_Await BindingPattern QUEST TypeAnnotation
+| Modifiers_Await BindingPattern QUEST
+| Modifiers_Await BindingPattern TypeAnnotation
+| Modifiers_Await BindingPattern
 | BindingPattern QUEST TypeAnnotation
 | BindingPattern QUEST
 | BindingPattern TypeAnnotation
 | BindingPattern
-| Modifiers BindingIdentifier TypeAnnotation Initializer_In
-| Modifiers BindingIdentifier Initializer_In
+| Modifiers_Await BindingIdentifier TypeAnnotation Initializer_In
+| Modifiers_Await BindingIdentifier Initializer_In
 | BindingIdentifier TypeAnnotation Initializer_In
 | BindingIdentifier Initializer_In
-| Modifiers BindingPattern TypeAnnotation Initializer_In
-| Modifiers BindingPattern Initializer_In
+| Modifiers_Await BindingPattern TypeAnnotation Initializer_In
+| Modifiers_Await BindingPattern Initializer_In
 | BindingPattern TypeAnnotation Initializer_In
 | BindingPattern Initializer_In
-| Modifiers DOTDOTDOT BindingIdentifier TypeAnnotation
-| Modifiers DOTDOTDOT BindingIdentifier
-| Modifiers DOTDOTDOT BindingPattern TypeAnnotation
-| Modifiers DOTDOTDOT BindingPattern
+| Modifiers_Await DOTDOTDOT BindingIdentifier TypeAnnotation
+| Modifiers_Await DOTDOTDOT BindingIdentifier
+| Modifiers_Await DOTDOTDOT BindingPattern TypeAnnotation
+| Modifiers_Await DOTDOTDOT BindingPattern
 | DOTDOTDOT BindingIdentifier TypeAnnotation
 | DOTDOTDOT BindingIdentifier
 | DOTDOTDOT BindingPattern TypeAnnotation
@@ -9737,34 +9784,34 @@ Parameter_WithoutThis :
 ;
 
 Parameter_Yield :
-  Modifiers_Yield BindingIdentifier QUEST TypeAnnotation
-| Modifiers_Yield BindingIdentifier QUEST
-| Modifiers_Yield BindingIdentifier TypeAnnotation
-| Modifiers_Yield BindingIdentifier
+  Modifiers_Yield_Await BindingIdentifier QUEST TypeAnnotation
+| Modifiers_Yield_Await BindingIdentifier QUEST
+| Modifiers_Yield_Await BindingIdentifier TypeAnnotation
+| Modifiers_Yield_Await BindingIdentifier
 | BindingIdentifier QUEST TypeAnnotation
 | BindingIdentifier QUEST
 | BindingIdentifier TypeAnnotation
 | BindingIdentifier
-| Modifiers_Yield BindingPattern_Yield QUEST TypeAnnotation
-| Modifiers_Yield BindingPattern_Yield QUEST
-| Modifiers_Yield BindingPattern_Yield TypeAnnotation
-| Modifiers_Yield BindingPattern_Yield
+| Modifiers_Yield_Await BindingPattern_Yield QUEST TypeAnnotation
+| Modifiers_Yield_Await BindingPattern_Yield QUEST
+| Modifiers_Yield_Await BindingPattern_Yield TypeAnnotation
+| Modifiers_Yield_Await BindingPattern_Yield
 | BindingPattern_Yield QUEST TypeAnnotation
 | BindingPattern_Yield QUEST
 | BindingPattern_Yield TypeAnnotation
 | BindingPattern_Yield
-| Modifiers_Yield BindingIdentifier TypeAnnotation Initializer_In_Yield
-| Modifiers_Yield BindingIdentifier Initializer_In_Yield
+| Modifiers_Yield_Await BindingIdentifier TypeAnnotation Initializer_In_Yield
+| Modifiers_Yield_Await BindingIdentifier Initializer_In_Yield
 | BindingIdentifier TypeAnnotation Initializer_In_Yield
 | BindingIdentifier Initializer_In_Yield
-| Modifiers_Yield BindingPattern_Yield TypeAnnotation Initializer_In_Yield
-| Modifiers_Yield BindingPattern_Yield Initializer_In_Yield
+| Modifiers_Yield_Await BindingPattern_Yield TypeAnnotation Initializer_In_Yield
+| Modifiers_Yield_Await BindingPattern_Yield Initializer_In_Yield
 | BindingPattern_Yield TypeAnnotation Initializer_In_Yield
 | BindingPattern_Yield Initializer_In_Yield
-| Modifiers_Yield DOTDOTDOT BindingIdentifier TypeAnnotation
-| Modifiers_Yield DOTDOTDOT BindingIdentifier
-| Modifiers_Yield DOTDOTDOT BindingPattern_Yield TypeAnnotation
-| Modifiers_Yield DOTDOTDOT BindingPattern_Yield
+| Modifiers_Yield_Await DOTDOTDOT BindingIdentifier TypeAnnotation
+| Modifiers_Yield_Await DOTDOTDOT BindingIdentifier
+| Modifiers_Yield_Await DOTDOTDOT BindingPattern_Yield TypeAnnotation
+| Modifiers_Yield_Await DOTDOTDOT BindingPattern_Yield
 | DOTDOTDOT BindingIdentifier TypeAnnotation
 | DOTDOTDOT BindingIdentifier
 | DOTDOTDOT BindingPattern_Yield TypeAnnotation
@@ -9942,6 +9989,46 @@ EntityName :
 AmbientDeclaration :
   DECLARE /*.afterModifier*/ AmbientVariableDeclaration
 | DECLARE /*.afterModifier*/ AmbientFunctionDeclaration
+| Modifiers DECLARE /*.afterModifier*/ AmbientClassDeclaration
+| DECLARE /*.afterModifier*/ AmbientClassDeclaration
+| DECLARE /*.afterModifier*/ AmbientInterfaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientEnumDeclaration
+| DECLARE /*.afterModifier*/ AmbientNamespaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientModuleDeclaration
+| DECLARE /*.afterModifier*/ AmbientGlobalDeclaration
+| DECLARE /*.afterModifier*/ TypeAliasDeclaration
+;
+
+AmbientDeclaration_Await :
+  DECLARE /*.afterModifier*/ AmbientVariableDeclaration
+| DECLARE /*.afterModifier*/ AmbientFunctionDeclaration
+| Modifiers_Await DECLARE /*.afterModifier*/ AmbientClassDeclaration
+| DECLARE /*.afterModifier*/ AmbientClassDeclaration
+| DECLARE /*.afterModifier*/ AmbientInterfaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientEnumDeclaration
+| DECLARE /*.afterModifier*/ AmbientNamespaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientModuleDeclaration
+| DECLARE /*.afterModifier*/ AmbientGlobalDeclaration
+| DECLARE /*.afterModifier*/ TypeAliasDeclaration
+;
+
+AmbientDeclaration_Yield :
+  DECLARE /*.afterModifier*/ AmbientVariableDeclaration
+| DECLARE /*.afterModifier*/ AmbientFunctionDeclaration
+| Modifiers_Yield DECLARE /*.afterModifier*/ AmbientClassDeclaration
+| DECLARE /*.afterModifier*/ AmbientClassDeclaration
+| DECLARE /*.afterModifier*/ AmbientInterfaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientEnumDeclaration
+| DECLARE /*.afterModifier*/ AmbientNamespaceDeclaration
+| DECLARE /*.afterModifier*/ AmbientModuleDeclaration
+| DECLARE /*.afterModifier*/ AmbientGlobalDeclaration
+| DECLARE /*.afterModifier*/ TypeAliasDeclaration
+;
+
+AmbientDeclaration_Yield_Await :
+  DECLARE /*.afterModifier*/ AmbientVariableDeclaration
+| DECLARE /*.afterModifier*/ AmbientFunctionDeclaration
+| Modifiers_Yield_Await DECLARE /*.afterModifier*/ AmbientClassDeclaration
 | DECLARE /*.afterModifier*/ AmbientClassDeclaration
 | DECLARE /*.afterModifier*/ AmbientInterfaceDeclaration
 | DECLARE /*.afterModifier*/ AmbientEnumDeclaration
@@ -10034,6 +10121,7 @@ AmbientNamespaceElement :
 | AmbientFunctionDeclaration
 | EXPORT AmbientClassDeclaration
 | AmbientClassDeclaration
+| Modifiers EXPORT AmbientClassDeclaration
 | EXPORT AmbientInterfaceDeclaration
 | AmbientInterfaceDeclaration
 | EXPORT AmbientEnumDeclaration
@@ -10079,6 +10167,7 @@ AmbientModuleElement :
 | AmbientFunctionDeclaration
 | EXPORT AmbientClassDeclaration
 | AmbientClassDeclaration
+| Modifiers EXPORT AmbientClassDeclaration
 | EXPORT AmbientInterfaceDeclaration
 | AmbientInterfaceDeclaration
 | EXPORT AmbientEnumDeclaration
@@ -10106,6 +10195,7 @@ AmbientModuleElement :
 | EXPORT ExportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | EXPORT ExportClause FromClause SEMICOLON
 | EXPORT DEFAULT HoistableDeclaration_Default
+| Modifiers EXPORT DEFAULT ClassDeclaration_Default
 | EXPORT DEFAULT ClassDeclaration_Default
 | EXPORT DEFAULT DefaultInterface
 | EXPORT DEFAULT AssignmentExpression_In_NoFuncClass SEMICOLON

@@ -340,6 +340,9 @@ var parseTests = []struct {
 		`x = «async
 		 (1)»; «async
 		 (1)»;`,
+
+		// JSX elements are primary expressions, so the arguments can be on the next line.
+		"x = «<a/>\n(b)»; x = «<a></a>\n(b)»;",
 	}},
 	{js.Javascript, js.OptionalCallExpr, []string{
 		`«a?.()»;`,
@@ -1090,6 +1093,10 @@ var parseTests = []struct {
 
 		// The operand of await inherits the yield context of async generators.
 		`async function* f() { «await (yield "a")»; «await import(yield "a")»; «await g(yield "a")»; }`,
+
+		// Parameter decorators run outside of the function.
+		`class C { constructor(@d(«await a») x, @(«await b») private y) {} set z(@d(«await c») v) {} }`,
+		`async function f() { class C { m(@d(«await a») ...x) {} } }`,
 	}},
 	{js.Javascript, js.Class, []string{
 		`«class A {}»`,
@@ -1237,6 +1244,7 @@ var parseTests = []struct {
 		`«export * from "aa/bb"»`,
 		`«export * as ns from "foo";»`,      // TS
 		`«export type * as ns from "foo";»`, // TS
+		"«export type\n* from 'foo';» «export type\n{ a };»",
 		`«export * as default from "foo";» «export * as "a b" from "foo";» «export * as class from "foo";»`,
 		`«export {} from "aa/bb"»`,
 		`«export type {} from "aa/bb"»`, // TS
@@ -1592,6 +1600,16 @@ var parseTests = []struct {
 	}},
 
 	// Typescript
+	{js.Typescript, js.DecoratorExpr, []string{
+		// Type arguments can end a decorator before a line break, or before an asterisk.
+		"«@a<T>»\nclass A { «@b.c<T, U>»\nx = 1; «@d!<T>»\n[y]; «@e<T>»\n«@f<T>» *g() {} m(«@h<T>»\nz) {} }",
+		"«@a<T>»\nexport class A {} x = «@b<T>»\nclass {}; class B { «@c<T>»\n'd'; «@e<T>»\nstatic f() {} }",
+	}},
+	{js.Typescript, js.DecoratorCall, []string{
+		// A call can be followed by non-null assertions and type arguments.
+		"«@a()!» class A { «@b.c<T>()!» x = 1; «@d!()!!» [y]; «@e()!»\n«@f()!» *g() {} m(«@h()!» z) {} }",
+		"«@a()<T>»\nclass A { «@b.c()<T, U>»\nx = 1; «@d()!<T>»\n[y]; «@e()<T>» *g() {} }",
+	}},
 	{js.Typescript, js.MultiplicativeExpr, []string{
 		`var a = Math.floor(«length/2» as foo);`,
 		`var a = Math.floor(««length/2» as (foo) / factor»);`,
@@ -1741,6 +1759,10 @@ var parseTests = []struct {
 		`var x: «asserts»;`,
 		`function f(foo: «bar») {}`,
 		`function f(foo: «bar»): «asserts» {}`,
+		"let x: «asserts»\n = 1;",
+		// An operator after a type named asserts is not the parameter of a predicate.
+		`x = y as «asserts» as «T»; x = y as «asserts» satisfies «T»; x = y as «asserts» in z;`,
+		`for (x as «asserts» of y) ; let m: { [K in «asserts» as «T»]: 1 };`,
 		`interface I<T> {
 	     [foo: «Bar»]: «T»;
 	   }`,
@@ -1824,6 +1846,11 @@ var parseTests = []struct {
 		`const g = «new Foo<string>»`,
 		`const g = «new Foo<string>»
 		 const h = 1`,
+		// '[' on the next line does not end the operand.
+		"«new A<T>\n[0]»; «new A.b<T>\n[0]!(1)»; «new «new A<T>\n[0]<U>\n[1](2)»(3)»;",
+	}},
+	{js.Typescript, js.IndexAccess, []string{
+		"new «A<T>\n[0]»(1); «A<T>\n[0]» = 1; «A()<T>\n[0]»;",
 	}},
 	{js.Typescript, js.TsInstantiationExpr, []string{
 		// Type arguments without a call instantiate a generic function.
@@ -1887,6 +1914,8 @@ var parseTests = []struct {
 		// Unlike standalone "interface\nI {}", tsc parses export default interface across a line break.
 		`«export default interface
 		 I {}»`,
+		// Decorators can come before export in ambient modules as well.
+		`declare module "m" { «@d export default class A {}» «@d @e() export default abstract class {}» }`,
 	}},
 	{js.Typescript, js.TsTypeParameter, []string{
 		`function foo<«T», «Q extends T»>() {}`,
@@ -2246,6 +2275,11 @@ var parseTests = []struct {
 		`«declare class A {}»`,
 		`«declare class A {  [a:number]:string; private static a; private static foo<T>() : string; }»`,
 		`declare namespace foo { «export class A {}» }`,
+		// Decorators come before declare, and before or after export.
+		"«@d\ndeclare class A {}» «@d @e() declare abstract class B {}» export «@d declare class C {}»",
+		`{ «@d declare class A {}» } namespace foo { «@d declare class B {}» export «@d declare class C {}» }`,
+		`declare namespace foo { «@d export class A {}» «@d @e() export abstract class B {}» «export @d class C {}» }`,
+		`declare module "foo" { «@d export class A {}» «@d @e() export abstract class B {}» «export @d class C {}» }`,
 	}},
 	{js.Typescript, js.TsAmbientInterface, []string{
 		`«declare interface A {}»`,
@@ -2361,6 +2395,11 @@ var parseTests = []struct {
 		 declare function assert(value: unknown): «asserts this»;
 		 declare function assertIsArrayOfStrings(obj: unknown): «asserts obj is string[]»;
 		 declare function assertNonNull<T>(obj: T): «asserts obj is NonNullable<T>»;`,
+		// A '?' after the predicate can belong to a conditional type or expression.
+		`type A<F> = F extends (x: any) => «asserts x is infer U» ? U : never;`,
+		`type A<F> = F extends () => «asserts this» ? 1 : 2; y = f as (x: any) => «asserts x» ? 1 : 2;`,
+		`y = f as (x: any) => «asserts x» as T; y = f satisfies () => «asserts this is T»;`,
+		`function f(as): «asserts as» {} let g: (satisfies: T) => «asserts satisfies is U», h: (of) => «asserts of»;`,
 	}},
 	{js.Typescript, js.TsThisParameter, []string{
 		`function f(«this: void») {} /* 2.0 Specifying the type of this for functions */`,
@@ -2495,6 +2534,12 @@ var parseTests = []struct {
 		`const f = «<const T,>(x: T) => x»;`,
 		`const f = «<const T extends string>(x: T) => x»;`,
 		`const f = «<type,>(x: type) => x»;`,
+	}},
+	{js.TypescriptJsx, js.InsertedSemicolon, []string{
+		// A call, an index or a template after an element does not start on the next line.
+		"x = <a/>«»\n(b as any).c = <A<T>></A>«»\n[d, e] = f; x = <></>«»\n`t`; x = <a/>«»\n`${y}`;",
+		"x = <a>{<b/>}</a>«» // comment\n(c) => 1; x = y ? <a/> : <b/>«»\n(c); class C { x = -<a/>«»\n[b]; }",
+		"/*no expectations*/ x = <a/>\n+ b; x = (<a/>)\n(b); x = <a b=<c/>\n/>; x = <a/>\n.b;",
 	}},
 	{js.TypescriptJsx, js.JSXFragment, []string{
 		`var a = «<>ABC</>»;`,
@@ -2653,6 +2698,8 @@ var parseTests = []struct {
 		"«declare module \"m\" { export interface§»\n«I {}» «}»",
 		// So does the parameter of an asserts type predicate.
 		"function f(x): asserts\n«x §{}»",
+		// That parameter is not a reserved word.
+		`«let a: (x: T) => asserts §new;»`,
 		// The '?' of an optional tuple element follows its type on the same line.
 		"«let a: [T§»\n«?];»",
 		// The same goes for the '!' of a definite assignment.

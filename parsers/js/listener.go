@@ -55,8 +55,8 @@ const (
 	Const
 	ContinueStmt // LabelIdent?
 	DebuggerStmt
-	DecoratorCall    // (ReferenceIdent)* (TsExclToken)* Arguments
-	DecoratorExpr    // Parenthesized? (ReferenceIdent)* (TsExclToken)*
+	DecoratorCall    // (ReferenceIdent)* (TsExclToken)* Arguments TsTypeArguments?
+	DecoratorExpr    // Parenthesized? (ReferenceIdent)* (TsExclToken)* TsTypeArguments?
 	Default          // (StmtListItem)*
 	DefaultParameter // (Modifier)* BindingPattern? NameIdent? TsOptional? TsTypeAnnotation? Initializer?
 	DoWhileStmt      // Stmt Expr

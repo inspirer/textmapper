@@ -1653,6 +1653,11 @@ func (n DecoratorCall) Arguments() Arguments {
 	return Arguments{child}
 }
 
+func (n DecoratorCall) TsTypeArguments() (TsTypeArguments, bool) {
+	child := n.Child(selector.TsTypeArguments)
+	return TsTypeArguments{child}, child.IsValid()
+}
+
 type DecoratorExpr struct {
 	*Node
 }
@@ -1678,6 +1683,11 @@ func (n DecoratorExpr) TsExclToken() []TsExclToken {
 		ret = append(ret, TsExclToken{node})
 	}
 	return ret
+}
+
+func (n DecoratorExpr) TsTypeArguments() (TsTypeArguments, bool) {
+	child := n.Child(selector.TsTypeArguments)
+	return TsTypeArguments{child}, child.IsValid()
 }
 
 type Default struct {

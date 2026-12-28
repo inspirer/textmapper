@@ -231,11 +231,11 @@ restart:
 			// is an expression statement followed by a class, and so does a decorator. Inside
 			// class/interface bodies (where '.' cannot continue an expression),
 			// computed/private/numeric/generator members and in/instanceof names also end the
-			// modifier.
+			// modifier (type is none: "export type\n* from 'm'" is one statement).
 			if afterModifierStates[int(stack[len(stack)-1].state)] {
 				if (startsName(tok) || tok == token.STRINGLITERAL || tok == token.ATSIGN) && !s.forOfTarget(tok, stack, endState) {
 					restricted = true
-				} else if startsMemberName(tok) || tok == token.IN || tok == token.INSTANCEOF {
+				} else if lastToken != token.TYPE && (startsMemberName(tok) || tok == token.IN || tok == token.INSTANCEOF) {
 					_, canExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DOT), endState)
 					restricted = !canExpr
 				}
@@ -253,7 +253,14 @@ restart:
 			}
 		case token.ASSERTS:
 			// "asserts\nx" is a type named asserts followed by x.
-			restricted = startsName(tok) && stack[len(stack)-1].state == afterAssertsState
+			restricted = startsName(tok) && afterAssertsStates[int(stack[len(stack)-1].state)] && !s.forOfTarget(tok, stack, endState)
+		case token.GT:
+			// In TypeScript, JSX elements are unary expressions: "x = <a/>\n(b)" is two statements.
+			// (The lexer expects an operator after an element, and an operand after any other '>'.)
+			switch tok {
+			case token.LPAREN, token.LBRACK, token.NOSUBSTITUTIONTEMPLATE, token.TEMPLATEHEAD:
+				restricted = s.lexer.Dialect == TypescriptJsx && lexState <= StateTemplateExprDiv && lexState&1 == 1
+			}
 		case token.STRINGLITERAL:
 			// Assert clauses should appear on the same line.
 			restricted = tok == token.ASSERT && noLineBreakStates[int(stack[len(stack)-1].state)]
