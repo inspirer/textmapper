@@ -173,6 +173,7 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.Parenthesized, []string{
 		`c = «(1+2)»;`,
+		`x = a ? «(b)» : c => d; switch (x) { case «(y)»: z => 1; }`,
 	}},
 	{js.Javascript, js.Literal, []string{
 		`c = «1» | a[«2»] | «true» | «false» | «1e4»;`,
@@ -489,6 +490,10 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.ConditionalExpr, []string{
 		`(«a ? b : c»)`,
+
+		// In the true branch, a parenthesized expression followed by the colon wins over an arrow
+		// function with a return type, unless that arrow function is followed by a colon.
+		`x = «a ? (b) : c => d»; y = «a ? (b, c) : d => e»; switch (x) { case (y): z => 1; }`,
 		`(«a ? «b1 ? b : c» : «b2 ? b : c»»)`,
 		`(«false ? «true ? 1 : 2» : 3») == 3;`,
 		`«a.b==4 ? (a) : a.b=6»`,
@@ -838,14 +843,64 @@ var parseTests = []struct {
 		`function q(«[id]», «{name: name}») {}`,
 	}},
 	{js.Javascript, js.ArrowFunc, []string{
+		// In JavaScript, a parenthesized expression is followed by the colon of a case or of a
+		// conditional also after a comma and after yield.
+		`switch (q) { case x, (a): «b => c» } switch (q) { case x, async (a): «b => c» }`,
+		`function* g() { a ? yield (b) : «c => d»; a ? yield* (b) : «c => d» }`,
+		`function* g() { switch (q) { case yield (a): «b => c» } }`,
+		// JavaScript has no return types, so the colon after the parameters always belongs to an
+		// enclosing conditional or case, even when another colon follows the arrow function.
+		// (Elsewhere, no valid JavaScript has such a colon, and the return type is accepted.)
+		`x = «(a): b => c»; f(«(a): b => c»); a ? [«(b): c => d»] : e;`,
+		`x = a ? b ? (c) : «d => e» : f; x = a ? b ? async (c) : «d => e» : f;`,
+		// Colons inside the parameters are part of them.
+		`x = a ? «({ b: c }) => d» : e; x = a ? «(b = c ? d : e) => f» : g;`,
+		// The rule applies after any assignment operator.
+		`a ? x -= (b) : «c => d»; a ? x *= (b) : «c => d»; a ? x /= (b) : «c => d»;`,
+		`a ? x %= (b) : «c => d»; a ? x **= (b) : «c => d»; a ? x <<= (b) : «c => d»;`,
+		`a ? x >>= (b) : «c => d»; a ? x >>>= (b) : «c => d»; a ? x &= (b) : «c => d»;`,
+		`a ? x |= (b) : «c => d»; a ? x ^= (b) : «c => d»; a ? x &&= (b) : «c => d»;`,
+		`a ? x ||= (b) : «c => d»; a ? x ??= (b) : «c => d»;`,
+		`x = a ? b ? «(c) => (d)» : «e => f» : g; x = a ? b ? c = (d) : «e => f» : g;`,
+		`switch (q) { case a ? (b) : «c => d»: case a ? «(b) => ({ c })» : «d => «({ e }) => f»»: }`,
 		// No arrow function can start after an operator, so this async is a function, whatever
 		// follows its arguments.
 		"x = a ? !async\n(b) : «c => d»; x = a ? new async\n(b) : «c => d»;",
 		"x = a ? b ** async\n(c) : «d => e»; switch (x) { case -async\n(b): «c => d» }",
 	}},
 	{js.Typescript, js.ArrowFunc, []string{
-		"x = a ? !async\n(b) : «c => d»; x = a ? b || async\n<T>(c) : «d => e»;",
+		// A conditional inside the parameters does not change the rule for the arrow function.
+		`q ? (x = a ? b : c) : «T => y»; q ? ({[a ? b : c]: d}) : «T => y»;`,
+		`q ? (x = function() { switch (a) { case b: } }) : «T => y»;`,
 		`(«a => a + 1»)(1);`,
+		// An arrow function with a return type in the true branch of a conditional is followed by
+		// the colon of the conditional.
+		`x = a ? «(b): string => b» : null; y = a ? «(b: number): void => c()» : «d => e»;`,
+		`x = a ? «<T>(b): T => b» : null; y = a ? «<T>(b: T) => b» : c;`,
+		`x = a ? (b) : «c => d»; y = a ? «() => b» : c; z = a ? «(b) => c» : d;`,
+		// The same applies where an expression in the true branch ends: in its false branch,
+		// assigned value, and the body of an arrow function.
+		`x = c ? «y => ({ y })» : «z => ({ z })»; x = a ? «b => (c)» : «d => e»;`,
+		`x = a ? «(b) => (c)»: «d => e»; x = a ? «x => «(y): T => z»» : w;`,
+		`x = a ? b ? c : (d) : «e => f»; x = a ? y = (b) : «c => d»; x = a ? x += (b) : «c => d»;`,
+		`x = a ? «(b): c => (d)» : «e => f»; x = a ? (b) : «c => d ? «(e) : f => g» : h»;`,
+		`x = a ? «(b): T => «(c): d => e»» : f; x = a ? «(b): T => (c)» : «d => e»;`,
+		`x = a ? «(b): T => x = «(c): d => e»» : f;`,
+		// The arrow function after the colon needs no colon after itself, although it did in the
+		// lookahead that took (b): c => for an arrow function with a return type.
+		`x = a ? (b) : «c => «(d: number): e => f»»; x = a ? (b) : «c => «<T>(d?: T): e => f»»;`,
+		`x = a ? (b) : «c => d = «(e: T): f => g»»; x = a ? b = (c) : «d => «(...e): f => g»»;`,
+		`f(a ? (b) : «c => «(): d => e»», g); x = [a ? b ? (c) : d : «e => «(f?: T): g => h»»];`,
+		`x = a ? «(b) : c => d = (e)»: «f => g»; x = a ? «<T>(b): c => «(d): e => f»» : g;`,
+		`function* g() { a ? yield (b) : «c => «(d: number): e => f»»; }`,
+		`switch (x) { case (a): «b => «(d: number): e => f»»; }`,
+		"x = a ? !async\n(b) : «c => d»; x = a ? b || async\n<T>(c) : «d => e»;",
+		// Elsewhere, including the true branch of a typed arrow function that is followed by a
+		// colon, an arrow function can have a return type.
+		`x = a ? («(b): c => d») : e; x = a ? f(«(b): c => d») : e; x = a ? [«(b): c => d»] : e;`,
+		"x = a ? `${«(b): c => d»}` : e; x = a ? { k: «(b): c => d» } : e;",
+		`x = a ? «(p = «(b): c => d») => p» : e; x = a ? «(b: number) => «(c): d => e»» : f;`,
+		`function* g() { x = a ? yield «(b): c => d» : e }`,
 		`(«(a,b) => { return a*b; }»)(1);`,
 		`const a = «<T extends object = {}>(opts: Foo<T>) => {}»;`,
 		`(«(a:A<B<C<D>>>,b) => { return a*b; }»)((a<b>c>>d));`,
@@ -964,6 +1019,16 @@ var parseTests = []struct {
 		 `,
 		`var f = «async v => await + 1»
 		 await + 1`,
+	}},
+	{js.Typescript, js.AsyncArrowFunc, []string{
+		`q ? «async (x = a ? b : c) : T => y» : z;`,
+		// In the true branch of a conditional expression, a typed async arrow function is followed
+		// by the colon of the conditional (and its body can await).
+		`x = a ? async (b) : c => d; x = a ? «async (b): c => d» : e; x = a ? «async b => (c)» : d => e;`,
+		`x = a ? «async (b): Promise<void> => { await c; }» : d; x = a ? «async (b): T => await c» : d;`,
+		`x = a ? b = async (c) : d => e; x = a ? b ? c : «async (d): T => { await e; }» : f;`,
+		`x = a ? (b) : «async (c) => d»;`,
+		`x = a ? (b) : c => «async (d: number): e => f»; x = a ? async (b) : c => «async <T>(d: T): e => f»;`,
 	}},
 	{js.Javascript, js.AsyncMethod, []string{
 		`class A {
@@ -1120,6 +1185,8 @@ var parseTests = []struct {
 		`class F «extends foo?.Bar» {}`,
 	}},
 	{js.Typescript, js.Extends, []string{
+		// In heritage clauses, type arguments can start on the next line.
+		"class C «extends A\n<B>» {}",
 		// Type arguments can follow any expression.
 		`class C «extends getBase()<string, number>» {} class D «extends (foo)<T>» implements I {}`,
 		`class E «extends f<T>()» {}`,
@@ -1690,6 +1757,8 @@ var parseTests = []struct {
 		`var a = «<string>b.run()»;`,
 		`var a = «<T<B>>b.run()»;`,
 		`var a = «<T<B<C>>>b.run()»;`,
+		// In the true branch of a conditional, only an arrow function followed by a colon.
+		`x = a ? «<T>(b)» : c => d;`,
 	}},
 	{js.Typescript, js.TsCastConstExpr, []string{
 		// TS 3.4 const assertions also have the angle bracket form.
@@ -2450,6 +2519,7 @@ var parseTests = []struct {
 		"var a = «<input value={`test ${index/4|0}`} disabled={foo%10 ? null : true} />»",
 		// Type arguments.
 		`const x = «<GenericComponent<Props> a={10} b="hi"/>»;`, // TS 2.9
+		`x = a ? (b): T => «<div/>» : c; r = m ? (item): ReactNode => «<Item {...item} />» : f;`,
 		// Object, mapped and template literal types in type arguments.
 		"x = «<Select<{ id: number }> a={1} />»; y = «<C<{}> />»; z = «<C<`t${A}`> />»;",
 		`x = «<C<{ [K in T]: K }>>text</C>»; y = «<C<A<<T>() => T>> />»;`,
@@ -2594,6 +2664,7 @@ var parseTests = []struct {
 		`«x = (function*() §;»«);»`,
 		`«x = (async function() §;»«);»`,
 		`«x = (async function*() §;»«);»`,
+
 		// await is a keyword at the top level of a module.
 		`«await §= 1;»`,
 
@@ -2839,26 +2910,104 @@ func BenchmarkLookahead(b *testing.B) {
 
 func noListener(t js.NodeType, offset, endoffset int) {}
 
-// TestDeeplyNestedLookaheads guards against exponential parse time in nested
-// lookaheads. This input used to take over 10s at depth 144.
+// TestDeeplyNestedLookaheads guards against exponential parse time when nested
+// lookaheads overlap and must be memoized across depth.
 func TestDeeplyNestedLookaheads(t *testing.T) {
-	const depth = 400
-	// x = (a = (a = 0) => 0) => 0;
-	input := "x = " + strings.Repeat("(a = ", depth) + "0" + strings.Repeat(") => 0", depth) + ";"
+	nest := func(depth int, before, expr, after string) string {
+		return strings.Repeat(before, depth) + expr + strings.Repeat(after, depth)
+	}
+	tests := []struct {
+		dialect js.Dialect
+		input   string
+	}{
+		// x = (a = (a = 0) => 0) => 0;
+		{js.Javascript, nest(400, "(a = ", "0", ") => 0")},
+		// The token stream starts lookaheads as well: after "async" at the end of a line, and at "<<".
+		{js.Javascript, nest(100, "async\n(a = ", "0", ")")},
+		{js.Javascript, nest(100, "(a = async\n(b = ", "0", ")) => 0")},
+		{js.Typescript, nest(100, "f<<T>() => { [", "0", "]: T }>(y)")},
+		{js.Typescript, nest(50, "f<<T>() => { [(a = ", "0", ") => 0]: T }>(y)")},
+		{js.Typescript, nest(50, "(a = async\n(b = f<<T>(x: { [", "0", "]: T }) => T>(y))) => 0")},
+		{js.Typescript, nest(450, "(a = ", nest(450, "f<<T>() => { [", "0", "]: T }>(y)"), ") => 0")},
+	}
+	for _, tc := range tests {
+		// The parser checks for cancellation periodically, so a regression fails
+		// fast instead of timing out the whole test.
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		var s js.TokenStream
+		var p js.Parser
+		p.Init(func(se js.SyntaxError) bool {
+			t.Errorf("%.40q...: unexpected syntax error: %v", tc.input, se)
+			return false
+		}, noListener)
+		s.Init("x = "+tc.input+";", noListener)
+		s.SetDialect(tc.dialect)
+		if err := p.ParseModule(ctx, &s); err != nil {
+			t.Errorf("%.40q...: ParseModule() failed: %v", tc.input, err)
+		}
+		cancel()
+	}
+}
 
-	// The parser checks for cancellation periodically, so a regression fails
-	// fast instead of timing out the whole test.
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	var s js.TokenStream
-	var p js.Parser
-	p.Init(func(se js.SyntaxError) bool {
-		t.Errorf("unexpected syntax error: %v", se)
-		return false
-	}, noListener)
-	s.Init(input, noListener)
-	if err := p.ParseModule(ctx, &s); err != nil {
-		t.Fatalf("ParseModule() failed: %v", err)
+// TestLongChains checks that long chains of conditional expressions, assignments, and arrow
+// functions parse in linear time via incremental colon-depth tracking.
+func TestLongChains(t *testing.T) {
+	const n = 100000
+	inputs := []string{
+		"r = " + strings.Repeat("a ? 0 : ", n) + "0;",
+		strings.Repeat("x = ", n) + "0;",
+		"f = " + strings.Repeat("x => ", n) + "0;",
+		"g = c ? " + strings.Repeat("x => ", n) + "0 : d;",
+	}
+	for _, input := range inputs {
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		var s js.TokenStream
+		var p js.Parser
+		p.Init(func(se js.SyntaxError) bool {
+			t.Errorf("unexpected syntax error: %v", se)
+			return false
+		}, noListener)
+		s.Init(input, noListener)
+		s.SetDialect(js.Typescript)
+		if err := p.ParseModule(ctx, &s); err != nil {
+			t.Errorf("ParseModule(%.20q...) failed: %v", input, err)
+		}
+		cancel()
+	}
+}
+
+// TestDeepColons checks that the rule for arrow functions in expressions followed by a colon holds
+// however deep they are nested in such an expression.
+func TestDeepColons(t *testing.T) {
+	const n = 1000
+	inputs := []string{
+		"a ? " + strings.Repeat("x = ", n) + "(b) : «c => d»;",
+		"a ? " + strings.Repeat("b ? c : ", n) + "(d) : «e => f»;",
+		"a ? " + strings.Repeat("b ? ", n) + "c = (d)" + strings.Repeat(" : e", n) + " : «f => g»;",
+		// Here, no colon follows the expression.
+		"a ? [" + strings.Repeat("x = ", n) + "«(b): c => d»] : e;",
+	}
+	// Neither does one here. The case before it does not matter, also when both expressions start
+	// at the same size of the parser stack.
+	for _, prefix := range []string{"", "0; "} {
+		for i := range 10 {
+			inputs = append(inputs, prefix+"switch (a) { case b: } "+strings.Repeat("(", i)+"x = «(c): d => e»"+strings.Repeat(")", i)+";")
+		}
+	}
+	for _, dialect := range []js.Dialect{js.Javascript, js.Typescript} {
+		for _, input := range inputs {
+			pt := parsertest.New(t, js.ArrowFunc.String(), input)
+			var s js.TokenStream
+			var p js.Parser
+			p.Init(js.StopOnFirstError, func(nt js.NodeType, offset, endoffset int) {
+				if nt == js.ArrowFunc {
+					pt.Consume(t, offset, endoffset)
+				}
+			})
+			s.Init(pt.Source(), noListener)
+			s.SetDialect(dialect)
+			pt.Done(t, p.ParseModule(t.Context(), &s))
+		}
 	}
 }
 

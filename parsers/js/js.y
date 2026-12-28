@@ -6,8 +6,9 @@
 %start TypeSnippet
 %start ExpressionSnippet
 %start NamespaceNameSnippet
-%start StartOfArrowFunction // no-eoi
+%start StartOfAsyncArrowFunction // no-eoi
 %start StartOfUsingBinding // no-eoi
+%start StartOfArrowFunction // no-eoi
 %start StartOfParametrizedCall // no-eoi
 %start StartOfExtendsTypeRef // no-eoi
 %start StartOfTypeImport // no-eoi
@@ -19,6 +20,7 @@
 %start StartOfTupleElementName // no-eoi
 
 %left RESOLVESHIFT
+%left CHECKCOLON
 %nonassoc LPAREN LBRACK NOSUBSTITUTIONTEMPLATE TEMPLATEHEAD
 %left OROR QUESTQUEST
 %left ANDAND
@@ -887,7 +889,7 @@ IdentifierReference :
 | YIELD
 | AWAIT
 | LET
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -939,7 +941,7 @@ IdentifierReference_Await :
 | REM IDENTIFIER
 | YIELD
 | LET
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1040,7 +1042,7 @@ IdentifierReference_Await_NoLet :
   IDENTIFIER
 | REM IDENTIFIER
 | YIELD
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1143,7 +1145,7 @@ IdentifierReference_NoLet :
 | REM IDENTIFIER
 | YIELD
 | AWAIT
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1196,7 +1198,7 @@ IdentifierReference_WithoutPredefinedTypes :
 | YIELD
 | AWAIT
 | LET
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1234,7 +1236,7 @@ IdentifierReference_Yield :
 | REM IDENTIFIER
 | AWAIT
 | LET
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1285,7 +1287,7 @@ IdentifierReference_Yield_Await :
   IDENTIFIER
 | REM IDENTIFIER
 | LET
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1384,7 +1386,7 @@ IdentifierReference_Yield_Await_NoAsync_NoLet :
 IdentifierReference_Yield_Await_NoLet :
   IDENTIFIER
 | REM IDENTIFIER
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1485,7 +1487,7 @@ IdentifierReference_Yield_NoLet :
   IDENTIFIER
 | REM IDENTIFIER
 | AWAIT
-| ASYNC lookahead_notStartOfArrowFunction
+| ASYNC lookahead_notStartOfAsyncArrowFunction
 | AS
 | ASSERT
 | ASSERTS
@@ -1532,8 +1534,8 @@ IdentifierReference_Yield_NoLet :
 | SOURCE
 ;
 
-// lookahead: !StartOfArrowFunction
-lookahead_notStartOfArrowFunction :
+// lookahead: !StartOfAsyncArrowFunction
+lookahead_notStartOfAsyncArrowFunction :
   %empty
 ;
 
@@ -2172,6 +2174,11 @@ PrimaryExpression_Yield_NoLet_NoObjLiteral_NoFuncClass :
 | lookahead_notStartOfArrowFunction Parenthesized_Yield
 | lookahead_notStartOfArrowFunction JSXElement_Yield
 | lookahead_notStartOfArrowFunction JSXFragment_Yield
+;
+
+// lookahead: !StartOfArrowFunction
+lookahead_notStartOfArrowFunction :
+  %empty
 ;
 
 Parenthesized :
@@ -5531,266 +5538,266 @@ BinaryExpression_Yield_NoLet :
 
 ConditionalExpression :
   BinaryExpression
-| BinaryExpression QUEST AssignmentExpression_In COLON AssignmentExpression
+| BinaryExpression QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression
 ;
 
 ConditionalExpression_Await :
   BinaryExpression_Await
-| BinaryExpression_Await QUEST AssignmentExpression_In_Await COLON AssignmentExpression_Await
+| BinaryExpression_Await QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_Await
 ;
 
 ConditionalExpression_Await_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_Await_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_Await_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In_Await COLON AssignmentExpression_Await
+| BinaryExpression_Await_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_Await
 ;
 
 ConditionalExpression_Await_NoLet :
   BinaryExpression_Await_NoLet
-| BinaryExpression_Await_NoLet QUEST AssignmentExpression_In_Await COLON AssignmentExpression_Await
+| BinaryExpression_Await_NoLet QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_Await
 ;
 
 ConditionalExpression_Await_NoObjLiteral :
   BinaryExpression_Await_NoObjLiteral
-| BinaryExpression_Await_NoObjLiteral QUEST AssignmentExpression_In_Await COLON AssignmentExpression_Await
+| BinaryExpression_Await_NoObjLiteral QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_Await
 ;
 
 ConditionalExpression_In :
   BinaryExpression_In
-| BinaryExpression_In QUEST AssignmentExpression_In COLON AssignmentExpression_In
+| BinaryExpression_In QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression_In
 ;
 
 ConditionalExpression_In_Await :
   BinaryExpression_In_Await
-| BinaryExpression_In_Await QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
+| BinaryExpression_In_Await QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_In_Await
 ;
 
 ConditionalExpression_In_Await_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_In_Await_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_In_Await_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
+| BinaryExpression_In_Await_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_In_Await
 ;
 
 ConditionalExpression_In_Await_NoFuncClass :
   BinaryExpression_In_Await_NoFuncClass
-| BinaryExpression_In_Await_NoFuncClass QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
+| BinaryExpression_In_Await_NoFuncClass QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_In_Await
 ;
 
 ConditionalExpression_In_Await_NoLet_NoObjLiteral_NoFuncClass :
   BinaryExpression_In_Await_NoLet_NoObjLiteral_NoFuncClass
-| BinaryExpression_In_Await_NoLet_NoObjLiteral_NoFuncClass QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
+| BinaryExpression_In_Await_NoLet_NoObjLiteral_NoFuncClass QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_In_Await
 ;
 
 ConditionalExpression_In_Await_NoObjLiteral :
   BinaryExpression_In_Await_NoObjLiteral
-| BinaryExpression_In_Await_NoObjLiteral QUEST AssignmentExpression_In_Await COLON AssignmentExpression_In_Await
+| BinaryExpression_In_Await_NoObjLiteral QUEST /*.beforeColon*/ AssignmentExpression_In_Await COLON /*.falseBranch*/ AssignmentExpression_In_Await
 ;
 
 ConditionalExpression_In_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_In_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_In_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In COLON AssignmentExpression_In
+| BinaryExpression_In_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression_In
 ;
 
 ConditionalExpression_In_NoFuncClass :
   BinaryExpression_In_NoFuncClass
-| BinaryExpression_In_NoFuncClass QUEST AssignmentExpression_In COLON AssignmentExpression_In
+| BinaryExpression_In_NoFuncClass QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression_In
 ;
 
 ConditionalExpression_In_NoLet_NoObjLiteral_NoFuncClass :
   BinaryExpression_In_NoLet_NoObjLiteral_NoFuncClass
-| BinaryExpression_In_NoLet_NoObjLiteral_NoFuncClass QUEST AssignmentExpression_In COLON AssignmentExpression_In
+| BinaryExpression_In_NoLet_NoObjLiteral_NoFuncClass QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression_In
 ;
 
 ConditionalExpression_In_NoObjLiteral :
   BinaryExpression_In_NoObjLiteral
-| BinaryExpression_In_NoObjLiteral QUEST AssignmentExpression_In COLON AssignmentExpression_In
+| BinaryExpression_In_NoObjLiteral QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression_In
 ;
 
 ConditionalExpression_In_Yield :
   BinaryExpression_In_Yield
-| BinaryExpression_In_Yield QUEST AssignmentExpression_In_Yield COLON AssignmentExpression_In_Yield
+| BinaryExpression_In_Yield QUEST /*.beforeColon*/ AssignmentExpression_In_Yield COLON /*.falseBranch*/ AssignmentExpression_In_Yield
 ;
 
 ConditionalExpression_In_Yield_Await :
   BinaryExpression_In_Yield_Await
-| BinaryExpression_In_Yield_Await QUEST AssignmentExpression_In_Yield_Await COLON AssignmentExpression_In_Yield_Await
+| BinaryExpression_In_Yield_Await QUEST /*.beforeColon*/ AssignmentExpression_In_Yield_Await COLON /*.falseBranch*/ AssignmentExpression_In_Yield_Await
 ;
 
 ConditionalExpression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In_Yield_Await COLON AssignmentExpression_In_Yield_Await
+| BinaryExpression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In_Yield_Await COLON /*.falseBranch*/ AssignmentExpression_In_Yield_Await
 ;
 
 ConditionalExpression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
   BinaryExpression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass
-| BinaryExpression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass QUEST AssignmentExpression_In_Yield_Await COLON AssignmentExpression_In_Yield_Await
+| BinaryExpression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass QUEST /*.beforeColon*/ AssignmentExpression_In_Yield_Await COLON /*.falseBranch*/ AssignmentExpression_In_Yield_Await
 ;
 
 ConditionalExpression_In_Yield_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_In_Yield_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_In_Yield_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In_Yield COLON AssignmentExpression_In_Yield
+| BinaryExpression_In_Yield_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In_Yield COLON /*.falseBranch*/ AssignmentExpression_In_Yield
 ;
 
 ConditionalExpression_In_Yield_NoLet_NoObjLiteral_NoFuncClass :
   BinaryExpression_In_Yield_NoLet_NoObjLiteral_NoFuncClass
-| BinaryExpression_In_Yield_NoLet_NoObjLiteral_NoFuncClass QUEST AssignmentExpression_In_Yield COLON AssignmentExpression_In_Yield
+| BinaryExpression_In_Yield_NoLet_NoObjLiteral_NoFuncClass QUEST /*.beforeColon*/ AssignmentExpression_In_Yield COLON /*.falseBranch*/ AssignmentExpression_In_Yield
 ;
 
 ConditionalExpression_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In COLON AssignmentExpression
+| BinaryExpression_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression
 ;
 
 ConditionalExpression_NoLet :
   BinaryExpression_NoLet
-| BinaryExpression_NoLet QUEST AssignmentExpression_In COLON AssignmentExpression
+| BinaryExpression_NoLet QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression
 ;
 
 ConditionalExpression_NoObjLiteral :
   BinaryExpression_NoObjLiteral
-| BinaryExpression_NoObjLiteral QUEST AssignmentExpression_In COLON AssignmentExpression
+| BinaryExpression_NoObjLiteral QUEST /*.beforeColon*/ AssignmentExpression_In COLON /*.falseBranch*/ AssignmentExpression
 ;
 
 ConditionalExpression_Yield :
   BinaryExpression_Yield
-| BinaryExpression_Yield QUEST AssignmentExpression_In_Yield COLON AssignmentExpression_Yield
+| BinaryExpression_Yield QUEST /*.beforeColon*/ AssignmentExpression_In_Yield COLON /*.falseBranch*/ AssignmentExpression_Yield
 ;
 
 ConditionalExpression_Yield_Await :
   BinaryExpression_Yield_Await
-| BinaryExpression_Yield_Await QUEST AssignmentExpression_In_Yield_Await COLON AssignmentExpression_Yield_Await
+| BinaryExpression_Yield_Await QUEST /*.beforeColon*/ AssignmentExpression_In_Yield_Await COLON /*.falseBranch*/ AssignmentExpression_Yield_Await
 ;
 
 ConditionalExpression_Yield_Await_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_Yield_Await_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_Yield_Await_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In_Yield_Await COLON AssignmentExpression_Yield_Await
+| BinaryExpression_Yield_Await_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In_Yield_Await COLON /*.falseBranch*/ AssignmentExpression_Yield_Await
 ;
 
 ConditionalExpression_Yield_Await_NoLet :
   BinaryExpression_Yield_Await_NoLet
-| BinaryExpression_Yield_Await_NoLet QUEST AssignmentExpression_In_Yield_Await COLON AssignmentExpression_Yield_Await
+| BinaryExpression_Yield_Await_NoLet QUEST /*.beforeColon*/ AssignmentExpression_In_Yield_Await COLON /*.falseBranch*/ AssignmentExpression_Yield_Await
 ;
 
 ConditionalExpression_Yield_NoAs_NoSatisfies_StartWithLet :
   BinaryExpression_Yield_NoAs_NoSatisfies_StartWithLet
-| BinaryExpression_Yield_NoAs_NoSatisfies_StartWithLet QUEST AssignmentExpression_In_Yield COLON AssignmentExpression_Yield
+| BinaryExpression_Yield_NoAs_NoSatisfies_StartWithLet QUEST /*.beforeColon*/ AssignmentExpression_In_Yield COLON /*.falseBranch*/ AssignmentExpression_Yield
 ;
 
 ConditionalExpression_Yield_NoLet :
   BinaryExpression_Yield_NoLet
-| BinaryExpression_Yield_NoLet QUEST AssignmentExpression_In_Yield COLON AssignmentExpression_Yield
+| BinaryExpression_Yield_NoLet QUEST /*.beforeColon*/ AssignmentExpression_In_Yield COLON /*.falseBranch*/ AssignmentExpression_Yield
 ;
 
 AssignmentExpression :
   ConditionalExpression
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression ASSIGN AssignmentExpression
-| LeftHandSideExpression AssignmentOperator AssignmentExpression
+| LeftHandSideExpression ASSIGN /*.assignedValue*/ AssignmentExpression
+| LeftHandSideExpression AssignmentOperator /*.assignedValue*/ AssignmentExpression
 ;
 
 AssignmentExpression_Await :
   ConditionalExpression_Await
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_Await ASSIGN AssignmentExpression_Await
-| LeftHandSideExpression_Await AssignmentOperator AssignmentExpression_Await
+| LeftHandSideExpression_Await ASSIGN /*.assignedValue*/ AssignmentExpression_Await
+| LeftHandSideExpression_Await AssignmentOperator /*.assignedValue*/ AssignmentExpression_Await
 ;
 
 AssignmentExpression_Await_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_Await_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_Await_StartWithLet ASSIGN AssignmentExpression_Await
-| LeftHandSideExpression_Await_StartWithLet AssignmentOperator AssignmentExpression_Await
+| LeftHandSideExpression_Await_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression_Await
+| LeftHandSideExpression_Await_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_Await
 ;
 
 AssignmentExpression_Await_NoLet :
   ConditionalExpression_Await_NoLet
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_Await_NoLet ASSIGN AssignmentExpression_Await
-| LeftHandSideExpression_Await_NoLet AssignmentOperator AssignmentExpression_Await
+| LeftHandSideExpression_Await_NoLet ASSIGN /*.assignedValue*/ AssignmentExpression_Await
+| LeftHandSideExpression_Await_NoLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_Await
 ;
 
 AssignmentExpression_Await_NoObjLiteral :
   ConditionalExpression_Await_NoObjLiteral
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_Await_NoObjLiteral ASSIGN AssignmentExpression_Await
-| LeftHandSideExpression_Await_NoObjLiteral AssignmentOperator AssignmentExpression_Await
+| LeftHandSideExpression_Await_NoObjLiteral ASSIGN /*.assignedValue*/ AssignmentExpression_Await
+| LeftHandSideExpression_Await_NoObjLiteral AssignmentOperator /*.assignedValue*/ AssignmentExpression_Await
 ;
 
 AssignmentExpression_In :
   ConditionalExpression_In
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression ASSIGN AssignmentExpression_In
-| LeftHandSideExpression AssignmentOperator AssignmentExpression_In
+| LeftHandSideExpression ASSIGN /*.assignedValue*/ AssignmentExpression_In
+| LeftHandSideExpression AssignmentOperator /*.assignedValue*/ AssignmentExpression_In
 ;
 
 AssignmentExpression_In_Await :
   ConditionalExpression_In_Await
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Await ASSIGN AssignmentExpression_In_Await
-| LeftHandSideExpression_Await AssignmentOperator AssignmentExpression_In_Await
+| LeftHandSideExpression_Await ASSIGN /*.assignedValue*/ AssignmentExpression_In_Await
+| LeftHandSideExpression_Await AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Await
 ;
 
 AssignmentExpression_In_Await_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_In_Await_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_Await_StartWithLet ASSIGN AssignmentExpression_In_Await
-| LeftHandSideExpression_Await_StartWithLet AssignmentOperator AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Await
 ;
 
 AssignmentExpression_In_Await_NoFuncClass :
   ConditionalExpression_In_Await_NoFuncClass
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Await_NoFuncClass ASSIGN AssignmentExpression_In_Await
-| LeftHandSideExpression_Await_NoFuncClass AssignmentOperator AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_NoFuncClass ASSIGN /*.assignedValue*/ AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_NoFuncClass AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Await
 ;
 
 AssignmentExpression_In_Await_NoLet_NoObjLiteral_NoFuncClass :
   ConditionalExpression_In_Await_NoLet_NoObjLiteral_NoFuncClass
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Await_NoLet_NoObjLiteral_NoFuncClass ASSIGN AssignmentExpression_In_Await
-| LeftHandSideExpression_Await_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_NoLet_NoObjLiteral_NoFuncClass ASSIGN /*.assignedValue*/ AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Await
 ;
 
 AssignmentExpression_In_Await_NoObjLiteral :
   ConditionalExpression_In_Await_NoObjLiteral
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Await_NoObjLiteral ASSIGN AssignmentExpression_In_Await
-| LeftHandSideExpression_Await_NoObjLiteral AssignmentOperator AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_NoObjLiteral ASSIGN /*.assignedValue*/ AssignmentExpression_In_Await
+| LeftHandSideExpression_Await_NoObjLiteral AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Await
 ;
 
 AssignmentExpression_In_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_In_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_StartWithLet ASSIGN AssignmentExpression_In
-| LeftHandSideExpression_StartWithLet AssignmentOperator AssignmentExpression_In
+| LeftHandSideExpression_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression_In
+| LeftHandSideExpression_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_In
 ;
 
 AssignmentExpression_In_NoFuncClass :
   ConditionalExpression_In_NoFuncClass
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_NoFuncClass ASSIGN AssignmentExpression_In
-| LeftHandSideExpression_NoFuncClass AssignmentOperator AssignmentExpression_In
+| LeftHandSideExpression_NoFuncClass ASSIGN /*.assignedValue*/ AssignmentExpression_In
+| LeftHandSideExpression_NoFuncClass AssignmentOperator /*.assignedValue*/ AssignmentExpression_In
 ;
 
 AssignmentExpression_In_NoLet_NoObjLiteral_NoFuncClass :
   ConditionalExpression_In_NoLet_NoObjLiteral_NoFuncClass
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_NoLet_NoObjLiteral_NoFuncClass ASSIGN AssignmentExpression_In
-| LeftHandSideExpression_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator AssignmentExpression_In
+| LeftHandSideExpression_NoLet_NoObjLiteral_NoFuncClass ASSIGN /*.assignedValue*/ AssignmentExpression_In
+| LeftHandSideExpression_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator /*.assignedValue*/ AssignmentExpression_In
 ;
 
 AssignmentExpression_In_NoObjLiteral :
   ConditionalExpression_In_NoObjLiteral
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_NoObjLiteral ASSIGN AssignmentExpression_In
-| LeftHandSideExpression_NoObjLiteral AssignmentOperator AssignmentExpression_In
+| LeftHandSideExpression_NoObjLiteral ASSIGN /*.assignedValue*/ AssignmentExpression_In
+| LeftHandSideExpression_NoObjLiteral AssignmentOperator /*.assignedValue*/ AssignmentExpression_In
 ;
 
 AssignmentExpression_In_Yield :
@@ -5798,8 +5805,8 @@ AssignmentExpression_In_Yield :
 | YieldExpression_In
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Yield ASSIGN AssignmentExpression_In_Yield
-| LeftHandSideExpression_Yield AssignmentOperator AssignmentExpression_In_Yield
+| LeftHandSideExpression_Yield ASSIGN /*.assignedValue*/ AssignmentExpression_In_Yield
+| LeftHandSideExpression_Yield AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Yield
 ;
 
 AssignmentExpression_In_Yield_Await :
@@ -5807,14 +5814,14 @@ AssignmentExpression_In_Yield_Await :
 | YieldExpression_In_Await
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Yield_Await ASSIGN AssignmentExpression_In_Yield_Await
-| LeftHandSideExpression_Yield_Await AssignmentOperator AssignmentExpression_In_Yield_Await
+| LeftHandSideExpression_Yield_Await ASSIGN /*.assignedValue*/ AssignmentExpression_In_Yield_Await
+| LeftHandSideExpression_Yield_Await AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Yield_Await
 ;
 
 AssignmentExpression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_Yield_Await_StartWithLet ASSIGN AssignmentExpression_In_Yield_Await
-| LeftHandSideExpression_Yield_Await_StartWithLet AssignmentOperator AssignmentExpression_In_Yield_Await
+| LeftHandSideExpression_Yield_Await_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression_In_Yield_Await
+| LeftHandSideExpression_Yield_Await_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Yield_Await
 ;
 
 AssignmentExpression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
@@ -5822,14 +5829,14 @@ AssignmentExpression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
 | YieldExpression_In_Await
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass ASSIGN AssignmentExpression_In_Yield_Await
-| LeftHandSideExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator AssignmentExpression_In_Yield_Await
+| LeftHandSideExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass ASSIGN /*.assignedValue*/ AssignmentExpression_In_Yield_Await
+| LeftHandSideExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Yield_Await
 ;
 
 AssignmentExpression_In_Yield_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_In_Yield_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_Yield_StartWithLet ASSIGN AssignmentExpression_In_Yield
-| LeftHandSideExpression_Yield_StartWithLet AssignmentOperator AssignmentExpression_In_Yield
+| LeftHandSideExpression_Yield_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression_In_Yield
+| LeftHandSideExpression_Yield_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Yield
 ;
 
 AssignmentExpression_In_Yield_NoLet_NoObjLiteral_NoFuncClass :
@@ -5837,30 +5844,30 @@ AssignmentExpression_In_Yield_NoLet_NoObjLiteral_NoFuncClass :
 | YieldExpression_In
 | ArrowFunction_In
 | AsyncArrowFunction_In
-| LeftHandSideExpression_Yield_NoLet_NoObjLiteral_NoFuncClass ASSIGN AssignmentExpression_In_Yield
-| LeftHandSideExpression_Yield_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator AssignmentExpression_In_Yield
+| LeftHandSideExpression_Yield_NoLet_NoObjLiteral_NoFuncClass ASSIGN /*.assignedValue*/ AssignmentExpression_In_Yield
+| LeftHandSideExpression_Yield_NoLet_NoObjLiteral_NoFuncClass AssignmentOperator /*.assignedValue*/ AssignmentExpression_In_Yield
 ;
 
 AssignmentExpression_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_StartWithLet ASSIGN AssignmentExpression
-| LeftHandSideExpression_StartWithLet AssignmentOperator AssignmentExpression
+| LeftHandSideExpression_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression
+| LeftHandSideExpression_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression
 ;
 
 AssignmentExpression_NoLet :
   ConditionalExpression_NoLet
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_NoLet ASSIGN AssignmentExpression
-| LeftHandSideExpression_NoLet AssignmentOperator AssignmentExpression
+| LeftHandSideExpression_NoLet ASSIGN /*.assignedValue*/ AssignmentExpression
+| LeftHandSideExpression_NoLet AssignmentOperator /*.assignedValue*/ AssignmentExpression
 ;
 
 AssignmentExpression_NoObjLiteral :
   ConditionalExpression_NoObjLiteral
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_NoObjLiteral ASSIGN AssignmentExpression
-| LeftHandSideExpression_NoObjLiteral AssignmentOperator AssignmentExpression
+| LeftHandSideExpression_NoObjLiteral ASSIGN /*.assignedValue*/ AssignmentExpression
+| LeftHandSideExpression_NoObjLiteral AssignmentOperator /*.assignedValue*/ AssignmentExpression
 ;
 
 AssignmentExpression_Yield :
@@ -5868,8 +5875,8 @@ AssignmentExpression_Yield :
 | YieldExpression
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_Yield ASSIGN AssignmentExpression_Yield
-| LeftHandSideExpression_Yield AssignmentOperator AssignmentExpression_Yield
+| LeftHandSideExpression_Yield ASSIGN /*.assignedValue*/ AssignmentExpression_Yield
+| LeftHandSideExpression_Yield AssignmentOperator /*.assignedValue*/ AssignmentExpression_Yield
 ;
 
 AssignmentExpression_Yield_Await :
@@ -5877,14 +5884,14 @@ AssignmentExpression_Yield_Await :
 | YieldExpression_Await
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_Yield_Await ASSIGN AssignmentExpression_Yield_Await
-| LeftHandSideExpression_Yield_Await AssignmentOperator AssignmentExpression_Yield_Await
+| LeftHandSideExpression_Yield_Await ASSIGN /*.assignedValue*/ AssignmentExpression_Yield_Await
+| LeftHandSideExpression_Yield_Await AssignmentOperator /*.assignedValue*/ AssignmentExpression_Yield_Await
 ;
 
 AssignmentExpression_Yield_Await_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_Yield_Await_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_Yield_Await_StartWithLet ASSIGN AssignmentExpression_Yield_Await
-| LeftHandSideExpression_Yield_Await_StartWithLet AssignmentOperator AssignmentExpression_Yield_Await
+| LeftHandSideExpression_Yield_Await_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression_Yield_Await
+| LeftHandSideExpression_Yield_Await_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_Yield_Await
 ;
 
 AssignmentExpression_Yield_Await_NoLet :
@@ -5892,14 +5899,14 @@ AssignmentExpression_Yield_Await_NoLet :
 | YieldExpression_Await
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_Yield_Await_NoLet ASSIGN AssignmentExpression_Yield_Await
-| LeftHandSideExpression_Yield_Await_NoLet AssignmentOperator AssignmentExpression_Yield_Await
+| LeftHandSideExpression_Yield_Await_NoLet ASSIGN /*.assignedValue*/ AssignmentExpression_Yield_Await
+| LeftHandSideExpression_Yield_Await_NoLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_Yield_Await
 ;
 
 AssignmentExpression_Yield_NoAs_NoSatisfies_StartWithLet :
   ConditionalExpression_Yield_NoAs_NoSatisfies_StartWithLet
-| LeftHandSideExpression_Yield_StartWithLet ASSIGN AssignmentExpression_Yield
-| LeftHandSideExpression_Yield_StartWithLet AssignmentOperator AssignmentExpression_Yield
+| LeftHandSideExpression_Yield_StartWithLet ASSIGN /*.assignedValue*/ AssignmentExpression_Yield
+| LeftHandSideExpression_Yield_StartWithLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_Yield
 ;
 
 AssignmentExpression_Yield_NoLet :
@@ -5907,8 +5914,8 @@ AssignmentExpression_Yield_NoLet :
 | YieldExpression
 | ArrowFunction
 | AsyncArrowFunction
-| LeftHandSideExpression_Yield_NoLet ASSIGN AssignmentExpression_Yield
-| LeftHandSideExpression_Yield_NoLet AssignmentOperator AssignmentExpression_Yield
+| LeftHandSideExpression_Yield_NoLet ASSIGN /*.assignedValue*/ AssignmentExpression_Yield
+| LeftHandSideExpression_Yield_NoLet AssignmentOperator /*.assignedValue*/ AssignmentExpression_Yield
 ;
 
 AssignmentOperator :
@@ -5930,83 +5937,83 @@ AssignmentOperator :
 ;
 
 CommaExpression_Await_NoAs_NoSatisfies_StartWithLet :
-  Expression_Await_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression_Await
+  Expression_Await_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression_Await
 ;
 
 CommaExpression_Await_NoLet :
-  Expression_Await_NoLet COMMA AssignmentExpression_Await
+  Expression_Await_NoLet COMMA /*.nextOperand*/ AssignmentExpression_Await
 ;
 
 CommaExpression_In :
-  Expression_In COMMA AssignmentExpression_In
+  Expression_In COMMA /*.nextOperand*/ AssignmentExpression_In
 ;
 
 CommaExpression_In_Await :
-  Expression_In_Await COMMA AssignmentExpression_In_Await
+  Expression_In_Await COMMA /*.nextOperand*/ AssignmentExpression_In_Await
 ;
 
 CommaExpression_In_Await_NoAs_NoSatisfies_StartWithLet :
-  Expression_In_Await_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression_In_Await
+  Expression_In_Await_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression_In_Await
 ;
 
 CommaExpression_In_Await_NoLet_NoObjLiteral_NoFuncClass :
-  Expression_In_Await_NoLet_NoObjLiteral_NoFuncClass COMMA AssignmentExpression_In_Await
+  Expression_In_Await_NoLet_NoObjLiteral_NoFuncClass COMMA /*.nextOperand*/ AssignmentExpression_In_Await
 ;
 
 CommaExpression_In_NoAs_NoSatisfies_StartWithLet :
-  Expression_In_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression_In
+  Expression_In_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression_In
 ;
 
 CommaExpression_In_NoLet_NoObjLiteral_NoFuncClass :
-  Expression_In_NoLet_NoObjLiteral_NoFuncClass COMMA AssignmentExpression_In
+  Expression_In_NoLet_NoObjLiteral_NoFuncClass COMMA /*.nextOperand*/ AssignmentExpression_In
 ;
 
 CommaExpression_In_Yield :
-  Expression_In_Yield COMMA AssignmentExpression_In_Yield
+  Expression_In_Yield COMMA /*.nextOperand*/ AssignmentExpression_In_Yield
 ;
 
 CommaExpression_In_Yield_Await :
-  Expression_In_Yield_Await COMMA AssignmentExpression_In_Yield_Await
+  Expression_In_Yield_Await COMMA /*.nextOperand*/ AssignmentExpression_In_Yield_Await
 ;
 
 CommaExpression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet :
-  Expression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression_In_Yield_Await
+  Expression_In_Yield_Await_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression_In_Yield_Await
 ;
 
 CommaExpression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
-  Expression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass COMMA AssignmentExpression_In_Yield_Await
+  Expression_In_Yield_Await_NoLet_NoObjLiteral_NoFuncClass COMMA /*.nextOperand*/ AssignmentExpression_In_Yield_Await
 ;
 
 CommaExpression_In_Yield_NoAs_NoSatisfies_StartWithLet :
-  Expression_In_Yield_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression_In_Yield
+  Expression_In_Yield_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression_In_Yield
 ;
 
 CommaExpression_In_Yield_NoLet_NoObjLiteral_NoFuncClass :
-  Expression_In_Yield_NoLet_NoObjLiteral_NoFuncClass COMMA AssignmentExpression_In_Yield
+  Expression_In_Yield_NoLet_NoObjLiteral_NoFuncClass COMMA /*.nextOperand*/ AssignmentExpression_In_Yield
 ;
 
 CommaExpression_NoAs_NoSatisfies_StartWithLet :
-  Expression_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression
+  Expression_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression
 ;
 
 CommaExpression_NoLet :
-  Expression_NoLet COMMA AssignmentExpression
+  Expression_NoLet COMMA /*.nextOperand*/ AssignmentExpression
 ;
 
 CommaExpression_Yield_Await_NoAs_NoSatisfies_StartWithLet :
-  Expression_Yield_Await_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression_Yield_Await
+  Expression_Yield_Await_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression_Yield_Await
 ;
 
 CommaExpression_Yield_Await_NoLet :
-  Expression_Yield_Await_NoLet COMMA AssignmentExpression_Yield_Await
+  Expression_Yield_Await_NoLet COMMA /*.nextOperand*/ AssignmentExpression_Yield_Await
 ;
 
 CommaExpression_Yield_NoAs_NoSatisfies_StartWithLet :
-  Expression_Yield_NoAs_NoSatisfies_StartWithLet COMMA AssignmentExpression_Yield
+  Expression_Yield_NoAs_NoSatisfies_StartWithLet COMMA /*.nextOperand*/ AssignmentExpression_Yield
 ;
 
 CommaExpression_Yield_NoLet :
-  Expression_Yield_NoLet COMMA AssignmentExpression_Yield
+  Expression_Yield_NoLet COMMA /*.nextOperand*/ AssignmentExpression_Yield
 ;
 
 Expression_Await_NoAs_NoSatisfies_StartWithLet :
@@ -7020,7 +7027,7 @@ IterationStatement :
 | FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN ForDeclaration IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN LeftHandSideExpression_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In RPAREN EmbeddedStatement
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In RPAREN EmbeddedStatement
+| FOR LPAREN ASYNC lookahead_notStartOfAsyncArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In RPAREN EmbeddedStatement
 | FOR LPAREN AssertedTarget /*.forOfTarget*/ OF AssignmentExpression_In RPAREN EmbeddedStatement
 | FOR LPAREN VAR ForBinding OF AssignmentExpression_In RPAREN EmbeddedStatement
 | FOR LPAREN ForDeclaration OF AssignmentExpression_In RPAREN EmbeddedStatement
@@ -7046,8 +7053,8 @@ IterationStatement_Await :
 | FOR LPAREN ForDeclaration_Await IN Expression_In_Await RPAREN EmbeddedStatement_Await
 | FOR AWAIT LPAREN LeftHandSideExpression_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN LeftHandSideExpression_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
-| FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
+| FOR AWAIT LPAREN ASYNC lookahead_notStartOfAsyncArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
+| FOR LPAREN ASYNC lookahead_notStartOfAsyncArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR AWAIT LPAREN AssertedTarget_Await /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN AssertedTarget_Await /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR AWAIT LPAREN VAR ForBinding_Await OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
@@ -7077,7 +7084,7 @@ IterationStatement_Yield :
 | FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer_Yield IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN ForDeclaration_Yield IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN LeftHandSideExpression_Yield_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
+| FOR LPAREN ASYNC lookahead_notStartOfAsyncArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN AssertedTarget_Yield /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN VAR ForBinding_Yield OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN ForDeclaration_Yield OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
@@ -7103,8 +7110,8 @@ IterationStatement_Yield_Await :
 | FOR LPAREN ForDeclaration_Yield_Await IN Expression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR AWAIT LPAREN LeftHandSideExpression_Yield_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN LeftHandSideExpression_Yield_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
-| FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
+| FOR AWAIT LPAREN ASYNC lookahead_notStartOfAsyncArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
+| FOR LPAREN ASYNC lookahead_notStartOfAsyncArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR AWAIT LPAREN AssertedTarget_Yield_Await /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN AssertedTarget_Yield_Await /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR AWAIT LPAREN VAR ForBinding_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
@@ -7316,29 +7323,29 @@ CaseClauses_Yield_Await :
 ;
 
 CaseClause :
-  CASE Expression_In COLON StatementList
-| CASE Expression_In COLON
+  CASE /*.beforeColon*/ Expression_In COLON StatementList
+| CASE /*.beforeColon*/ Expression_In COLON
 | DEFAULT COLON StatementList
 | DEFAULT COLON
 ;
 
 CaseClause_Await :
-  CASE Expression_In_Await COLON StatementList_Await
-| CASE Expression_In_Await COLON
+  CASE /*.beforeColon*/ Expression_In_Await COLON StatementList_Await
+| CASE /*.beforeColon*/ Expression_In_Await COLON
 | DEFAULT COLON StatementList_Await
 | DEFAULT COLON
 ;
 
 CaseClause_Yield :
-  CASE Expression_In_Yield COLON StatementList_Yield
-| CASE Expression_In_Yield COLON
+  CASE /*.beforeColon*/ Expression_In_Yield COLON StatementList_Yield
+| CASE /*.beforeColon*/ Expression_In_Yield COLON
 | DEFAULT COLON StatementList_Yield
 | DEFAULT COLON
 ;
 
 CaseClause_Yield_Await :
-  CASE Expression_In_Yield_Await COLON StatementList_Yield_Await
-| CASE Expression_In_Yield_Await COLON
+  CASE /*.beforeColon*/ Expression_In_Yield_Await COLON StatementList_Yield_Await
+| CASE /*.beforeColon*/ Expression_In_Yield_Await COLON
 | DEFAULT COLON StatementList_Yield_Await
 | DEFAULT COLON
 ;
@@ -7562,13 +7569,13 @@ FunctionBlock_Yield_Await :
 ;
 
 ArrowFunction :
-  BindingIdentifier /*.noLineBreak*/ ASSIGNGT ConciseBody
-| lookahead_StartOfArrowFunction FormalParameters /*.noLineBreak*/ ASSIGNGT ConciseBody
+  BindingIdentifier /*.noLineBreak*/ ASSIGNGT /*.arrowBody*/ ConciseBody
+| lookahead_StartOfArrowFunction FormalParameters /*.noLineBreak*/ ASSIGNGT /*.parenArrowBody*/ ConciseBody
 ;
 
 ArrowFunction_In :
-  BindingIdentifier /*.noLineBreak*/ ASSIGNGT ConciseBody_In
-| lookahead_StartOfArrowFunction FormalParameters /*.noLineBreak*/ ASSIGNGT ConciseBody_In
+  BindingIdentifier /*.noLineBreak*/ ASSIGNGT /*.arrowBody*/ ConciseBody_In
+| lookahead_StartOfArrowFunction FormalParameters /*.noLineBreak*/ ASSIGNGT /*.parenArrowBody*/ ConciseBody_In
 ;
 
 // lookahead: StartOfArrowFunction
@@ -7595,18 +7602,35 @@ ConciseBody_In :
 
 StartOfArrowFunction :
   BindingIdentifier ASSIGNGT
-| TypeParameters ParameterList TypeAnnotation ASSIGNGT
 | TypeParameters ParameterList ASSIGNGT
-| ParameterList TypeAnnotation ASSIGNGT
 | ParameterList ASSIGNGT
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ ConciseBody_In COLON %prec RESOLVESHIFT
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ ConciseBody_In COLON %prec RESOLVESHIFT
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
+;
+
+StartOfAsyncArrowFunction :
+  BindingIdentifier ASSIGNGT
+| TypeParameters ParameterList ASSIGNGT
+| ParameterList ASSIGNGT
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ AsyncConciseBody_In COLON %prec RESOLVESHIFT
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ AsyncConciseBody_In COLON %prec RESOLVESHIFT
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
 ;
 
 AsyncArrowFunction :
-  ASYNC /*.afterAsync*/ /*.startOfAsyncArrow*/ /*.noLineBreak*/ lookahead_StartOfArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT AsyncConciseBody
+  ASYNC /*.afterAsync*/ /*.startOfAsyncArrow*/ /*.noLineBreak*/ lookahead_StartOfAsyncArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT /*.asyncArrowBody*/ AsyncConciseBody
 ;
 
 AsyncArrowFunction_In :
-  ASYNC /*.afterAsync*/ /*.startOfAsyncArrow*/ /*.noLineBreak*/ lookahead_StartOfArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT AsyncConciseBody_In
+  ASYNC /*.afterAsync*/ /*.startOfAsyncArrow*/ /*.noLineBreak*/ lookahead_StartOfAsyncArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT /*.asyncArrowBody*/ AsyncConciseBody_In
+;
+
+// lookahead: StartOfAsyncArrowFunction
+lookahead_StartOfAsyncArrowFunction :
+  %empty
 ;
 
 AsyncConciseBody :
@@ -7796,26 +7820,26 @@ GeneratorBody_WithBody :
 
 YieldExpression :
   YIELD
-| YIELD /*.afterYield*/ /*.noLineBreak*/ AssignmentExpression_Yield
-| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT AssignmentExpression_Yield
+| YIELD /*.afterYield*/ /*.noLineBreak*/ /*.yieldValue*/ AssignmentExpression_Yield
+| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT /*.delegatedValue*/ AssignmentExpression_Yield
 ;
 
 YieldExpression_Await :
   YIELD
-| YIELD /*.afterYield*/ /*.noLineBreak*/ AssignmentExpression_Yield_Await
-| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT AssignmentExpression_Yield_Await
+| YIELD /*.afterYield*/ /*.noLineBreak*/ /*.yieldValue*/ AssignmentExpression_Yield_Await
+| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT /*.delegatedValue*/ AssignmentExpression_Yield_Await
 ;
 
 YieldExpression_In :
   YIELD
-| YIELD /*.afterYield*/ /*.noLineBreak*/ AssignmentExpression_In_Yield
-| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT AssignmentExpression_In_Yield
+| YIELD /*.afterYield*/ /*.noLineBreak*/ /*.yieldValue*/ AssignmentExpression_In_Yield
+| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT /*.delegatedValue*/ AssignmentExpression_In_Yield
 ;
 
 YieldExpression_In_Await :
   YIELD
-| YIELD /*.afterYield*/ /*.noLineBreak*/ AssignmentExpression_In_Yield_Await
-| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT AssignmentExpression_In_Yield_Await
+| YIELD /*.afterYield*/ /*.noLineBreak*/ /*.yieldValue*/ AssignmentExpression_In_Yield_Await
+| YIELD /*.afterYield*/ /*.noLineBreak*/ MULT /*.delegatedValue*/ AssignmentExpression_In_Yield_Await
 ;
 
 AsyncMethod :

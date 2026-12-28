@@ -17,12 +17,15 @@ type TokenStream struct {
 	delayed      symbol // by semicolon insertion and for splitting >> into two tokens
 	recoveryMode bool   // forces use of simplified semicolon insertion rules during error recovery
 	script       bool   // parsing a script: HTML-like comments are recognized (Annex B)
+	colonAt      int    // the start of an expression followed by a colon (see StartOfArrowFunction)
+	colonCheck   bool   // the current lookahead started at colonAt
+	colonDepths  []int  // the sizes of the parser stack where such expressions start (see beforeColon)
 
 	lastToken   token.Type
 	lastEnd     int
-	lastLine    int // 1-based, the line where the last token starts
-	lastEndLine int // the line where it ends
-	laSession   *session
+	lastLine    int      // 1-based, the line where the last token starts
+	lastEndLine int      // the line where it ends
+	laSession   *session // the results of the lookaheads that the stream starts; nil if none yet
 }
 
 type symbol struct {
@@ -42,6 +45,9 @@ func (s *TokenStream) Init(content string, l Listener) {
 	s.delayed.symbol = noToken
 	s.recoveryMode = false
 	s.script = false
+	s.colonAt = -1
+	s.colonCheck = false
+	s.colonDepths = s.colonDepths[:0]
 	s.lastToken = token.UNAVAILABLE
 	s.lastEnd = 0
 	s.lastLine = 1

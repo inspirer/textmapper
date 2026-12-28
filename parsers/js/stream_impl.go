@@ -32,6 +32,12 @@ func (s *TokenStream) next(ctx context.Context, stack []stackEntry, endState int
 		// JavaScript has no type arguments in expressions: "a < b > (c)" is a comparison.
 		return symbol{eoiToken, lastEnd, lastEnd}
 	}
+	if lastToken == token.ASSIGNGT && s.colonCheck && len(stack) > 0 && endState != -1 && afterReturnTypeStates[int(stack[len(stack)-1].state)] {
+		// The lookahead for an arrow function started at an expression followed by a colon: an
+		// arrow function with a return type must be followed by that colon. (The body is scanned
+		// after checkColon, against the stack that expects it.)
+		return symbol{int32(token.CHECKCOLON), lastEnd, lastEnd}
+	}
 restart:
 	lexState, lexStack := s.lexer.State, len(s.lexer.Stack)
 	tok := s.lexer.Next()
@@ -137,6 +143,29 @@ restart:
 	s.lastLine = line
 	s.lastEndLine = s.lexer.line
 
+	if tok == token.COLON && s.colonCheck && s.lexer.Dialect == Javascript && len(stack) > 0 && beforeReturnTypeStates[int(stack[len(stack)-1].state)] {
+		// The lookahead for an arrow function started at an expression followed by a colon:
+		// JavaScript has no return types, so this colon ends the expression.
+		return symbol{eoiToken, lastEnd, lastEnd}
+	}
+	switch lastToken {
+	case token.QUEST, token.CASE, token.COLON, token.ASSIGNGT, token.ASSIGN, token.PLUSASSIGN,
+		token.MINUSASSIGN, token.MULTASSIGN, token.DIVASSIGN, token.REMASSIGN, token.LTLTASSIGN,
+		token.GTGTASSIGN, token.GTGTGTASSIGN, token.ANDASSIGN, token.ORASSIGN, token.XORASSIGN,
+		token.MULTMULTASSIGN, token.QUESTQUESTASSIGN, token.ORORASSIGN, token.ANDANDASSIGN,
+		token.COMMA, token.YIELD, token.MULT:
+		if len(stack) == 0 || endState == -1 {
+			s.colonDepths = nil
+		} else if s.beforeColon(stack) {
+			s.colonAt = start
+		}
+	case token.ASYNC:
+		if s.colonAt == lastEnd-len("async") {
+			// The lookahead for an async arrow function starts after async.
+			s.colonAt = start
+		}
+	}
+
 	if !(newLine || tok == token.RBRACE || tok == token.EOI || lastToken == token.RPAREN) || lastToken == token.SEMICOLON {
 		return ret
 	}
@@ -210,7 +239,7 @@ restart:
 					// start.) Lookaheads skip this check: it only matters for invalid code, and
 					// these lookaheads would nest.
 					if s.listener != nil && startOfAsyncArrowStates[int(stack[len(stack)-1].state)] {
-						restricted, _ = AtStartOfArrowFunction(ctx, s, ret, s.session())
+						restricted, _ = AtStartOfAsyncArrowFunction(ctx, s, ret, s.session())
 					}
 				case startsName(tok):
 					restricted = true
@@ -356,6 +385,62 @@ func (s *TokenStream) insertSC(next symbol, stack []stackEntry, endState int16, 
 	return ret, true
 }
 
+// beforeColon reports whether an expression starting after the top of the stack can end at a
+// colon of a conditional or case clause, so that a typed arrow function starting there must be
+// followed by a colon (see StartOfArrowFunction). This holds for the true branch of a conditional,
+// a case expression, and any nested false branch, assigned value, comma operand, yield operand, or
+// arrow body of an expression starting at such a position.
+//
+// It must be called at every marker of colonRoles: it remembers the positions before a colon that
+// are still on the stack, and so knows the answer for the enclosing expression.
+func (s *TokenStream) beforeColon(stack []stackEntry) bool {
+	role := int(colonRoles[stack[len(stack)-1].state])
+	start := len(stack) - max(role, 1) // of the enclosing expression, for positive roles
+	depths := s.colonDepths
+	for len(depths) > 0 && depths[len(depths)-1] > start {
+		depths = depths[:len(depths)-1]
+	}
+	ret := role < 0
+	if role > 0 && len(depths) > 0 && depths[len(depths)-1] == start {
+		// If start is still at a marker, it is the remembered one: all markers pass through here.
+		ret = colonRoles[stack[start-1].state] != 0
+	}
+	if ret {
+		depths = append(depths, len(stack))
+	}
+	s.colonDepths = depths
+	return ret
+}
+
+// colonRoles maps the parser states of the markers that beforeColon looks at to -1 for positions
+// before a colon, and to the number of symbols before the marker for the others.
+var colonRoles = func() []int8 {
+	roles := make([]int8, len(tmAction))
+	for _, m := range []struct {
+		states map[int]bool
+		role   int8
+	}{
+		{beforeColonStates, -1},
+		{checkedBodyStates, -1},
+		{yieldValueStates, 1},     // 'yield'
+		{arrowBodyStates, 2},      // BindingIdentifier '=>'
+		{assignedValueStates, 2},  // LeftHandSideExpression '=' (or AssignmentOperator)
+		{nextOperandStates, 2},    // Expression ','
+		{delegatedValueStates, 2}, // 'yield' '*'
+		{parenArrowBodyStates, 3}, // (?= StartOfArrowFunction) FormalParameters '=>'
+		{asyncArrowBodyStates, 4}, // 'async' (?= StartOfAsyncArrowFunction) ArrowParameters '=>'
+		{falseBranchStates, 4},    // BinaryExpression '?' AssignmentExpression ':'
+	} {
+		for state := range m.states {
+			if roles[state] != 0 {
+				panic("a state with two colon markers")
+			}
+			roles[state] = m.role
+		}
+	}
+	return roles
+}()
+
 // forOfTarget reports whether tok is the of of a for-of loop whose target is the previous token,
 // as in "for (using\nof x)".
 func (s *TokenStream) forOfTarget(tok token.Type, stack []stackEntry, endState int16) bool {
@@ -368,6 +453,9 @@ func (s *TokenStream) forOfTarget(tok token.Type, stack []stackEntry, endState i
 
 // session returns the session for the lookaheads that the stream starts. (They are rare, so it is
 // allocated on first use; the parser keeps its own session on the stack.)
+//
+// All copies of the stream must share it, since the stream also starts lookaheads in lookaheads, and
+// those overlap: running the nested ones again each time would take exponential time.
 func (s *TokenStream) session() *session {
 	if s.laSession == nil {
 		s.laSession = &session{}
@@ -379,6 +467,7 @@ func (s *TokenStream) session() *session {
 // arguments of a call or an instantiation expression.
 func (s *TokenStream) startsTypeArguments(ctx context.Context) bool {
 	start := s.lexer.tokenOffset
+	session := s.session() // before the copy, which shares it
 	la := s.Copy()
 	la.lexer.rewind(start + 1)
 	la.lexer.token = token.LT
@@ -387,7 +476,7 @@ func (s *TokenStream) startsTypeArguments(ctx context.Context) bool {
 	la.lastEnd = start + 1
 	la.lastLine = s.lexer.Line()
 	la.lastEndLine = la.lastLine
-	ok, _ := AtStartOfParametrizedCall(ctx, &la, symbol{int32(token.LT), start, start + 1}, s.session())
+	ok, _ := AtStartOfParametrizedCall(ctx, &la, symbol{int32(token.LT), start, start + 1}, session)
 	return ok
 }
 

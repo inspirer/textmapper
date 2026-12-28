@@ -173,6 +173,7 @@ const (
 	JSXIDENTIFIER
 	JSXTEXT
 	RESOLVESHIFT
+	CHECKCOLON
 
 	NumTokens
 )
@@ -339,6 +340,7 @@ var tokenStr = [...]string{
 	"JSXIDENTIFIER",
 	"JSXTEXT",
 	"RESOLVESHIFT",
+	"CHECKCOLON",
 }
 
 func (tok Type) String() string {

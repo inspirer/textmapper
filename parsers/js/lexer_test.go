@@ -368,6 +368,7 @@ func TestLexer(t *testing.T) {
 	seen[token.WHITESPACE] = true
 	seen[token.ERROR] = true
 	seen[token.RESOLVESHIFT] = true
+	seen[token.CHECKCOLON] = true // inserted by the token stream
 	for _, tc := range lexerTests {
 		seen[tc.tok] = true
 		for _, input := range tc.inputs {

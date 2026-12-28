@@ -972,6 +972,7 @@ func lookahead({{if $.Options.Cancellable}}ctx "context".Context, {{end}}{{ if .
 	}
 	// Note: the key is never zero because end states are non-zero.
 	key := uint64(next.offset) + uint64(end)<<40
+{{ block "onLookaheadKey" .}}{{end -}}
 	if ret, ok := s.cacheGet(key); ok {
 		return ret{{if $.Options.Cancellable}}, nil{{end}}
 	}
@@ -1085,6 +1086,7 @@ func lookahead({{if $.Options.Cancellable}}ctx "context".Context, {{end}}{{ if .
 {{ if .Options.RecursiveLookaheads -}}
 	s.laDepth--
 	s.cachePut(key, state == end)
+{{ block "onAfterLookahead" .}}{{end -}}
 {{ end -}}
 	if debugSyntax {
 		"fmt".Printf("lookahead done: %v\n", state == end)

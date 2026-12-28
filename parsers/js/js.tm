@@ -348,6 +348,10 @@ jsxText: /[^{}<>]+/
 # For precedence resolution.
 resolveShift:
 
+# Inserted by the token stream after the arrow of a typed arrow function in StartOfArrowFunction
+# and StartOfAsyncArrowFunction, when the arrow function must be followed by a colon.
+checkColon:
+
 :: parser
 
 %input Module, Script, TypeSnippet, ExpressionSnippet, NamespaceNameSnippet;
@@ -499,7 +503,7 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes> -> ReferenceI
   | [!Yield] 'yield'
   | [!Await] 'await'
   | [!NoLet] 'let'
-  | [!NoAsync] 'async' (?= !StartOfArrowFunction)
+  | [!NoAsync] 'async' (?= !StartOfAsyncArrowFunction)
 
   # Soft keywords
   | 'as'
@@ -934,6 +938,7 @@ UnaryExpression<Yield, Await> -> Expr /* interface */:
 ;
 
 %left resolveShift;
+%left checkColon;
 
 # Type arguments followed by '(', '[' or a template do not end a member expression, also after new:
 # "new A<T>\n[0](1)" is "new (A<T>[0])(1)".
@@ -991,7 +996,7 @@ BinaryExpression<In, Yield, Await> -> Expr /* interface */:
 
 ConditionalExpression<In, Yield, Await> -> Expr /* interface */:
     BinaryExpression
-  | cond=BinaryExpression '?' then=AssignmentExpression<+In> ':' else=AssignmentExpression
+  | cond=BinaryExpression '?' .beforeColon then=AssignmentExpression<+In> ':' .falseBranch else=AssignmentExpression
         -> ConditionalExpr
 ;
 
@@ -1000,8 +1005,8 @@ AssignmentExpression<In, Yield, Await> -> Expr /* interface */:
   | [Yield && !StartWithLet] YieldExpression
   | [!StartWithLet] ArrowFunction
   | [!StartWithLet] AsyncArrowFunction
-  | left=LeftHandSideExpression '=' right=AssignmentExpression                 -> AssignmentExpr
-  | left=LeftHandSideExpression AssignmentOperator right=AssignmentExpression  -> AssignmentExpr
+  | left=LeftHandSideExpression '=' .assignedValue right=AssignmentExpression                 -> AssignmentExpr
+  | left=LeftHandSideExpression AssignmentOperator .assignedValue right=AssignmentExpression  -> AssignmentExpr
 ;
 
 AssignmentOperator -> AssignmentOperator:
@@ -1023,7 +1028,7 @@ AssignmentOperator -> AssignmentOperator:
 ;
 
 CommaExpression<In, Yield, Await> -> CommaExpr:
-    left=Expression ',' right=AssignmentExpression ;
+    left=Expression ',' .nextOperand right=AssignmentExpression ;
 
 %interface Expr;
 
@@ -1281,7 +1286,7 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
   # (.forOfTarget lets a line break separate the target from of, as in "for (using\nof x)".)
   | 'for' ([Await] 'await' -> Await)? '(' var=LeftHandSideExpression<+NoLet, +NoAsync>
           .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
-  | 'for' ([Await] 'await' -> Await)? '(' var=((('async' -> ReferenceIdent) -> IdentExpr) -> Expr /* interface */) (?= !StartOfArrowFunction)
+  | 'for' ([Await] 'await' -> Await)? '(' var=((('async' -> ReferenceIdent) -> IdentExpr) -> Expr /* interface */) (?= !StartOfAsyncArrowFunction)
           .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
   | 'for' ([Await] 'await' -> Await)? '(' var=AssertedTarget
           .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
@@ -1352,7 +1357,7 @@ CaseClauses<Yield, Await>:
 ;
 
 CaseClause<Yield, Await> -> CaseClause /* interface */:
-    'case' (Expression<+In> -> Cond) ':' StatementList?  -> Case
+    'case' .beforeColon (Expression<+In> -> Cond) ':' StatementList?  -> Case
   | 'default' ':' StatementList?                         -> Default
 ;
 
@@ -1408,8 +1413,8 @@ FunctionBlock<Yield, Await> -> Body:
     '{' .recoveryScope list=StatementList? list+=(SyntaxError -> StmtListItem)? '}' ;
 
 ArrowFunction<In> -> ArrowFunc:
-    BindingIdentifier .noLineBreak ('=>' -> FnArrow) ConciseBody
-  | (?= StartOfArrowFunction) FormalParameters<~Yield, ~Await> .noLineBreak ('=>' -> FnArrow) ConciseBody
+    BindingIdentifier .noLineBreak ('=>' -> FnArrow) .arrowBody ConciseBody
+  | (?= StartOfArrowFunction) FormalParameters<~Yield, ~Await> .noLineBreak ('=>' -> FnArrow) .parenArrowBody ConciseBody
 ;
 
 ArrowParameters:
@@ -1423,13 +1428,33 @@ ConciseBody<In>:
   | SyntaxError
 ;
 
+# In TypeScript, an arrow function with a return type that starts where an expression followed
+# by a colon can start must be followed by a colon too: "a ? (b) : c => d" has a parenthesized
+# expression, and "a ? (b): c => d : e" an arrow function. Such positions are the true branches of
+# conditional expressions and case clauses (.beforeColon), and, when the enclosing expression starts
+# at one, its false branch (.falseBranch), assigned value (.assignedValue), next comma operand
+# (.nextOperand), yield operand (.yieldValue, .delegatedValue), and arrow function body
+# (.arrowBody, .parenArrowBody, .asyncArrowBody, .checkedBody). The token stream inserts checkColon
+# after the arrow of a typed arrow function starting at such a position.
+#
+# JavaScript has no return types: at such a position, the colon after the parameters always ends an
+# expression, and the token stream stops the lookahead there (.beforeReturnType). In
+# "a ? b ? (c) : d => e : f", TypeScript takes (c): d => e for an arrow function.
 StartOfArrowFunction:
     BindingIdentifier '=>'
-  | TypeParameters? ParameterList<~Yield, ~Await> TypeAnnotation? '=>'
+  | TypeParameters? ParameterList<~Yield, ~Await> '=>'
+  | TypeParameters? ParameterList<~Yield, ~Await> .beforeReturnType TypeAnnotation '=>' .afterReturnType (checkColon .checkedBody ConciseBody<+In> ':')? %prec resolveShift
+;
+
+# The same after async, with await expressions in the body.
+StartOfAsyncArrowFunction:
+    BindingIdentifier '=>'
+  | TypeParameters? ParameterList<~Yield, ~Await> '=>'
+  | TypeParameters? ParameterList<~Yield, ~Await> .beforeReturnType TypeAnnotation '=>' .afterReturnType (checkColon .checkedBody AsyncConciseBody<+In> ':')? %prec resolveShift
 ;
 
 AsyncArrowFunction<In> -> AsyncArrowFunc:
-    'async' .afterAsync .startOfAsyncArrow .noLineBreak (?= StartOfArrowFunction) ArrowParameters .noLineBreak ('=>' -> FnArrow) AsyncConciseBody ;
+    'async' .afterAsync .startOfAsyncArrow .noLineBreak (?= StartOfAsyncArrowFunction) ArrowParameters .noLineBreak ('=>' -> FnArrow) .asyncArrowBody AsyncConciseBody ;
 
 # AsyncArrowHead :
 #      'async' .noLineBreak ArrowFormalParameters<~Yield, +Await> ;
@@ -1472,8 +1497,8 @@ GeneratorBody<WithBody>:
 
 YieldExpression<In, Await> -> Yield:
     'yield'
-  | 'yield' .afterYield .noLineBreak AssignmentExpression<+Yield>
-  | 'yield' .afterYield .noLineBreak '*' AssignmentExpression<+Yield>
+  | 'yield' .afterYield .noLineBreak .yieldValue AssignmentExpression<+Yield>
+  | 'yield' .afterYield .noLineBreak '*' .delegatedValue AssignmentExpression<+Yield>
 ;
 
 AsyncMethod<Yield, Await, WithBody> -> AsyncMethod:
@@ -2558,23 +2583,44 @@ func (l *Lexer) popState() {
 	delayed      symbol // by semicolon insertion and for splitting >> into two tokens
 	recoveryMode bool   // forces use of simplified semicolon insertion rules during error recovery
 	script       bool   // parsing a script: HTML-like comments are recognized (Annex B)
+	colonAt      int    // the start of an expression followed by a colon (see StartOfArrowFunction)
+	colonCheck   bool   // the current lookahead started at colonAt
+	colonDepths  []int  // the sizes of the parser stack where such expressions start (see beforeColon)
 
 	lastToken   token.Type
 	lastEnd     int
 	lastLine    int // 1-based, the line where the last token starts
 	lastEndLine int // the line where it ends
-	laSession   *session
+	laSession   *session // the results of the lookaheads that the stream starts; nil if none yet
 {{end}}
 
 {{define "initStreamStateVars" -}}
 	s.delayed.symbol = noToken
 	s.recoveryMode = false
 	s.script = false
+	s.colonAt = -1
+	s.colonCheck = false
+	s.colonDepths = s.colonDepths[:0]
 	s.lastToken = token.UNAVAILABLE
 	s.lastEnd = 0
 	s.lastLine = 1
 	s.lastEndLine = 1
 	s.laSession = nil
+{{end}}
+
+{{define "onLookaheadKey" -}}
+	// At the start of an expression followed by a colon, arrow functions are recognized by another
+	// rule (see StartOfArrowFunction).
+	stream.colonCheck = next.offset == stream.colonAt
+	stream.colonDepths = nil
+	if stream.colonCheck {
+		key |= 1 << 63
+	}
+{{end}}
+
+{{define "onAfterLookahead" -}}
+	// Keep the results of the lookaheads that the stream started in this one.
+	ts.laSession = stream.laSession
 {{end}}
 
 {{define "onAfterStream" -}}
