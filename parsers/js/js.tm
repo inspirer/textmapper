@@ -49,8 +49,9 @@ error:
 SingleLineComment: /#![^\n\r\u2028\u2029]*/   (space)
 
 # Note: see http://unicode.org/reports/tr31/
-# ID_Start and ID_Continue include the few Other_ID_Start and Other_ID_Continue characters.
-IDStart = /\p{Lu}|\p{Ll}|\p{Lt}|\p{Lm}|\p{Lo}|\p{Nl}|[\u1885\u1886\u2118\u212e\u309b\u309c]/
+# ID_Start and ID_Continue include the few Other_ID_Start and Other_ID_Continue characters, and
+# exclude Pattern_Syntax, which only U+2E2F VERTICAL TILDE of the letters belongs to.
+IDStart = /\p{Lu}|\p{Ll}|\p{Lt}|[\p{Lm}-[\u2e2f]]|\p{Lo}|\p{Nl}|[\u1885\u1886\u2118\u212e\u309b\u309c]/
 IDContinue = /{IDStart}|\p{Mn}|\p{Mc}|\p{Nd}|\p{Pc}|[\u00b7\u0387\u1369-\u1371\u19da\u30fb\uff65]/
 JoinControl = /\u200c|\u200d/
 
@@ -240,26 +241,26 @@ invalid_token: /\?\.[0-9]/   { l.rewind(l.tokenOffset+1); tok = token.QUEST }
 '||=': /\|\|=/
 '&&=': /&&=/
 
-# Numeric literals starting with zero in V8:
-#   00000 == 0, 00001 = 1, 00.0 => error
-#   055 == 45, 099 == 99
-#   09.5 == 9.5, 059.5 == 59.5, 05.5 => error, 05.9 => error
+# Separators are single underscores between digits. Non-strict code also has legacy octal (055 ==
+# 45) and non-octal decimal (089, 08.5) literals, which have no separators and no BigInt form;
+# 00.5 is two literals.
 
-int = /(0+(([1-7](_*{oct})*_*)?[89](_*[0-9])*)?|[1-9](_*[0-9])*)/
+digits = /[0-9](_?[0-9])*/
+decInt = /0|[1-9](_?[0-9])*|0[0-7]*[89][0-9]*/
+oct = /[0-7]/
+NumericLiteral: /{decInt}(\.{digits}?)?([eE][+-]?{digits})?/
+NumericLiteral: /\.{digits}([eE][+-]?{digits})?/
+NumericLiteral: /(0|[1-9](_?[0-9])*)n/
+NumericLiteral: /0[xX]{hex}(_?{hex})*n?/
+NumericLiteral: /0[oO]{oct}(_?{oct})*n?/
+NumericLiteral: /0[bB][01](_?[01])*n?/
+NumericLiteral: /0{oct}+/
+
+# Malformed numbers form single invalid tokens.
+int = /(0|0+([1-7](_*{oct})*_*)?[89](_*[0-9])*|[1-9](_*[0-9])*)/
 frac = /\.([0-9](_*[0-9])*)?/
 exp = /[eE][+-]?[0-9](_*[0-9])*/
 bad_exp = /[eE][+-]?([0-9](_*[0-9])*_+)?/
-oct = /[0-7]/
-NumericLiteral: /{int}{frac}?{exp}?/
-NumericLiteral: /{int}n/
-NumericLiteral: /0[xX]{hex}(_*{hex})*n/
-NumericLiteral: /0[oO]{oct}(_*{oct})*n/
-NumericLiteral: /0[bB][01](_*[01])*n/
-NumericLiteral: /\.[0-9](_*[0-9])*{exp}?/
-NumericLiteral: /0[xX]{hex}(_*{hex})*/
-NumericLiteral: /0[oO]{oct}(_*{oct})*/
-NumericLiteral: /0+[1-7](_*{oct})*/
-NumericLiteral: /0[bB][01](_*[01])*/
 
 invalid_token: /0[xXbBoO]/
 invalid_token: /0[xX]{hex}(_*{hex})*_+/
@@ -268,6 +269,13 @@ invalid_token: /0[bB][01](_*[01])*_+([2-9a-fA-F][0-9a-fA-F_]*)?/
 invalid_token: /{int}{frac}?({bad_exp}|_+)|0+_+[0-9a-fA-F_]*|{int}_+{frac}_*({exp}|{bad_exp})?/
 invalid_token: /\.[0-9](_*[0-9])*({bad_exp}|_+)/
 invalid_token: /0+[1-7](_*{oct})*_+/
+# Anything that looks like a number, but is not one, is invalid: consecutive separators, legacy
+# octals with separators, and literals followed by an identifier character or a digit ("3in x",
+# "08n", "1.toString()"). These rules lose to valid literals of the same length.
+num = /{int}{frac}?{exp}?|0+[1-7](_*{oct})*|\.[0-9](_*[0-9])*{exp}?|0[xX]{hex}(_*{hex})*|0[oO]{oct}(_*{oct})*|0[bB][01](_*[01])*/
+invalid_token: /{num}/  -1
+invalid_token: /{num}{identifierPart}+/  -1
+invalid_token: /{num}{identifierPart}*{brokenEscapeSequence}/  -1
 
 # Legacy octal escapes (\1) and \8, \9 are allowed in non-strict code only, which is checked
 # by a later pass.
@@ -303,7 +311,7 @@ reBS = /\\[^\n\r\u2028\u2029]/
 reClass = /\[([^\n\r\u2028\u2029\]\\]|{reBS})*\]/
 reFirst = /[^\n\r\u2028\u2029\*\[\\\/]|{reBS}|{reClass}/
 reChar = /{reFirst}|\*/
-reFlags = /[a-z]*/
+reFlags = /(\$|_|{IDContinue}|{JoinControl})*/
 
 RegularExpressionLiteral: /\/{reFirst}{reChar}*\/{reFlags}/
 }
@@ -2168,21 +2176,27 @@ const (
 
 {{define "stateVars"}}
 	Dialect Dialect
-	token   token.Type // last token
+	token   token.Type // last token other than a comment
+	lastEnd int        // end offset of that token
 	Stack   []int // stack of JSX states, non-empty for StateJsx*
 {{end}}
 
 {{define "initStateVars"}}
 	l.Dialect = Javascript
 	l.token = token.UNAVAILABLE
+	l.lastEnd = 0
 	l.Stack = nil
 {{end}}
 
-{{define "onBeforeNext"}}
-	prevLine := l.tokenLine
-{{end}}
-
 {{define "onAfterNext"}}
+	if tok == token.SINGLELINECOMMENT || tok == token.MULTILINECOMMENT {
+		if tok == token.SINGLELINECOMMENT && l.source[l.tokenOffset] == '#' && !l.atStart() {
+			// A hashbang comment is only allowed at the start of the input.
+			return token.INVALID_TOKEN
+		}
+		// Comments change neither the state nor the previous token.
+		return tok
+	}
 
 	// There is an ambiguity in the language that a slash can either represent
 	// a division operator, or start a regular expression literal. This gets
@@ -2201,9 +2215,14 @@ const (
 		//   set:   start of a division operator (/ or /=)
 		switch tok {
 		case token.NEW, token.DELETE, token.VOID, token.TYPEOF, token.INSTANCEOF,
-      token.IN, token.DO, token.RETURN, token.CASE, token.THROW, token.ELSE:
+      token.IN, token.DO, token.RETURN, token.CASE, token.THROW, token.ELSE, token.EXTENDS:
 
-			l.State &^= 1
+			if l.token == token.DOT || l.token == token.QUESTDOT {
+				// A property name, as in "a.delete / 2".
+				l.State |= 1
+			} else {
+				l.State &^= 1
+			}
 		case token.TEMPLATEHEAD:
 			l.State |= 1
 			l.pushState(StateTemplate)
@@ -2215,7 +2234,7 @@ const (
 			// TODO support if (...) /aaaa/;
 			l.State |= 1
 		case token.PLUSPLUS, token.MINUSMINUS:
-			if prevLine != l.tokenLine {
+			if l.lineBreakBefore() {
 				// This is a pre-increment/decrement, so we expect a regular expression.
 				l.State &^= 1
 			}
@@ -2245,8 +2264,9 @@ const (
 						var isArrowFunc bool
 						switch nextTok() {
 						case token.EXTENDS:
+							copy.State |= 1 // tsc scans a slash here, not a regular expression
 							fourth := nextTok()
-							isArrowFunc = fourth != token.ASSIGN && fourth != token.GT
+							isArrowFunc = fourth != token.ASSIGN && fourth != token.GT && fourth != token.DIV
 						case token.COMMA, token.ASSIGN:
 							isArrowFunc = true
 						}
@@ -2277,10 +2297,8 @@ const (
 			if l.State >= StateTemplate {
 				l.popState()
 			}
-		case token.SINGLELINECOMMENT, token.MULTILINECOMMENT:
-			break
 		case token.EXCL:
-			if l.Dialect != Javascript && prevLine == l.tokenLine {
+			if l.Dialect != Javascript && !l.lineBreakBefore() {
 				switch l.token {
 				case token.RPAREN, token.RBRACK, token.RBRACE, token.PRIVATEIDENTIFIER,
           token.IDENTIFIER, token.NOSUBSTITUTIONTEMPLATE, token.THIS,
@@ -2344,6 +2362,7 @@ const (
 		}
 	}
 	l.token = tok
+	l.lastEnd = l.offset
 {{end}}
 
 {{define "onAfterLexer"}}

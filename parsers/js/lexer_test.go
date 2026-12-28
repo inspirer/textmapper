@@ -21,6 +21,8 @@ var lexerTests = []struct {
 
 		// Other_ID_Start and Other_ID_Continue characters.
 		`«℘» «a·b» «゛x»`,
+		// U+2E2F VERTICAL TILDE is a letter, but not an identifier character.
+		"«a»\u2e2f «ʰ»",
 	}},
 	{token.PRIVATEIDENTIFIER, []string{
 		`«#abc» `,
@@ -58,10 +60,15 @@ var lexerTests = []struct {
 		`«0B0000_1111»`,
 		`«0o777_777»`,
 		`«1_1_2.1_1»`,
-		`«.1__1»`,
-		`«00001__1»`,
-		`«000e+01__1»`,
-		`«008_9»`,
+
+		// Legacy octal and non-octal decimal literals (non-strict code) have no separators.
+		`«07» «0789» «08.5» «08e1» «00» «1.e5»`,
+		`«1e5» «1n» «0n» «0x1Fn» «5» .toString «5.».toString «1_000_000»`,
+
+		// Legacy octal literals, unlike other decimals, have no fraction: a dot after one is a
+		// member access, or starts another literal.
+		`«00».toString() «000».toString() «07».toString() «0070».toString() «00»[«0»]`,
+		`«00»«.5» «07»«.5» «089.5» «0.».toString() «0.5».toString() «089.».toString()`,
 	}},
 	{token.STRINGLITERAL, []string{
 		`«'abc'» + «'Elly\'s'» `,
@@ -96,6 +103,16 @@ var lexerTests = []struct {
 		`x
 		 !«/foo/»;   /*ts*/`,
 		`do !«/foo/».test(f); while(true);`,
+		// Flags are identifier characters (a later pass checks them).
+		`x = «/a/G» + «/b/gimsuyvd» + «/c/𝘨»;`,
+
+		// Line breaks decide between prefix and postfix '++', and between unary and non-null
+		// '!'. Comments between tokens do not hide a line break, and CR, LS and PS break lines.
+		"x\n/* c */ ++«/re/g»",
+		"a = b\r++«/re/g»",
+		"a = b\u2028++«/re/g»",
+		"x\r!«/re/g»  /*ts*/",
+		"x /*\n*/ !«/re/g»  /*ts*/",
 
 		// TODO if (a) /aaa/.compile()
 	}},
@@ -109,6 +126,13 @@ var lexerTests = []struct {
 		`let «/»`,
 		"`aa ${ /aaa/.lastIndex «/» 1 }q`",
 		`const a = 1 «/» a.b! «/» 2; /*ts*/`,
+
+		// A comment does not change the previous token, and a multi-line token ends on the
+		// line of the next token.
+		`const r = x /* c */ !«/» 2 «/» 1; /*ts*/`,
+		"let x = `a\nb`!«/»2; /*ts*/",
+		"x = `a\nb`++ «/» 2;",
+		"x = 'a\\\nb'++ «/» 2;",
 	}},
 	{token.DIVASSIGN, []string{
 		`b «/=» --/aaa/.lastIndex`,
@@ -306,6 +330,7 @@ var lexerTests = []struct {
 
 	{token.INVALID_TOKEN, []string{
 		` «..» `,
+		"a«\u2e2f» «\u2e2f»",
 		` «0x»`,
 		` «0X» `,
 		` «0o» «0b» «0O» «0B»`,
@@ -324,6 +349,16 @@ var lexerTests = []struct {
 		` «0o1_2___»`,
 		` «0o1_2___d»`,
 		` «0b1_2_»`,
+
+		// A numeric literal cannot continue with an identifier character or a digit, and
+		// separators are single underscores between digits.
+		` x = «1in» y`,
+		` «1__2» «.1__1» «00001__1» «000e»+«01__1» «008_9» «01_2»`,
+		` «00n» «08n» «059n» «0b12» «0o78» «1.toString»() «1.5x» «0x1g» «1nx» «1\u»`,
+		` «00e1» «00x» «00_» «00_1» «00__1».5 «07e1» «07_»`,
+
+		// A hashbang comment is only allowed at the start of the input.
+		` x; «#!/usr/bin/env node»`,
 	}},
 }
 

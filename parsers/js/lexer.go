@@ -48,7 +48,8 @@ type Lexer struct {
 	State int // lexer state, modifiable
 
 	Dialect Dialect
-	token   token.Type // last token
+	token   token.Type // last token other than a comment
+	lastEnd int        // end offset of that token
 	Stack   []int      // stack of JSX states, non-empty for StateJsx*
 }
 
@@ -69,6 +70,7 @@ func (l *Lexer) Init(source string) {
 
 	l.Dialect = Javascript
 	l.token = token.UNAVAILABLE
+	l.lastEnd = 0
 	l.Stack = nil
 
 	if strings.HasPrefix(source, bomSeq) {
@@ -83,8 +85,6 @@ func (l *Lexer) Init(source string) {
 //
 // The token text can be retrieved later by calling the Text() method.
 func (l *Lexer) Next() token.Type {
-
-	prevLine := l.tokenLine
 restart:
 	if uint(l.ch) < 128 && tmSpaceSkip[l.State][l.ch>>6]&(1<<(uint(l.ch)&63)) != 0 {
 		// Accelerator: skip a run of characters that each form a one-character space
@@ -630,6 +630,15 @@ restart:
 		goto restart
 	}
 
+	if tok == token.SINGLELINECOMMENT || tok == token.MULTILINECOMMENT {
+		if tok == token.SINGLELINECOMMENT && l.source[l.tokenOffset] == '#' && !l.atStart() {
+			// A hashbang comment is only allowed at the start of the input.
+			return token.INVALID_TOKEN
+		}
+		// Comments change neither the state nor the previous token.
+		return tok
+	}
+
 	// There is an ambiguity in the language that a slash can either represent
 	// a division operator, or start a regular expression literal. This gets
 	// disambiguated at the grammar level - division always follows an
@@ -647,9 +656,14 @@ restart:
 		//   set:   start of a division operator (/ or /=)
 		switch tok {
 		case token.NEW, token.DELETE, token.VOID, token.TYPEOF, token.INSTANCEOF,
-			token.IN, token.DO, token.RETURN, token.CASE, token.THROW, token.ELSE:
+			token.IN, token.DO, token.RETURN, token.CASE, token.THROW, token.ELSE, token.EXTENDS:
 
-			l.State &^= 1
+			if l.token == token.DOT || l.token == token.QUESTDOT {
+				// A property name, as in "a.delete / 2".
+				l.State |= 1
+			} else {
+				l.State &^= 1
+			}
 		case token.TEMPLATEHEAD:
 			l.State |= 1
 			l.pushState(StateTemplate)
@@ -661,7 +675,7 @@ restart:
 			// TODO support if (...) /aaaa/;
 			l.State |= 1
 		case token.PLUSPLUS, token.MINUSMINUS:
-			if prevLine != l.tokenLine {
+			if l.lineBreakBefore() {
 				// This is a pre-increment/decrement, so we expect a regular expression.
 				l.State &^= 1
 			}
@@ -691,8 +705,9 @@ restart:
 						var isArrowFunc bool
 						switch nextTok() {
 						case token.EXTENDS:
+							copy.State |= 1 // tsc scans a slash here, not a regular expression
 							fourth := nextTok()
-							isArrowFunc = fourth != token.ASSIGN && fourth != token.GT
+							isArrowFunc = fourth != token.ASSIGN && fourth != token.GT && fourth != token.DIV
 						case token.COMMA, token.ASSIGN:
 							isArrowFunc = true
 						}
@@ -723,10 +738,8 @@ restart:
 			if l.State >= StateTemplate {
 				l.popState()
 			}
-		case token.SINGLELINECOMMENT, token.MULTILINECOMMENT:
-			break
 		case token.EXCL:
-			if l.Dialect != Javascript && prevLine == l.tokenLine {
+			if l.Dialect != Javascript && !l.lineBreakBefore() {
 				switch l.token {
 				case token.RPAREN, token.RBRACK, token.RBRACE, token.PRIVATEIDENTIFIER,
 					token.IDENTIFIER, token.NOSUBSTITUTIONTEMPLATE, token.THIS,
@@ -790,6 +803,7 @@ restart:
 		}
 	}
 	l.token = tok
+	l.lastEnd = l.offset
 	return tok
 }
 

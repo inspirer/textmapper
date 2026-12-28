@@ -2,6 +2,7 @@ package js
 
 import (
 	"context"
+	"strings"
 
 	"github.com/inspirer/textmapper/parsers/js/token"
 )
@@ -41,18 +42,20 @@ restart:
 			s.lexer.State = lexState ^ 1
 			s.lexer.Stack = s.lexer.Stack[:lexStack]
 			s.lexer.token = lastToken
+			s.lexer.lastEnd = lastEnd
 			tok = s.lexer.Next()
 		}
 	}
 	if len(stack) > 0 && endState != -1 && tok == token.LT && s.lexer.State == StateJsxTag && lexState <= StateTemplateExprDiv {
 		// JSX elements are expressions: in types, as in "x as (<T>() => T)" or "import('a')<T>",
 		// '<' starts type parameters or type arguments.
-		// ('~' starts an expression and never appears in a type.)
-		if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.TILDE), endState); !ok {
+		// (A regular expression starts any primary expression and never a type.)
+		if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.REGULAREXPRESSIONLITERAL), endState); !ok {
 			s.lexer.rewind(s.lexer.tokenOffset)
 			s.lexer.State = lexState | 1
 			s.lexer.Stack = s.lexer.Stack[:lexStack]
 			s.lexer.token = lastToken
+			s.lexer.lastEnd = lastEnd
 			tok = s.lexer.Next()
 		}
 	}
@@ -75,6 +78,7 @@ restart:
 				tok = token.GT
 				s.lexer.rewind(s.lexer.tokenOffset + 1)
 				s.lexer.token = tok
+				s.lexer.lastEnd = s.lexer.offset
 			}
 		}
 	case token.LTLT:
@@ -84,11 +88,12 @@ restart:
 		if _, success := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(tok), endState); !success {
 			// Split '<<' into two '<' tokens only in type contexts (e.g. "Foo<<T>() => T>"),
 			// not at expression start (e.g. "<<T>() => T>x").
-			if _, isExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.TILDE), endState); !isExpr {
+			if _, isExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.REGULAREXPRESSIONLITERAL), endState); !isExpr {
 				if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.LT), endState); ok {
 					tok = token.LT
 					s.lexer.rewind(s.lexer.tokenOffset + 1)
 					s.lexer.token = tok
+					s.lexer.lastEnd = s.lexer.offset
 				}
 			}
 		}
@@ -253,6 +258,7 @@ func (s *TokenStream) insertSC(next symbol, state int16, offset, prevLine, lexSt
 		s.lexer.State = lexState &^ 1
 		s.lexer.Stack = s.lexer.Stack[:lexStack]
 		s.lexer.token = token.SEMICOLON
+		s.lexer.lastEnd = offset
 		s.lastToken = token.SEMICOLON
 		s.lastEnd = offset
 		s.lastLine = prevLine
@@ -286,6 +292,11 @@ func (s *TokenStream) ambiguous(tok, lastToken token.Type) bool {
 		return true
 	}
 	return false
+}
+
+// hasLineBreak reports whether s contains a line terminator: LF, CR, LS (U+2028) or PS (U+2029).
+func hasLineBreak(s string) bool {
+	return strings.IndexByte(s, '\n') >= 0 || hasLineTerminator(s)
 }
 
 // hasLineTerminator reports whether s contains CR, LS (U+2028) or PS (U+2029).

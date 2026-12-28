@@ -138,6 +138,7 @@ var parseTests = []struct {
 		// After ')', '}', await and yield, a slash starts a regular expression only where an
 		// operand is expected.
 		`if (a) «/re/».test(b)`,
+		`class A extends «/re/» {} x = class extends «/re/» {};`,
 		`{} «/re/g».test(b)`,
 		`await «/x.y/g»;`,
 		`function* g() { yield «/re/»; }`,
@@ -362,6 +363,8 @@ var parseTests = []struct {
 		`«--1**«2**a++»»;`,
 	}},
 	{js.Javascript, js.MultiplicativeExpr, []string{
+		// After a dot, keywords are names, so a slash is a division.
+		`x = «a.delete / 2»; y = «a?.new / 2»; z = «x.in / 2»; w = «a.return / b»;`,
 		`/*no expectations*/ 1;`,
 		`«1*2»;`,
 		`1+«2/3»;`,
@@ -1291,6 +1294,8 @@ var parseTests = []struct {
 	// JSX
 	{js.Javascript, js.JSXElement, []string{
 		`if (a) «<div/>»; x = (a) ? «<b></b>» : 1;`,
+		// JSX elements are primary expressions.
+		`class A extends «<B/>» {} x = new «<a/>»;`,
 		`var a = «<div
 		       >ABC</div>»;`,
 		`var a = «<div/>»;`,
@@ -1968,6 +1973,8 @@ var parseTests = []struct {
 		`a = Math.round((«foo.bar!» / 2));`,
 		`a = Math.round((«foo.let!» / 2));`,
 		`a = Math.round((«foo.asserts!» / 2));`,
+		// Comments between tokens do not change the previous token.
+		`const r = «x /* c */ !»/ 2 / 1;`,
 	}},
 	{js.Typescript, js.TsAsExpr, []string{
 		`var a = «a as b»`,
@@ -2043,6 +2050,8 @@ var parseTests = []struct {
 		"var a = «<input value={`test ${index/4|0}`} disabled={foo%10 ? null : true} />»",
 		// Type arguments.
 		`const x = «<GenericComponent<Props> a={10} b="hi"/>»;`, // TS 2.9
+		// A JSX element with an attribute named extends, rather than a generic arrow function.
+		`w = «<T extends/>»; v = «<T extends />»; u = «<T extends>x</T>»;`,
 		`var a = «<out>«<in a="1"/>»</out>»;`,
 		`const x = «<div>(hello)</div>»;`,
 
