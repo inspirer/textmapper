@@ -74,7 +74,7 @@ const (
 	File               // (ModuleItem)*
 	Finally            // Block
 	FnArrow
-	ForBinding       // BindingPattern? NameIdent?
+	ForBinding       // BindingPattern? NameIdent? TsExclToken? TsTypeAnnotation? Initializer?
 	ForCondition     // Expr?
 	ForFinalExpr     // Expr?
 	ForInStmt        // var=Expr object=Expr Stmt

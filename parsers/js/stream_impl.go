@@ -27,15 +27,27 @@ func (s *TokenStream) next(ctx context.Context, stack []stackEntry, endState int
 
 	lastToken := s.lastToken
 	lastEnd := s.lastEnd
-	lastLine := s.lastLine
+	lastEndLine := s.lastEndLine
 restart:
 	lexState, lexStack := s.lexer.State, len(s.lexer.Stack)
 	tok := s.lexer.Next()
+	if (tok == token.LT || tok == token.MINUSMINUS) && s.script && s.lexer.Dialect == Javascript && lexState <= StateTemplateExprDiv {
+		if commentEnd := s.htmlComment(tok, lastToken, lastEnd, lastEndLine); commentEnd >= 0 {
+			start, _ := s.lexer.Pos()
+			s.lexer.rewind(commentEnd)
+			s.lexer.State = lexState
+			s.lexer.Stack = s.lexer.Stack[:lexStack]
+			s.lexer.token = lastToken
+			s.lexer.lastEnd = lastEnd
+			s.pending = append(s.pending, symbol{int32(token.SINGLELINECOMMENT), start, commentEnd})
+			goto restart
+		}
+	}
 	if len(stack) > 0 && endState != -1 && lexState <= StateTemplateExprDiv && s.ambiguous(tok, lastToken) {
 		// The lexer guesses from the previous token alone whether an operator or an operand
 		// comes next, that is whether a slash starts a regular expression and whether '<'
-		// starts a JSX element. After ')', '}', '>', await, yield, default and of, both are
-		// possible: the parser knows.
+		// starts a JSX element. After ')', '}', '>', '!', '++', '--', await, yield, default
+		// and of, both are possible: the parser knows.
 		_, wantOperator := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DIV), endState)
 		if wantOperator != (lexState&1 == 1) {
 			s.lexer.rewind(s.lexer.tokenOffset)
@@ -102,8 +114,10 @@ restart:
 	ret := symbol{int32(tok), start, end}
 	line := s.lexer.Line()
 
-	newLine := line != s.lastLine
-	if !newLine && s.listener != nil && start > lastEnd {
+	// Note: multi-line tokens (templates, strings with line continuations) end on a later line
+	// than they start.
+	newLine := line != lastEndLine
+	if !newLine && start > lastEnd {
 		// Lines are counted by '\n' only; CR, LS and PS (on their own, or in comments) also
 		// separate lines for semicolon insertion.
 		newLine = hasLineTerminator(s.lexer.source[lastEnd:start])
@@ -111,14 +125,23 @@ restart:
 	s.lastToken = tok
 	s.lastEnd = end
 	s.lastLine = line
+	s.lastEndLine = s.lexer.line
 
-	if !(newLine || tok == token.RBRACE || tok == token.EOI || lastToken == token.RPAREN) || lastToken == token.SEMICOLON || s.listener == nil {
-		// Note: no semicolon insertion during lookaheads or error recovery.
+	if !(newLine || tok == token.RBRACE || tok == token.EOI || lastToken == token.RPAREN) || lastToken == token.SEMICOLON {
 		return ret
 	}
 
-	insertSC := func(state int16) symbol {
-		return s.insertSC(ret, state, lastEnd, lastLine, lexState, lexStack)
+	insertSC := func() symbol {
+		sym, _ := s.insertSC(ret, stack, endState, lastEnd, lastEndLine, lexState, lexStack)
+		return sym
+	}
+	// A restricted production needs a semicolon before tok: where none can be inserted (in the
+	// header of a for statement), tok is an error.
+	restrictedSC := func() symbol {
+		if sym, ok := s.insertSC(ret, stack, endState, lastEnd, lastEndLine, lexState, lexStack); ok {
+			return sym
+		}
+		return symbol{int32(token.INVALID_TOKEN), ret.offset, ret.endoffset}
 	}
 
 	if s.recoveryMode {
@@ -127,13 +150,18 @@ restart:
 		// parser, so in general we insert more semicolons than needed. This is
 		// exactly what we want.
 		if newLine || tok == token.RBRACE || tok == token.EOI {
-			return insertSC(-1 /* no state */)
+			return insertSC()
 		}
 		return ret
 	}
+	if len(stack) == 0 {
+		// The first token of a lookahead. Lookaheads insert semicolons too (without reporting
+		// them), but not before their first token.
+		return ret
+	}
 
-	// We might need to insert a semicolon.
-	// See 12.9.1 Rules of Automatic Semicolon Insertion
+	// Automatic semicolon insertion (ECMA-262): insert ';' before an offending token after a line
+	// terminator, before '}' or end of input, or when a line terminator breaks a restricted production.
 	if newLine {
 		// All but one of the restricted productions can be detected by looking
 		// at the last and current tokens.
@@ -141,50 +169,67 @@ restart:
 		switch lastToken {
 		case token.CONTINUE, token.BREAK, token.RETURN, token.THROW:
 			// Only a token that could start the label or the operand is restricted:
-			// "return\n;" is a single return statement.
-			restricted = tok != token.SEMICOLON
+			// "return\n;" is a single return statement. (As names, as in "a.return\n(1)", these
+			// keywords have no rule.)
+			restricted = tok != token.SEMICOLON && restrictedOperandStates[int(stack[len(stack)-1].state)]
 		case token.YIELD:
 			// Only a token that could start '*' or an operand is restricted:
 			// "(yield\n)", "[yield\n, 1]", and "yield\n;" do not insert a semicolon.
 			switch tok {
-			case token.SEMICOLON, token.RPAREN, token.RBRACK, token.RBRACE, token.COMMA, token.COLON, token.EOI:
+			case token.SEMICOLON, token.RPAREN, token.RBRACK, token.RBRACE, token.COMMA, token.COLON, token.EOI,
+				token.TEMPLATEMIDDLE, token.TEMPLATETAIL:
 			default:
 				restricted = afterYieldStates[int(stack[len(stack)-1].state)]
 			}
 		case token.ASYNC:
 			if afterAsyncStates[int(stack[len(stack)-1].state)] {
 				switch {
+				case tok == token.LPAREN || tok == token.LT || s.forOfTarget(tok, stack, endState):
+					// "async\n(1)" is a call, and "for await (async\nof x)" is a loop, while
+					// "async\n(a) => 1" and "for (async\nof => 1;;)" cannot be async arrows.
+					// (After an operator, as in "a ? !async\n(b) : c => d", no arrow function can
+					// start.) Lookaheads skip this check: it only matters for invalid code, and
+					// these lookaheads would nest.
+					if s.listener != nil && startOfAsyncArrowStates[int(stack[len(stack)-1].state)] {
+						restricted, _ = AtStartOfArrowFunction(ctx, s, ret, s.session())
+					}
 				case startsName(tok):
 					restricted = true
-				case tok == token.LPAREN || tok == token.LT:
-					// "async\n(1)" is a call, while "async\n(a) => 1" cannot be an async arrow.
-					if s.laSession == nil {
-						s.laSession = &session{}
-					}
-					restricted, _ = AtStartOfArrowFunction(ctx, s, ret, s.laSession)
-				case startsMemberName(tok):
+				case startsMemberName(tok) || tok == token.IN || tok == token.INSTANCEOF:
 					_, canExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DOT), endState)
 					restricted = !canExpr
 				}
 			}
 		case token.USING:
 			// "using\nx" is two statements, but "using\n.x" or "using\nin x" is one.
-			if startsName(tok) {
+			if startsName(tok) && !s.forOfTarget(tok, stack, endState) {
 				restricted = afterUsingStates[int(stack[len(stack)-1].state)]
 			}
 		case token.ABSTRACT, token.ACCESSOR, token.DECLARE, token.OVERRIDE, token.PRIVATE,
 			token.PROTECTED, token.PUBLIC, token.READONLY, token.INTERFACE, token.TYPE,
 			token.MODULE, token.NAMESPACE:
 			// A line break ends these modifiers and declaration keywords: "abstract\nclass A {}"
-			// is an expression statement followed by a class. Inside class/interface bodies
-			// (where '.' cannot continue an expression), computed/private/numeric/generator
-			// members and in/instanceof names also end the modifier.
+			// is an expression statement followed by a class, and so does a decorator. Inside
+			// class/interface bodies (where '.' cannot continue an expression),
+			// computed/private/numeric/generator members and in/instanceof names also end the
+			// modifier.
 			if afterModifierStates[int(stack[len(stack)-1].state)] {
-				if startsName(tok) || tok == token.STRINGLITERAL {
+				if (startsName(tok) || tok == token.STRINGLITERAL || tok == token.ATSIGN) && !s.forOfTarget(tok, stack, endState) {
 					restricted = true
 				} else if startsMemberName(tok) || tok == token.IN || tok == token.INSTANCEOF {
 					_, canExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DOT), endState)
 					restricted = !canExpr
+				}
+			}
+		case token.STATIC:
+			// "static\nclass A {}" is two statements as well. In class bodies, only a decorator
+			// starts another member: the name of a static member can be on the next line.
+			if afterModifierStates[int(stack[len(stack)-1].state)] {
+				switch {
+				case tok == token.ATSIGN:
+					restricted = true
+				case startsName(tok) && !s.forOfTarget(tok, stack, endState):
+					_, restricted = reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DOT), endState)
 				}
 			}
 		case token.STRINGLITERAL:
@@ -193,7 +238,7 @@ restart:
 		}
 
 		if restricted {
-			return insertSC(stack[len(stack)-1].state)
+			return restrictedSC()
 		}
 	}
 
@@ -204,13 +249,13 @@ restart:
 	if newLine && success && (tok == token.PLUSPLUS || tok == token.MINUSMINUS || tok == token.AS ||
 		tok == token.SATISFIES || tok == token.EXCL || tok == token.ASSIGNGT) {
 		if noLineBreakStates[int(state)] {
-			return insertSC(state)
+			return restrictedSC()
 		}
 	}
 	if newLine && success && (tok == token.LT || tok == token.LBRACK) && sameLineInTypeStates[int(state)] {
 		// Type arguments, and the brackets of array and indexed access types, start on the
 		// same line.
-		return insertSC(state)
+		return restrictedSC()
 	}
 
 	if success {
@@ -221,31 +266,34 @@ restart:
 		// Not all closing braces require a semicolon. Double checking.
 		if _, success = reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.SEMICOLON), endState); success || lastToken == token.DOT {
 			// We always insert a semicolon between a dot and a closing brace.
-			return insertSC(state)
+			return insertSC()
 		}
 		return ret
 	}
 
 	if newLine || tok == token.EOI {
-		return insertSC(state)
+		return insertSC()
 	}
 
 	if lastToken == token.RPAREN && doWhileStates[int(gotoState(state, int32(token.SEMICOLON)))] {
-		return insertSC(state)
+		return insertSC()
 	}
 	return ret
 }
 
-// insertSC inserts and reports a semicolon, unless there is a overriding rule
-// forbidding insertion in this particular location.
-func (s *TokenStream) insertSC(next symbol, state int16, offset, prevLine, lexState, lexStack int) symbol {
-	if !s.recoveryMode {
-		stateAfterSC := gotoState(state, int32(token.SEMICOLON))
-		if stateAfterSC == emptyStatementState || forSCStates[int(stateAfterSC)] {
-			// ".. a semicolon is never inserted automatically if the semicolon would
-			// then be parsed as an empty statement or if that semicolon would become
-			// one of the two semicolons in the header of a for statement."
-			return next
+// insertSC inserts and reports a semicolon before next, unless there is an overriding rule
+// forbidding insertion in this particular location (then it returns next and false).
+func (s *TokenStream) insertSC(next symbol, stack []stackEntry, endState int16, offset, prevEndLine, lexState, lexStack int) (symbol, bool) {
+	if !s.recoveryMode && len(stack) > 0 {
+		// Note: the reductions before the semicolon can differ from those before the next token.
+		if state, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.SEMICOLON), endState); ok {
+			stateAfterSC := gotoState(state, int32(token.SEMICOLON))
+			if stateAfterSC == emptyStatementState || forSCStates[int(stateAfterSC)] {
+				// ".. a semicolon is never inserted automatically if the semicolon would
+				// then be parsed as an empty statement or if that semicolon would become
+				// one of the two semicolons in the header of a for statement."
+				return next, false
+			}
 		}
 	}
 
@@ -261,13 +309,70 @@ func (s *TokenStream) insertSC(next symbol, state int16, offset, prevLine, lexSt
 		s.lexer.lastEnd = offset
 		s.lastToken = token.SEMICOLON
 		s.lastEnd = offset
-		s.lastLine = prevLine
+		s.lastLine = prevEndLine
+		s.lastEndLine = prevEndLine
 	} else {
 		s.delayed = next
 	}
 	ret := symbol{int32(token.SEMICOLON), offset, offset}
-	s.listener(InsertedSemicolon, offset, offset)
-	return ret
+	if s.listener != nil {
+		// Note: lookaheads do not report inserted semicolons.
+		s.listener(InsertedSemicolon, offset, offset)
+	}
+	return ret, true
+}
+
+// forOfTarget reports whether tok is the of of a for-of loop whose target is the previous token,
+// as in "for (using\nof x)".
+func (s *TokenStream) forOfTarget(tok token.Type, stack []stackEntry, endState int16) bool {
+	if tok != token.OF {
+		return false
+	}
+	state, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.OF), endState)
+	return ok && forOfTargetStates[int(state)]
+}
+
+// session returns the session for the lookaheads that the stream starts. (They are rare, so it is
+// allocated on first use; the parser keeps its own session on the stack.)
+func (s *TokenStream) session() *session {
+	if s.laSession == nil {
+		s.laSession = &session{}
+	}
+	return s.laSession
+}
+
+// htmlComment returns the end of an HTML-like comment (Annex B) that starts with the token just
+// scanned, or -1. In scripts, "<!--" starts a comment anywhere, and "-->" as the first token of a
+// line (or of the input). Both extend to the end of the line.
+func (s *TokenStream) htmlComment(tok, lastToken token.Type, lastEnd, lastEndLine int) int {
+	start, end := s.lexer.Pos()
+	src := s.lexer.source
+	switch tok {
+	case token.LT:
+		if !strings.HasPrefix(src[end:], "!--") {
+			return -1
+		}
+	case token.MINUSMINUS:
+		if end >= len(src) || src[end] != '>' {
+			return -1
+		}
+		if lastToken != token.UNAVAILABLE && s.lexer.Line() == lastEndLine && !hasLineTerminator(src[lastEnd:start]) {
+			return -1
+		}
+	default:
+		return -1
+	}
+	for i := end; i < len(src); i++ {
+		switch src[i] {
+		case '\n', '\r':
+			return i
+		case 0xe2: // LS and PS are e2 80 a8 and e2 80 a9 in UTF-8.
+			if i+2 < len(src) && src[i+1] == 0x80 && (src[i+2] == 0xa8 || src[i+2] == 0xa9) {
+				return i
+			}
+		}
+	}
+	return len(src)
 }
 
 // ambiguous reports whether tok follows a token after which both an operator and an operand
@@ -288,7 +393,8 @@ func (s *TokenStream) ambiguous(tok, lastToken token.Type) bool {
 		return false
 	}
 	switch lastToken {
-	case token.RPAREN, token.RBRACE, token.GT, token.AWAIT, token.YIELD, token.DEFAULT, token.OF:
+	case token.RPAREN, token.RBRACE, token.GT, token.AWAIT, token.YIELD, token.DEFAULT, token.OF,
+		token.EXCL, token.PLUSPLUS, token.MINUSMINUS:
 		return true
 	}
 	return false

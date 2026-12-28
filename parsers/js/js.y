@@ -6159,7 +6159,7 @@ BindingList_Yield_Await :
 ;
 
 ExclToken :
-  EXCL
+  /*.noLineBreak*/ EXCL
 ;
 
 LexicalBinding :
@@ -6627,9 +6627,11 @@ IterationStatement :
 | FOR LPAREN LeftHandSideExpression_NoLet IN Expression_In RPAREN Statement
 | FOR LPAREN LeftHandSideExpression_StartWithLet IN Expression_In RPAREN Statement
 | FOR LPAREN VAR ForBinding IN Expression_In RPAREN Statement
+| FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer IN Expression_In RPAREN Statement
+| FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer IN Expression_In RPAREN Statement
 | FOR LPAREN ForDeclaration IN Expression_In RPAREN Statement
-| FOR LPAREN LeftHandSideExpression_NoAsync_NoLet OF AssignmentExpression_In RPAREN Statement
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In RPAREN Statement
+| FOR LPAREN LeftHandSideExpression_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In RPAREN Statement
+| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In RPAREN Statement
 | FOR LPAREN VAR ForBinding OF AssignmentExpression_In RPAREN Statement
 | FOR LPAREN ForDeclaration OF AssignmentExpression_In RPAREN Statement
 | FOR LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In RPAREN Statement
@@ -6648,11 +6650,13 @@ IterationStatement_Await :
 | FOR LPAREN LeftHandSideExpression_Await_NoLet IN Expression_In_Await RPAREN Statement_Await
 | FOR LPAREN LeftHandSideExpression_Await_StartWithLet IN Expression_In_Await RPAREN Statement_Await
 | FOR LPAREN VAR ForBinding_Await IN Expression_In_Await RPAREN Statement_Await
+| FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer_Await IN Expression_In_Await RPAREN Statement_Await
+| FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer_Await IN Expression_In_Await RPAREN Statement_Await
 | FOR LPAREN ForDeclaration_Await IN Expression_In_Await RPAREN Statement_Await
-| FOR AWAIT LPAREN LeftHandSideExpression_Await_NoAsync_NoLet OF AssignmentExpression_In_Await RPAREN Statement_Await
-| FOR LPAREN LeftHandSideExpression_Await_NoAsync_NoLet OF AssignmentExpression_In_Await RPAREN Statement_Await
-| FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In_Await RPAREN Statement_Await
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR AWAIT LPAREN LeftHandSideExpression_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR LPAREN LeftHandSideExpression_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN Statement_Await
+| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN Statement_Await
 | FOR AWAIT LPAREN VAR ForBinding_Await OF AssignmentExpression_In_Await RPAREN Statement_Await
 | FOR LPAREN VAR ForBinding_Await OF AssignmentExpression_In_Await RPAREN Statement_Await
 | FOR AWAIT LPAREN ForDeclaration_Await OF AssignmentExpression_In_Await RPAREN Statement_Await
@@ -6675,9 +6679,11 @@ IterationStatement_Yield :
 | FOR LPAREN LeftHandSideExpression_Yield_NoLet IN Expression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN LeftHandSideExpression_Yield_StartWithLet IN Expression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN VAR ForBinding_Yield IN Expression_In_Yield RPAREN Statement_Yield
+| FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer_Yield IN Expression_In_Yield RPAREN Statement_Yield
+| FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer_Yield IN Expression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN ForDeclaration_Yield IN Expression_In_Yield RPAREN Statement_Yield
-| FOR LPAREN LeftHandSideExpression_Yield_NoAsync_NoLet OF AssignmentExpression_In_Yield RPAREN Statement_Yield
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In_Yield RPAREN Statement_Yield
+| FOR LPAREN LeftHandSideExpression_Yield_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN Statement_Yield
+| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN VAR ForBinding_Yield OF AssignmentExpression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN ForDeclaration_Yield OF AssignmentExpression_In_Yield RPAREN Statement_Yield
 | FOR LPAREN UsingKeyword BindingIdentifier_WithoutAs_WithoutSatisfies_WithoutOf OF AssignmentExpression_In_Yield RPAREN Statement_Yield
@@ -6696,11 +6702,13 @@ IterationStatement_Yield_Await :
 | FOR LPAREN LeftHandSideExpression_Yield_Await_NoLet IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN LeftHandSideExpression_Yield_Await_StartWithLet IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN VAR ForBinding_Yield_Await IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer_Yield_Await IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer_Yield_Await IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN ForDeclaration_Yield_Await IN Expression_In_Yield_Await RPAREN Statement_Yield_Await
-| FOR AWAIT LPAREN LeftHandSideExpression_Yield_Await_NoAsync_NoLet OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
-| FOR LPAREN LeftHandSideExpression_Yield_Await_NoAsync_NoLet OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
-| FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
-| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR AWAIT LPAREN LeftHandSideExpression_Yield_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN LeftHandSideExpression_Yield_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
+| FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR AWAIT LPAREN VAR ForBinding_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR LPAREN VAR ForBinding_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
 | FOR AWAIT LPAREN ForDeclaration_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN Statement_Yield_Await
@@ -6781,32 +6789,32 @@ ForFinalExpression_Yield_Await :
 
 ContinueStatement :
   CONTINUE SEMICOLON
-| CONTINUE /*.noLineBreak*/ LabelIdentifier SEMICOLON
+| CONTINUE /*.restrictedOperand*/ LabelIdentifier SEMICOLON
 ;
 
 BreakStatement :
   BREAK SEMICOLON
-| BREAK /*.noLineBreak*/ LabelIdentifier SEMICOLON
+| BREAK /*.restrictedOperand*/ LabelIdentifier SEMICOLON
 ;
 
 ReturnStatement :
   RETURN SEMICOLON
-| RETURN /*.noLineBreak*/ Expression_In SEMICOLON
+| RETURN /*.restrictedOperand*/ Expression_In SEMICOLON
 ;
 
 ReturnStatement_Await :
   RETURN SEMICOLON
-| RETURN /*.noLineBreak*/ Expression_In_Await SEMICOLON
+| RETURN /*.restrictedOperand*/ Expression_In_Await SEMICOLON
 ;
 
 ReturnStatement_Yield :
   RETURN SEMICOLON
-| RETURN /*.noLineBreak*/ Expression_In_Yield SEMICOLON
+| RETURN /*.restrictedOperand*/ Expression_In_Yield SEMICOLON
 ;
 
 ReturnStatement_Yield_Await :
   RETURN SEMICOLON
-| RETURN /*.noLineBreak*/ Expression_In_Yield_Await SEMICOLON
+| RETURN /*.restrictedOperand*/ Expression_In_Yield_Await SEMICOLON
 ;
 
 WithStatement :
@@ -6922,19 +6930,19 @@ LabelledStatement_Yield_Await :
 ;
 
 ThrowStatement :
-  THROW /*.noLineBreak*/ Expression_In SEMICOLON
+  THROW /*.restrictedOperand*/ Expression_In SEMICOLON
 ;
 
 ThrowStatement_Await :
-  THROW /*.noLineBreak*/ Expression_In_Await SEMICOLON
+  THROW /*.restrictedOperand*/ Expression_In_Await SEMICOLON
 ;
 
 ThrowStatement_Yield :
-  THROW /*.noLineBreak*/ Expression_In_Yield SEMICOLON
+  THROW /*.restrictedOperand*/ Expression_In_Yield SEMICOLON
 ;
 
 ThrowStatement_Yield_Await :
-  THROW /*.noLineBreak*/ Expression_In_Yield_Await SEMICOLON
+  THROW /*.restrictedOperand*/ Expression_In_Yield_Await SEMICOLON
 ;
 
 TryStatement :
@@ -7128,11 +7136,11 @@ StartOfArrowFunction :
 ;
 
 AsyncArrowFunction :
-  ASYNC /*.afterAsync*/ /*.noLineBreak*/ lookahead_StartOfArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT AsyncConciseBody
+  ASYNC /*.afterAsync*/ /*.startOfAsyncArrow*/ /*.noLineBreak*/ lookahead_StartOfArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT AsyncConciseBody
 ;
 
 AsyncArrowFunction_In :
-  ASYNC /*.afterAsync*/ /*.noLineBreak*/ lookahead_StartOfArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT AsyncConciseBody_In
+  ASYNC /*.afterAsync*/ /*.startOfAsyncArrow*/ /*.noLineBreak*/ lookahead_StartOfArrowFunction ArrowParameters /*.noLineBreak*/ ASSIGNGT AsyncConciseBody_In
 ;
 
 AsyncConciseBody :
@@ -7538,7 +7546,7 @@ ClassElementList_Yield_Await :
 Modifier :
   AccessibilityModifier
 | Decorator
-| STATIC
+| StaticModifier
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
@@ -7548,17 +7556,16 @@ Modifier :
 Modifier_Await :
   AccessibilityModifier
 | Decorator_Await
-| STATIC
+| StaticModifier
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
 | ACCESSOR /*.afterModifier*/
 ;
 
-Modifier_Await_WithDeclare :
+Modifier_Await_WithDeclare_WithoutStatic :
   AccessibilityModifier
 | Decorator_Await
-| STATIC
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
@@ -7566,10 +7573,9 @@ Modifier_Await_WithDeclare :
 | DECLARE /*.afterModifier*/
 ;
 
-Modifier_WithDeclare :
+Modifier_WithDeclare_WithoutStatic :
   AccessibilityModifier
 | Decorator
-| STATIC
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
@@ -7580,7 +7586,7 @@ Modifier_WithDeclare :
 Modifier_Yield :
   AccessibilityModifier
 | Decorator_Yield
-| STATIC
+| StaticModifier
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
@@ -7590,17 +7596,16 @@ Modifier_Yield :
 Modifier_Yield_Await :
   AccessibilityModifier
 | Decorator_Yield_Await
-| STATIC
+| StaticModifier
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
 | ACCESSOR /*.afterModifier*/
 ;
 
-Modifier_Yield_Await_WithDeclare :
+Modifier_Yield_Await_WithDeclare_WithoutStatic :
   AccessibilityModifier
 | Decorator_Yield_Await
-| STATIC
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
@@ -7608,15 +7613,18 @@ Modifier_Yield_Await_WithDeclare :
 | DECLARE /*.afterModifier*/
 ;
 
-Modifier_Yield_WithDeclare :
+Modifier_Yield_WithDeclare_WithoutStatic :
   AccessibilityModifier
 | Decorator_Yield
-| STATIC
 | ABSTRACT /*.afterModifier*/
 | OVERRIDE /*.afterModifier*/
 | READONLY /*.afterModifier*/
 | ACCESSOR /*.afterModifier*/
 | DECLARE /*.afterModifier*/
+;
+
+StaticModifier :
+  STATIC /*.afterModifier*/
 ;
 
 Modifiers :
@@ -7629,14 +7637,14 @@ Modifiers_Await :
 | Modifiers_Await Modifier_Await
 ;
 
-Modifiers_Await_WithDeclare :
-  Modifier_Await_WithDeclare
-| Modifiers_Await_WithDeclare Modifier_Await_WithDeclare
+Modifiers_Await_WithDeclare_WithoutStatic :
+  Modifier_Await_WithDeclare_WithoutStatic
+| Modifiers_Await_WithDeclare_WithoutStatic Modifier_Await_WithDeclare_WithoutStatic
 ;
 
-Modifiers_WithDeclare :
-  Modifier_WithDeclare
-| Modifiers_WithDeclare Modifier_WithDeclare
+Modifiers_WithDeclare_WithoutStatic :
+  Modifier_WithDeclare_WithoutStatic
+| Modifiers_WithDeclare_WithoutStatic Modifier_WithDeclare_WithoutStatic
 ;
 
 Modifiers_Yield :
@@ -7649,20 +7657,46 @@ Modifiers_Yield_Await :
 | Modifiers_Yield_Await Modifier_Yield_Await
 ;
 
-Modifiers_Yield_Await_WithDeclare :
-  Modifier_Yield_Await_WithDeclare
-| Modifiers_Yield_Await_WithDeclare Modifier_Yield_Await_WithDeclare
+Modifiers_Yield_Await_WithDeclare_WithoutStatic :
+  Modifier_Yield_Await_WithDeclare_WithoutStatic
+| Modifiers_Yield_Await_WithDeclare_WithoutStatic Modifier_Yield_Await_WithDeclare_WithoutStatic
 ;
 
-Modifiers_Yield_WithDeclare :
-  Modifier_Yield_WithDeclare
-| Modifiers_Yield_WithDeclare Modifier_Yield_WithDeclare
+Modifiers_Yield_WithDeclare_WithoutStatic :
+  Modifier_Yield_WithDeclare_WithoutStatic
+| Modifiers_Yield_WithDeclare_WithoutStatic Modifier_Yield_WithDeclare_WithoutStatic
+;
+
+StaticModifiers :
+  Modifiers_WithDeclare_WithoutStatic StaticModifier
+| StaticModifier
+| StaticModifiers Modifier_WithDeclare_WithoutStatic
+;
+
+StaticModifiers_Await :
+  Modifiers_Await_WithDeclare_WithoutStatic StaticModifier
+| StaticModifier
+| StaticModifiers_Await Modifier_Await_WithDeclare_WithoutStatic
+;
+
+StaticModifiers_Yield :
+  Modifiers_Yield_WithDeclare_WithoutStatic StaticModifier
+| StaticModifier
+| StaticModifiers_Yield Modifier_Yield_WithDeclare_WithoutStatic
+;
+
+StaticModifiers_Yield_Await :
+  Modifiers_Yield_Await_WithDeclare_WithoutStatic StaticModifier
+| StaticModifier
+| StaticModifiers_Yield_Await Modifier_Yield_Await_WithDeclare_WithoutStatic
 ;
 
 ClassElement :
-  Modifiers_WithDeclare MethodDefinition
+  Modifiers_WithDeclare_WithoutStatic MethodDefinition
+| StaticModifiers MethodDefinition
 | MethodDefinition
-| Modifiers_WithDeclare FieldDefinition
+| Modifiers_WithDeclare_WithoutStatic FieldDefinition
+| StaticModifiers FieldDefinition
 | FieldDefinition
 | IndexSignature_WithDeclare SEMICOLON
 | ClassStaticBlock
@@ -7671,9 +7705,11 @@ ClassElement :
 ;
 
 ClassElement_Await :
-  Modifiers_Await_WithDeclare MethodDefinition_Await
+  Modifiers_Await_WithDeclare_WithoutStatic MethodDefinition_Await
+| StaticModifiers_Await MethodDefinition_Await
 | MethodDefinition_Await
-| Modifiers_Await_WithDeclare FieldDefinition_Await
+| Modifiers_Await_WithDeclare_WithoutStatic FieldDefinition_Await
+| StaticModifiers_Await FieldDefinition_Await
 | FieldDefinition_Await
 | IndexSignature_Await_WithDeclare SEMICOLON
 | ClassStaticBlock
@@ -7682,9 +7718,11 @@ ClassElement_Await :
 ;
 
 ClassElement_Yield :
-  Modifiers_Yield_WithDeclare MethodDefinition_Yield
+  Modifiers_Yield_WithDeclare_WithoutStatic MethodDefinition_Yield
+| StaticModifiers_Yield MethodDefinition_Yield
 | MethodDefinition_Yield
-| Modifiers_Yield_WithDeclare FieldDefinition_Yield
+| Modifiers_Yield_WithDeclare_WithoutStatic FieldDefinition_Yield
+| StaticModifiers_Yield FieldDefinition_Yield
 | FieldDefinition_Yield
 | IndexSignature_Yield_WithDeclare SEMICOLON
 | ClassStaticBlock
@@ -7693,9 +7731,11 @@ ClassElement_Yield :
 ;
 
 ClassElement_Yield_Await :
-  Modifiers_Yield_Await_WithDeclare MethodDefinition_Yield_Await
+  Modifiers_Yield_Await_WithDeclare_WithoutStatic MethodDefinition_Yield_Await
+| StaticModifiers_Yield_Await MethodDefinition_Yield_Await
 | MethodDefinition_Yield_Await
-| Modifiers_Yield_Await_WithDeclare FieldDefinition_Yield_Await
+| Modifiers_Yield_Await_WithDeclare_WithoutStatic FieldDefinition_Yield_Await
+| StaticModifiers_Yield_Await FieldDefinition_Yield_Await
 | FieldDefinition_Yield_Await
 | IndexSignature_Yield_Await_WithDeclare SEMICOLON
 | ClassStaticBlock
@@ -7705,25 +7745,25 @@ ClassElement_Yield_Await :
 
 FieldDefinition :
   PropertyName QUEST TypeAnnotationopt Initializeropt_In SEMICOLON
-| PropertyName EXCL TypeAnnotationopt Initializeropt_In SEMICOLON
+| PropertyName /*.noLineBreak*/ EXCL TypeAnnotationopt Initializeropt_In SEMICOLON
 | PropertyName TypeAnnotationopt Initializeropt_In SEMICOLON
 ;
 
 FieldDefinition_Await :
   PropertyName_Await QUEST TypeAnnotationopt Initializeropt_In_Await SEMICOLON
-| PropertyName_Await EXCL TypeAnnotationopt Initializeropt_In_Await SEMICOLON
+| PropertyName_Await /*.noLineBreak*/ EXCL TypeAnnotationopt Initializeropt_In_Await SEMICOLON
 | PropertyName_Await TypeAnnotationopt Initializeropt_In_Await SEMICOLON
 ;
 
 FieldDefinition_Yield :
   PropertyName_Yield QUEST TypeAnnotationopt Initializeropt_In_Yield SEMICOLON
-| PropertyName_Yield EXCL TypeAnnotationopt Initializeropt_In_Yield SEMICOLON
+| PropertyName_Yield /*.noLineBreak*/ EXCL TypeAnnotationopt Initializeropt_In_Yield SEMICOLON
 | PropertyName_Yield TypeAnnotationopt Initializeropt_In_Yield SEMICOLON
 ;
 
 FieldDefinition_Yield_Await :
   PropertyName_Yield_Await QUEST TypeAnnotationopt Initializeropt_In_Yield_Await SEMICOLON
-| PropertyName_Yield_Await EXCL TypeAnnotationopt Initializeropt_In_Yield_Await SEMICOLON
+| PropertyName_Yield_Await /*.noLineBreak*/ EXCL TypeAnnotationopt Initializeropt_In_Yield_Await SEMICOLON
 | PropertyName_Yield_Await TypeAnnotationopt Initializeropt_In_Yield_Await SEMICOLON
 ;
 
@@ -9056,22 +9096,26 @@ IndexSignature :
 ;
 
 IndexSignature_Await_WithDeclare :
-  Modifiers_Await_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_Await_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+| StaticModifiers_Await LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 | LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 ;
 
 IndexSignature_WithDeclare :
-  Modifiers_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+| StaticModifiers LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 | LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 ;
 
 IndexSignature_Yield_Await_WithDeclare :
-  Modifiers_Yield_Await_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_Yield_Await_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+| StaticModifiers_Yield_Await LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 | LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 ;
 
 IndexSignature_Yield_WithDeclare :
-  Modifiers_Yield_WithDeclare LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_Yield_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+| StaticModifiers_Yield LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 | LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
 ;
 

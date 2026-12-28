@@ -1966,6 +1966,21 @@ func (n ForBinding) NameIdent() (NameIdent, bool) {
 	return NameIdent{child}, child.IsValid()
 }
 
+func (n ForBinding) TsExclToken() (TsExclToken, bool) {
+	child := n.Child(selector.TsExclToken)
+	return TsExclToken{child}, child.IsValid()
+}
+
+func (n ForBinding) TsTypeAnnotation() (TsTypeAnnotation, bool) {
+	child := n.Child(selector.TsTypeAnnotation)
+	return TsTypeAnnotation{child}, child.IsValid()
+}
+
+func (n ForBinding) Initializer() (Initializer, bool) {
+	child := n.Child(selector.Initializer)
+	return Initializer{child}, child.IsValid()
+}
+
 type ForCondition struct {
 	*Node
 }

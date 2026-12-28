@@ -16,11 +16,13 @@ type TokenStream struct {
 	pending      []symbol
 	delayed      symbol // by semicolon insertion and for splitting >> into two tokens
 	recoveryMode bool   // forces use of simplified semicolon insertion rules during error recovery
+	script       bool   // parsing a script: HTML-like comments are recognized (Annex B)
 
-	lastToken token.Type
-	lastEnd   int
-	lastLine  int // 1-based
-	laSession *session
+	lastToken   token.Type
+	lastEnd     int
+	lastLine    int // 1-based, the line where the last token starts
+	lastEndLine int // the line where it ends
+	laSession   *session
 }
 
 type symbol struct {
@@ -39,9 +41,11 @@ func (s *TokenStream) Init(content string, l Listener) {
 	s.pending = s.pending[:0]
 	s.delayed.symbol = noToken
 	s.recoveryMode = false
+	s.script = false
 	s.lastToken = token.UNAVAILABLE
 	s.lastEnd = 0
 	s.lastLine = 1
+	s.lastEndLine = 1
 	s.laSession = nil
 }
 

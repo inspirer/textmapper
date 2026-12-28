@@ -1119,8 +1119,9 @@ BindingList<In, Yield, Await>:
   | BindingList ',' LexicalBinding
 ;
 
+# On the next line, '!' starts an expression statement.
 ExclToken -> TsExclToken:
-    '!' ;
+    .noLineBreak '!' ;
 
 LexicalBinding<In, Yield, Await> -> LexicalBinding:
     BindingIdentifier ExclToken? TypeAnnotationopt Initializeropt
@@ -1236,12 +1237,17 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
           'in' object=Expression<+In> ')' Statement -> ForInStmt
   | 'for' '(' ('var' -> Var) ForBinding
           'in' object=Expression<+In> ')' Statement -> ForInStmtWithVar
+  # Non-strict web compatibility (ECMA-262 Annex B) allows initializers on var bindings in
+  # for-in heads; strict mode is checked in a later pass.
+  | 'for' '(' ('var' -> Var) (BindingIdentifier ExclToken? TypeAnnotationopt Initializer<~In> -> ForBinding)
+          'in' object=Expression<+In> ')' Statement -> ForInStmtWithVar
   | 'for' '(' ForDeclaration
           'in' object=Expression<+In> ')' Statement -> ForInStmtWithVar
+  # (.forOfTarget lets a line break separate the target from of, as in "for (using\nof x)".)
   | 'for' ([Await] 'await' -> Await)? '(' var=LeftHandSideExpression<+NoLet, +NoAsync>
-          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmt
+          .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmt
   | 'for' ([Await] 'await' -> Await)? '(' var=((('async' -> ReferenceIdent) -> IdentExpr) -> Expr /* interface */) (?= !StartOfArrowFunction)
-          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmt
+          .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmt
   | 'for' ([Await] 'await' -> Await)? '(' ('var' -> Var) ForBinding
           'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
   | 'for' ([Await] 'await' -> Await)? '(' ForDeclaration
@@ -1268,17 +1274,17 @@ ForFinalExpression<Yield, Await> -> ForFinalExpr:
 
 ContinueStatement -> ContinueStmt:
     'continue' ';'
-  | 'continue' .noLineBreak LabelIdentifier ';'
+  | 'continue' .restrictedOperand LabelIdentifier ';'
 ;
 
 BreakStatement -> BreakStmt:
     'break' ';'
-  | 'break' .noLineBreak LabelIdentifier ';'
+  | 'break' .restrictedOperand LabelIdentifier ';'
 ;
 
 ReturnStatement<Yield, Await> -> ReturnStmt:
     'return' ';'
-  | 'return' .noLineBreak Expression<+In> ';'
+  | 'return' .restrictedOperand Expression<+In> ';'
 ;
 
 WithStatement<Yield, Await> -> WithStmt:
@@ -1304,7 +1310,7 @@ LabelledStatement<Yield, Await> -> LabelledStmt:
     LabelIdentifier ':' StatementOrFunction ;
 
 ThrowStatement<Yield, Await> -> ThrowStmt:
-    'throw' .noLineBreak Expression<+In> ';' ;
+    'throw' .restrictedOperand Expression<+In> ';' ;
 
 TryStatement<Yield, Await> -> TryStmt:
     'try' Block Catch
@@ -1365,7 +1371,7 @@ StartOfArrowFunction:
 ;
 
 AsyncArrowFunction<In> -> AsyncArrowFunc:
-    'async' .afterAsync .noLineBreak (?= StartOfArrowFunction) ArrowParameters .noLineBreak ('=>' -> FnArrow) AsyncConciseBody ;
+    'async' .afterAsync .startOfAsyncArrow .noLineBreak (?= StartOfArrowFunction) ArrowParameters .noLineBreak ('=>' -> FnArrow) AsyncConciseBody ;
 
 # AsyncArrowHead :
 #      'async' .noLineBreak ArrowFormalParameters<~Yield, +Await> ;
@@ -1466,11 +1472,12 @@ ClassElementList<Yield, Await>:
 %interface Modifier;
 
 %flag WithDeclare = false;
+%flag WithoutStatic = false;
 
-Modifier<WithDeclare, Yield, Await> -> Modifier /* interface */:
+Modifier<WithDeclare, WithoutStatic, Yield, Await> -> Modifier /* interface */:
     AccessibilityModifier
   | Decorator
-  | 'static'                 -> Static
+  | [!WithoutStatic] StaticModifier
   | 'abstract' .afterModifier               -> TsAbstract
   | 'override' .afterModifier               -> TsOverride
   | 'readonly' .afterModifier               -> TsReadonly
@@ -1478,14 +1485,24 @@ Modifier<WithDeclare, Yield, Await> -> Modifier /* interface */:
   | [WithDeclare] 'declare' .afterModifier  -> TsDeclare
 ;
 
-Modifiers<WithDeclare, Yield, Await>:
+StaticModifier -> Modifier /* interface */:
+    'static' .afterModifier  -> Static ;
+
+Modifiers<WithDeclare, WithoutStatic, Yield, Await>:
     Modifier
   | Modifiers Modifier
 ;
 
+# The modifiers of a class member once they include static. A second static is the name of the
+# member: "static static" is a field, also when another member follows on the next line.
+StaticModifiers<Yield, Await>:
+    Modifiers<+WithDeclare, +WithoutStatic>? StaticModifier
+  | StaticModifiers Modifier<+WithDeclare, +WithoutStatic>
+;
+
 ClassElement<Yield, Await> -> ClassElement /* interface */:
-    Modifiers<+WithDeclare>? MethodDefinition  -> MemberMethod
-  | Modifiers<+WithDeclare>? FieldDefinition   -> MemberVar
+    (Modifiers<+WithDeclare, +WithoutStatic> | StaticModifiers)? MethodDefinition  -> MemberMethod
+  | (Modifiers<+WithDeclare, +WithoutStatic> | StaticModifiers)? FieldDefinition   -> MemberVar
   | IndexSignature<+WithDeclare> ';'           -> TsIndexMemberDecl
   | ClassStaticBlock
   | ';' -> EmptyDecl
@@ -1493,7 +1510,7 @@ ClassElement<Yield, Await> -> ClassElement /* interface */:
 ;
 
 FieldDefinition<Yield, Await>:
-    PropertyName (('?' -> TsOptional) | '!')? TypeAnnotationopt Initializeropt<+In> ';' ;
+    PropertyName (('?' -> TsOptional) | .noLineBreak '!')? TypeAnnotationopt Initializeropt<+In> ';' ;
 
 ClassStaticBlock -> StaticBlock:
     'static' ClassStaticBlockBody ;
@@ -2014,7 +2031,11 @@ ConstructSignature -> TsConstructSignature:
 # Note: using IdentifierName instead of BindingIdentifier to avoid r/r
 # conflicts with ComputedPropertyName.
 IndexSignature<WithDeclare, Yield, Await> -> TsIndexSignature:
-    Modifiers? '[' (IdentifierName -> NameIdent) ':' Type ']' TypeAnnotation ;
+    [!WithDeclare] Modifiers?
+          '[' (IdentifierName -> NameIdent) ':' Type ']' TypeAnnotation
+  | [WithDeclare] (Modifiers<+WithoutStatic> | StaticModifiers)?
+          '[' (IdentifierName -> NameIdent) ':' Type ']' TypeAnnotation
+;
 
 MethodSignature -> TsMethodSignature:
     Modifiers<~Yield, ~Await>? PropertyName<+WithoutNew, ~Yield, ~Await> ('?' -> TsOptional)? FormalParameters<~Yield, ~Await>
@@ -2384,19 +2405,23 @@ func (l *Lexer) popState() {
 {{define "streamStateVars" -}}
 	delayed      symbol // by semicolon insertion and for splitting >> into two tokens
 	recoveryMode bool   // forces use of simplified semicolon insertion rules during error recovery
+	script       bool   // parsing a script: HTML-like comments are recognized (Annex B)
 
-	lastToken token.Type
-	lastEnd   int
-	lastLine  int  // 1-based
-	laSession *session
+	lastToken   token.Type
+	lastEnd     int
+	lastLine    int // 1-based, the line where the last token starts
+	lastEndLine int // the line where it ends
+	laSession   *session
 {{end}}
 
 {{define "initStreamStateVars" -}}
 	s.delayed.symbol = noToken
 	s.recoveryMode = false
+	s.script = false
 	s.lastToken = token.UNAVAILABLE
 	s.lastEnd = 0
 	s.lastLine = 1
+	s.lastEndLine = 1
 	s.laSession = nil
 {{end}}
 
@@ -2404,4 +2429,12 @@ func (l *Lexer) popState() {
 func (s *TokenStream) SetDialect(d Dialect) {
 	s.lexer.Dialect = d
 }
+{{end}}
+
+{{define "onAfterParser" -}}
+{{range $index, $inp := .Parser.Inputs -}}
+{{if and (not $inp.Synthetic) (eq ($.NontermID $inp.Nonterm) "Script") -}}
+const scriptStartState = {{$index}}
+{{end -}}
+{{end -}}
 {{end}}

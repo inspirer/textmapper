@@ -81,6 +81,7 @@ func (s *session) enterLookahead(offset int) {
 
 func (p *Parser) parse(ctx context.Context, start, end int16, stream *TokenStream) error {
 	var s session
+	stream.script = start == scriptStartState
 
 	state := start
 	var lastErr SyntaxError

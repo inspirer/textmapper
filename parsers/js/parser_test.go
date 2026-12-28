@@ -23,6 +23,11 @@ var parseTests = []struct {
 		  «// abc2»
 		  var i = 1;     «// 8»
 		  «// abc2»`,
+
+		// Annex B: in scripts, "<!--" starts a comment, and so does "-->" as the first token of
+		// a line (multi-line comments with line breaks count as line breaks).
+		"/*asscript*/ «--> first line»\n x = 1; «<!-- c»\n y = a «<!--b»\n «-->c»\n /*\n*/ «-->d»\n z;",
+		"/*asscript*/ x = a\r«-->c»\u2028«-->d»\n /**/ «-->e»\n f;",
 	}},
 	{js.Javascript, js.MultiLineComment, []string{
 		`const a «/* te ** / st */» = 5;`,
@@ -160,6 +165,10 @@ var parseTests = []struct {
 		 «/abc/g»`,
 		`export {x} from "a"
 		 «/abc/g»`,
+
+		// After '++', '--' and '!', the parser decides whether an operand or an operator follows.
+		`if (x) ++«/re/».lastIndex; if (x) --«/re/».lastIndex; x = !«/re/».test(s);`,
+		"/*no expectations*/ x = y++ / 2 / 1; x = `a\nb`++ / 2 / 1;",
 	}},
 	{js.Javascript, js.Parenthesized, []string{
 		`c = «(1+2)»;`,
@@ -200,6 +209,8 @@ var parseTests = []struct {
 		`{} ({«a»,b: 1 in {}, f() {}, });`,
 	}},
 	{js.Javascript, js.Property, []string{
+		// Keywords with line break rules are names here.
+		"x = {«return\n: 1»}; y = {«throw\n: 2»};",
 		`{} ({a,«b: 1 in {}», f() {}, });`,
 		"console.log(`${Object.keys({a,«b: a/a», «c: /abc/g»})}`)",
 	}},
@@ -249,6 +260,7 @@ var parseTests = []struct {
 		"«tpl?.`abc`»",
 	}},
 	{js.Javascript, js.IndexAccess, []string{
+		"«a.continue\n[0]»;",
 		`«super[10]»();`,
 		`«super()[10]»();`,
 		`«s.a()[10]»();`,
@@ -263,6 +275,8 @@ var parseTests = []struct {
 		`««s?.a()?.[10]»?.[10]»();`,
 	}},
 	{js.Javascript, js.PropertyAccess, []string{
+		// A keyword after a dot is a property name, whatever its line break rules.
+		"x = ««a.return»\n.b»;",
 		`for (««let.a».b» in b);`,
 		`«a.b»();`,
 		`«a().b»();`,
@@ -302,6 +316,7 @@ var parseTests = []struct {
 		`«import.defer»("x"); «import.source»("y");`,
 	}},
 	{js.Javascript, js.CallExpr, []string{
+		"x = «a.return\n(1)»; «a.break\n(x)»;",
 		`«a()»;`,
 		`«a<number>()»;`,
 		`«call(a<number>, x)»;`,
@@ -342,6 +357,12 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.PreDec, []string{
 		`a(«--b», c)`,
+		// Modules have no HTML-like comments.
+		`x = a <!«--b»;`,
+	}},
+	{js.Typescript, js.PreDec, []string{
+		// TypeScript has no HTML-like comments, not even in scripts.
+		`/*asscript*/ x = a <!«--b»;`,
 	}},
 	{js.Javascript, js.UnaryExpr, []string{
 		`«delete a»
@@ -397,12 +418,14 @@ var parseTests = []struct {
 		// Private names can be tested with in (and only there in expressions).
 		`class A { #x; m(o) { return «#x in o» && ««#x in o» in p»; } }`,
 		`class A { #x; m(o) { return «#x in o» < 1; } }`,
+		"«async\nin x»;",
 		// Precedence makes this invalid; it is left to a later pass.
 		`class A { #x; m(o) { return 1 + «#x in o»; } }`,
 		`«1 in {}»;`,
 	}},
 	{js.Javascript, js.InstanceOfExpr, []string{
 		`if (1 >= 1 && «a instanceof Window») alert('true');`,
+		"«async\ninstanceof x»;",
 	}},
 	{js.Javascript, js.EqualityExpr, []string{
 		`if («a === b»);`,
@@ -638,11 +661,18 @@ var parseTests = []struct {
 		`«for (let a in b);»`,
 		`«for (var a in b);»`,
 		`«for (var [a] in b);»`,
+		// Annex B: an initializer of a variable (not a pattern) in non-strict code.
+		`«for (var a = 1 in b);» «for (var c = d ? e : f in g);»`,
 	}},
 	{js.Javascript, js.Await, []string{
 		`async function f() { for «await» (a of b); }`,
+		`async function f() { for «await» (async
+		 of y) {} }`,
 	}},
 	{js.Javascript, js.ForOfStmt, []string{
+		// A line break after using or a modifier does not end a for-of target.
+		"«for (using\nof x) ;» «for (abstract\nof x) ;» «for (readonly\nof x) ;» «for (private\nof x) ;»",
+		"«for (type\nof x) ;» «for (static\nof x) ;» «for await (async\nof x) ;» «for await (using\nof x) ;»",
 		`«for (a of b);»`,
 		`async function f() { «for await (a of b);» }`,
 		`«for await (a of b);»`,
@@ -765,7 +795,14 @@ var parseTests = []struct {
 		`function q(«a», «b») {}`,
 		`function q(«[id]», «{name: name}») {}`,
 	}},
+	{js.Javascript, js.ArrowFunc, []string{
+		// No arrow function can start after an operator, so this async is a function, whatever
+		// follows its arguments.
+		"x = a ? !async\n(b) : «c => d»; x = a ? new async\n(b) : «c => d»;",
+		"x = a ? b ** async\n(c) : «d => e»; switch (x) { case -async\n(b): «c => d» }",
+	}},
 	{js.Typescript, js.ArrowFunc, []string{
+		"x = a ? !async\n(b) : «c => d»; x = a ? b || async\n<T>(c) : «d => e»;",
 		`(«a => a + 1»)(1);`,
 		`(«(a,b) => { return a*b; }»)(1);`,
 		`const a = «<T extends object = {}>(opts: Foo<T>) => {}»;`,
@@ -776,6 +813,20 @@ var parseTests = []struct {
 
 		 var b = async
 		 «(v, c) => 1»`,
+
+		// Semicolons are inserted inside the lookaheads that recognize arrow functions and type
+		// arguments.
+		`const f = «(cb = «() => { return 1 }») => cb»;`,
+		`const f = «(b = function() { return 1 }) => b»;`,
+		`const f = «(b = class { static x = 1 }) => b»;`,
+		`const f = «(x: {
+		   a: number
+		   b: string
+		 }) => x»;`,
+		`const f = «(): {
+		   a: number
+		   b: string
+		 } => ({ a: 1, b: "" })»;`,
 	}},
 	{js.Javascript, js.ConciseBody, []string{
 		`(a => «a + 1»)(1);`,
@@ -842,6 +893,7 @@ var parseTests = []struct {
 		 , 1]; f(«yield»
 		 ); const z = { a: «yield»
 		 }; }`,
+		"function* g() { x = `${«yield»\n}`; y = `${«yield»\n}${z}`; }",
 	}},
 	{js.Javascript, js.AsyncArrowFunc, []string{
 		`for(«async of=>5»;;) {}`,
@@ -880,6 +932,36 @@ var parseTests = []struct {
 		  async
 		  a() {}
 		}`,
+	}},
+	{js.Javascript, js.MemberVar, []string{
+		// A line break ends async before any member name, including of, in and instanceof.
+		`class C {
+		   «async»
+		   of() {}
+		   «static async»
+		   of() {}
+		   «async»
+		   in() {}
+		   «async»
+		   instanceof() {}
+		   «async»
+		   «in»
+		 }`,
+		"class C { «async»\n«[x];» «async»\n«#p;» «async»\n«0;» «async»\n*g() {} «async»\n«'s';» }",
+		// A member has one static modifier: the second static is a name.
+		`class C {
+		   «static static»
+		   «static static = 1;»
+		   «static static»
+		   «x»
+		   «static readonly static»
+		   «[x]»
+		   «static static: T;» static static() {} static async static() {}
+		   «static»
+		   «@d x»
+		   «static
+		   y»
+		 }`,
 	}},
 	{js.Javascript, js.AsyncFunc, []string{
 		`«async function add2(x) {
@@ -1175,6 +1257,9 @@ var parseTests = []struct {
 
 		/* CR, LS and PS separate lines too, also in comments */
 		"a«»\r b«» /*\u2028*/ c«» //\u2029 d«»\r\n e«»",
+		"a = b«»\r++\r/re/g«»",
+		"a = b«»\u2028++\u2028/re/g«»",
+		"x«»\r!/re/g«»",
 
 		/* A line break ends modifiers and declaration keywords (TypeScript) */
 		`abstract«»
@@ -1197,6 +1282,56 @@ var parseTests = []struct {
 		`/*no expectations*/ type
 		 .x; type
 		 + 1;`,
+		// Such a line break counts before of too: only in the head of a for loop, of can follow the
+		// name on the next line.
+		`using«»
+		 of = 1; await using«»
+		 of = 1; async«»
+		 of => 1; type«»
+		 of = 1; abstract«»
+		 of(); declare«»
+		 of«»
+		 interface«»
+		 of«»
+		 {}
+		 namespace«»
+		 of«»
+		 {}
+		 module«»
+		 of«»`,
+		`class C {
+		   async«»
+		   of() {}
+		   static async«»
+		   of() {}
+		   public«»
+		   of() {}
+		   readonly«»
+		   of = 1;
+		   async«»
+		   in = 1;
+		   async«»
+		   instanceof = 1;
+		 }`,
+		// Only class members can have static on the line before.
+		`static«»
+		 static«»
+		 class A { static
+		   x; static
+		   static«» }
+		 x = static«»
+		 class B {}
+		 static«»
+		 @dec class C {}`,
+		`/*no expectations*/ static
+		 .x; static
+		 in x;`,
+		// The '!' of a definite assignment assertion starts on the line of the name.
+		`let a«»
+		 !b; var c = 1, d«»
+		 !function() {}()«»
+		 let {e} = f«»
+		 !g«»`,
 		// tsc ends class member modifiers at a line break before any member name (computed,
 		// private, numeric, generator, or index signature), turning the modifier into a field.
 		`class C {
@@ -1390,6 +1525,7 @@ var parseTests = []struct {
 			green: "#00ff00",
 			bleu: [0, 0, 255]
 	} satisfies Record<Colors, string | RGB>»;`,
+		"let x = «`a\nb` satisfies string»;",
 	}},
 	{js.Typescript, js.VarDecl, []string{
 		`	var «x = foo»  // <- inserted semicolon
@@ -1407,6 +1543,8 @@ var parseTests = []struct {
 		 «/abc/g».test(s)`,
 		`x
 		 !«/re/g»`,
+		`function* g() { yield !«/re/».test(s) } if (x) !«/re/».test(s);`,
+		`async function f() { await !«/re/».test(s); return !«/re/»; }`,
 	}},
 	{js.Typescript, js.IdentExpr, []string{
 		// In tsc, await is a normal identifier inside namespace and declare global blocks even
@@ -1447,6 +1585,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsArrayType, []string{
 		`let list: «number[]» = [1, 2, 3];`,
+		"type T = «`a\nb`[]»;",
 
 		// parse as type
 		` «number[]» /*astype*/ `,
@@ -1973,8 +2112,13 @@ var parseTests = []struct {
 		`a = Math.round((«foo.bar!» / 2));`,
 		`a = Math.round((«foo.let!» / 2));`,
 		`a = Math.round((«foo.asserts!» / 2));`,
+		"let x = «`a\nb`!»; let y = «`a\nb`!»/2;",
 		// Comments between tokens do not change the previous token.
 		`const r = «x /* c */ !»/ 2 / 1;`,
+	}},
+	{js.Javascript, js.TsNonNull, []string{
+		// The Javascript dialect accepts non-null assertions too.
+		`x = «x!» / 2 / 1; y = «a.b!»/2;`,
 	}},
 	{js.Typescript, js.TsAsExpr, []string{
 		`var a = «a as b»`,
@@ -1987,6 +2131,8 @@ var parseTests = []struct {
 		 as (T1)  // <- new line`,
 		`for (let as = «A as B»; as < 10; as++) {}`,
 		// TODO allow as `«foo(abc).result as item[]»;`,
+		// A multi-line token ends on the line of the next token.
+		"let x = «`a\nb` as string»; let y = «`${1}\n` as string»; z = «'a\\\nb' as string»;",
 	}},
 	{js.Typescript, js.TsAsConstExpr, []string{
 		`const a = foo ? «[a, b] as const» : undefined;`,
@@ -2158,6 +2304,15 @@ var parseTests = []struct {
 		`«import(§...a);»`,
 		`«import(a, b, §c);»`,
 
+		// No semicolon is inserted into the header of a for statement, so a restricted line break
+		// there is an error.
+		"«for (a\n§b»\nc\n«) {}»",
+		"«for (a\n§++;»;«) {}»",
+		"«for (x\n§=> 1;»;«) {}»",
+		"function* g() { «for (yield\n§x;»;«) {}» }",
+		// The '!' of a definite assignment follows its name on the same line.
+		"class A { x\n«§!: T» }",
+
 		// Scripts have no imports, and await is an identifier at their top level.
 		`/*asscript*/ «import x §from "x";»`,
 		`/*asscript*/ «await §main();»`,
@@ -2232,6 +2387,8 @@ var parseTests = []struct {
 	{js.Javascript, js.InvalidToken, []string{
 		`function a() { «0x» }`,
 		`/*fails*/ function a() { «0x»§`,
+		// Inside JSX children, "<!--" starts a tag rather than a comment.
+		"/*asscript*/ x = <a>c <«!»«-»«-» d\n «-»«-»></a>;§",
 		`function a() { «"abc»
 		}`,
 	}},
