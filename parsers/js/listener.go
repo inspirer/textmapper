@@ -176,12 +176,12 @@ const (
 	TsAmbientBinding     // NameIdent TsTypeAnnotation? Initializer?
 	TsAmbientClass       // (Modifier)* NameIdent TsTypeParameters? Extends? TsImplementsClause? ClassBody
 	TsAmbientEnum        // TsConst? NameIdent TsEnumBody
-	TsAmbientExportDecl  // ExportClause
+	TsAmbientExportDecl  // TsTypeOnly? ExportClause
 	TsAmbientFunc        // NameIdent TsTypeParameters? Parameters TsTypeAnnotation?
 	TsAmbientGlobal      // (ModuleItem)*
 	TsAmbientImportAlias // TsImportAliasDecl
 	TsAmbientInterface   // (Modifier)* NameIdent TsTypeParameters? TsInterfaceExtends? TsObjectType
-	TsAmbientModule      // Literal? (NameIdent)* (TsAmbientElement)*
+	TsAmbientModule      // Literal? (NameIdent)* TsObjectType? (TsAmbientElement)*
 	TsAmbientNamespace   // (NameIdent)+ (TsAmbientElement)*
 	TsAmbientTypeAlias   // TsTypeAliasDecl
 	TsAmbientVar         // AwaitUsing? Const? Let? Using? Var? (TsAmbientBinding)+
@@ -205,8 +205,8 @@ const (
 	TsExportAssignment    // Expr
 	TsFuncType            // TsTypeParameters? Parameters FnArrow TsType
 	TsImplementsClause    // (TsTypeReference)+
-	TsImportAliasDecl     // NameIdent ref=(ReferenceIdent)+
-	TsImportRequireDecl   // TsExport? NameIdent ModuleSpec
+	TsImportAliasDecl     // TsTypeOnly? NameIdent ref=(ReferenceIdent)+
+	TsImportRequireDecl   // TsExport? TsTypeOnly? NameIdent ModuleSpec
 	TsImportType          // TsImportTypeStart TsTypeArguments?
 	TsImportTypeStart     // TsImportTypeStart? TsTypeOf? ReferenceIdent? TsType?
 	TsIndexMemberDecl     // TsIndexSignature
@@ -220,7 +220,7 @@ const (
 	TsLiteralType         // TsTemplateLiteralType?
 	TsMappedType          // NameIdent inType=TsType asType=TsType? TsTypeAnnotation
 	TsMethodSignature     // (Modifier)* PropertyName TsOptional? TsTypeParameters? Parameters TsTypeAnnotation?
-	TsNamespace           // Literal? (NameIdent)* TsNamespaceBody
+	TsNamespace           // Literal? (NameIdent)* TsObjectType? TsNamespaceBody
 	TsNamespaceBody       // (ModuleItem)*
 	TsNamespaceExportDecl // NameIdent
 	TsNamespaceName       // ref=(ReferenceIdent)+
@@ -577,25 +577,19 @@ var Decl = []NodeType{
 	AsyncFunc,
 	AsyncGeneratorDeclaration,
 	Class,
-	ExportDecl,
-	ExportDefault,
 	Func,
 	Generator,
-	ImportDecl,
 	LexicalDecl,
 	TsAmbientClass,
 	TsAmbientEnum,
-	TsAmbientExportDecl,
 	TsAmbientFunc,
 	TsAmbientGlobal,
-	TsAmbientImportAlias,
 	TsAmbientInterface,
 	TsAmbientModule,
 	TsAmbientNamespace,
 	TsAmbientTypeAlias,
 	TsAmbientVar,
 	TsEnum,
-	TsExportAssignment,
 	TsImportAliasDecl,
 	TsInterface,
 	TsNamespace,
@@ -772,10 +766,8 @@ var ModuleItem = []NodeType{
 	TryStmt,
 	TsAmbientClass,
 	TsAmbientEnum,
-	TsAmbientExportDecl,
 	TsAmbientFunc,
 	TsAmbientGlobal,
-	TsAmbientImportAlias,
 	TsAmbientInterface,
 	TsAmbientModule,
 	TsAmbientNamespace,
@@ -861,8 +853,6 @@ var StmtListItem = []NodeType{
 	DebuggerStmt,
 	DoWhileStmt,
 	EmptyStmt,
-	ExportDecl,
-	ExportDefault,
 	ExprStmt,
 	ForInStmt,
 	ForInStmtWithVar,
@@ -873,7 +863,6 @@ var StmtListItem = []NodeType{
 	Func,
 	Generator,
 	IfStmt,
-	ImportDecl,
 	LabelledStmt,
 	LexicalDecl,
 	ReturnStmt,
@@ -883,17 +872,14 @@ var StmtListItem = []NodeType{
 	TryStmt,
 	TsAmbientClass,
 	TsAmbientEnum,
-	TsAmbientExportDecl,
 	TsAmbientFunc,
 	TsAmbientGlobal,
-	TsAmbientImportAlias,
 	TsAmbientInterface,
 	TsAmbientModule,
 	TsAmbientNamespace,
 	TsAmbientTypeAlias,
 	TsAmbientVar,
 	TsEnum,
-	TsExportAssignment,
 	TsImportAliasDecl,
 	TsInterface,
 	TsNamespace,
@@ -917,6 +903,7 @@ var TsAccessibilityModifier = []NodeType{
 }
 
 var TsAmbientElement = []NodeType{
+	EmptyStmt,
 	ExportDecl,
 	ExportDefault,
 	ImportDecl,
@@ -932,6 +919,7 @@ var TsAmbientElement = []NodeType{
 	TsAmbientTypeAlias,
 	TsAmbientVar,
 	TsExportAssignment,
+	TsImportRequireDecl,
 }
 
 var TsType = []NodeType{

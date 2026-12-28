@@ -584,6 +584,7 @@ var parseTests = []struct {
 	{js.Javascript, js.EmptyStmt, []string{
 		`«;»`,
 		`for(;;)«;»`,
+		`declare module "m" { «;» } declare namespace N { «;» export const x: number; «;» }`,
 		`while(true)«;»`,
 		`do«;» while(true);`,
 	}},
@@ -1163,6 +1164,8 @@ var parseTests = []struct {
 		`import aaa, «{t as b}» from './aaa'`,
 	}},
 	{js.Javascript, js.ImportSpec, []string{
+		// Without as, an import specifier binds its name, which cannot be a reserved word.
+		`import {«x», «if as y», «yield as z»} from "m";`,
 		`import {«q»,«o»,} from './aaa'`,
 		`import aaa, {«t as b»} from './aaa'`,
 		`import {«type q»,«o»,} from './aaa'`,
@@ -1172,6 +1175,9 @@ var parseTests = []struct {
 
 		// Exported names can be strings (but they must be renamed on import).
 		`import {«"☿" as a», «default as b»} from './aaa'`,
+
+		// type is an identifier in JavaScript: it is renamed like any other name.
+		`import {«type», «type as x», «type as as», «as», «as as as»} from "m";`,
 	}},
 	{js.Javascript, js.ModuleSpec, []string{
 		`import «'./aaa'»`,
@@ -1212,6 +1218,7 @@ var parseTests = []struct {
 		`«export function sum (x, y) { return x + y }»`,
 		`«export class A {}»`,
 		`«export {};»`,
+		`declare module "m" { «export * from "a";» «export { x } from "c";» «export type { T } from "d";» }`,
 	}},
 	{js.Javascript, js.ExportDefault, []string{
 		`«export default (x) => x*x»`,
@@ -1221,6 +1228,7 @@ var parseTests = []struct {
 		                                    yield z
 		                                   yield y}»`,
 		`«export default 5»`,
+		`declare module "m" { «export default function f(): void;» «export default class C {}» }`,
 		`«export default a = 5»`,
 	}},
 	{js.Javascript, js.ExportClause, []string{
@@ -1234,6 +1242,7 @@ var parseTests = []struct {
 		`export {«type type as b», «type c», }`,
 		`export {«a as "☿"», «b as default»}`,
 		`export {«"☿"», «"a" as b», «"c" as "d"», «default»} from "x"`,
+		`export {«type», «type as x», «type as "s"», «type as as», «as as as»} from "m";`,
 	}},
 
 	// JS next: https://tc39.github.io/proposal-object-rest-spread/
@@ -1588,6 +1597,18 @@ var parseTests = []struct {
 		`export «type» {A}`,
 		`import { «type» "foo" as bar } from "m";`,
 		`export { «type» "foo" as "bar" } from "m"; export { «type» "foo" } from "m";`,
+
+		// type marks a specifier as type-only when a name follows it, unless that name is "as"
+		// followed by another name (a rename of the import named type).
+		`import { «type» as, «type» as as as, «type» x, «type» x as y, «type» as as z } from "m";`,
+		`export { «type» as, «type» as as as, «type» x as y, «type» as as "s" } from "m";`,
+		`/*no expectations*/ import { type, type as x, type as as } from "m";
+		 export { type, type as x, type as "s", type as as } from "m";`,
+
+		// After import, type is a modifier unless "from" follows it as the module keyword.
+		`import «type» from from "m"; import «type» x = require("m"); import «type» y = A.B;`,
+		`export import «type» x = require("m"); import «type» from = require("m");`,
+		`/*no expectations*/ import type from "m"; import type, { x } from "m"; import type = require("m");`,
 		`export {«type» type as b, «type» c, }`,
 	}},
 	{js.Typescript, js.TsCastExpr, []string{
@@ -2031,6 +2052,7 @@ var parseTests = []struct {
 		`«namespace A {}»`,
 		`«namespace as {}» «module satisfies {}»`,
 		`«namespace foo.bar { function a () {} }»`,
+		`«namespace a.default {}» «namespace b.class.c {}»`,
 		`export «module StaticServices {}»`,
 	}},
 	{js.Typescript, js.TsNamespaceBody, []string{
@@ -2038,10 +2060,13 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsImportAliasDecl, []string{
 		`«import foo = abc.foo;»`,
+		`«import type foo = abc.foo;»`,
 	}},
 	{js.Typescript, js.TsImportRequireDecl, []string{
 		`«import foo = require('somefoo');»`,
 		`«export import foo = require("somefoo");»`,
+		`declare module "m" { «import a = require("a");» «export import b = require("b");» }`,
+		`«import type foo = require("somefoo");» «export import type bar = require("bar");»`,
 	}},
 	{js.Typescript, js.TsExport, []string{
 		`«export» import foo = require("somefoo");`,
@@ -2060,6 +2085,8 @@ var parseTests = []struct {
 	{js.Typescript, js.TsExportAssignment, []string{
 		`«export = abc;»`,
 		`«export = call1({})»`,
+		`«export = class {};» «export = function () {};» «export = async function* () {};»`,
+		`declare module "m" { «export = class {};» }`,
 	}},
 	{js.Typescript, js.TsNamespaceExportDecl, []string{
 		`«export as namespace abc»`,
@@ -2095,6 +2122,7 @@ var parseTests = []struct {
 		`declare namespace foo { «export enum A {}» }`,
 	}},
 	{js.Typescript, js.TsAmbientNamespace, []string{
+		`«declare namespace a.default {}» «declare namespace b.class.c {}»`,
 		`«declare namespace foo.bar {  }»`,
 	}},
 	{js.Typescript, js.TsAmbientImportAlias, []string{
@@ -2104,6 +2132,8 @@ var parseTests = []struct {
 	{js.Typescript, js.TsAmbientExportDecl, []string{
 		`declare namespace foo { «export{}» }`,
 		`declare namespace foo { «export {f};» }`,
+		`declare module "m" { «export type { T };» «export { U };» }`,
+		`declare namespace N { «export type { X };» }`,
 	}},
 	{js.Typescript, js.TsAmbientTypeAlias, []string{
 		`declare namespace foo { «type Abc<Foo, Bar> = Function<Foo> | typeof Bar;» }`,
@@ -2112,8 +2142,22 @@ var parseTests = []struct {
 	{js.Typescript, js.TsAmbientModule, []string{
 		`«declare module "foo" { export = foo; }»`,
 		`«declare module "foo";»`,
+		`«declare module "m" with { type: "json" } {}» «declare module "n" with { type: "json" };»`,
 		`«declare module foo.bar { export = foo; }»`,
 		`declare namespace Foo { «export module bar {}» }`,
+
+		// Ambient modules contain imports, default exports, re-exports, empty statements and
+		// augmentations of the global scope.
+		`«declare module "m" {
+		   import a = require("a");
+		   export import b = require("b");
+		   import type c = require("c");
+		   export default function f(): void;
+		   ;
+		   global { interface Window {} }
+		 }»`,
+		`«declare module "m" { export default class C {} }» «declare module "n" { export default interface I {} }»`,
+		`«declare module "m" { export * from "a"; export * as ns from "b"; export { x } from "c"; export type { T } from "d"; export type { U }; }»`,
 		`«declare module "foo" { export * from 'bar'; }»`,
 		`«declare module "foo" { export type * from 'bar'; }»`,
 		`«declare module "foo" { export { baz } from 'bar'; }»`,
@@ -2126,6 +2170,7 @@ var parseTests = []struct {
 	{js.Typescript, js.TsAmbientGlobal, []string{
 		`«declare global { export = foo; }»`,
 		`«declare global;»`,
+		`declare module "m" { «global { interface Window {} }» }`,
 		`declare module "foo" { «global {}» }`,
 	}},
 	{js.Typescript, js.TsNonNull, []string{
@@ -2325,6 +2370,8 @@ var parseTests = []struct {
 
 	// Error Recovery
 	{js.Javascript, js.SyntaxProblem, []string{
+		`import {«if»§} from "m";`,
+
 		// Only declarations and class members can go without a body (as overloads).
 		`x = [{«m()» §}, {«get m()» §}, {«set m(a)» §}, {«*m()» §}, {«async m()» §}, {«async *m()» §}];`,
 		`x = { a: () => «»§}`,
@@ -2430,6 +2477,14 @@ var parseTests = []struct {
 		"«a.§`` b;» foo()",
 		"«a. §. `` b;» foo()",
 		`a = ({§«{{a>>5}}»})`,
+	}},
+
+	{js.Typescript, js.SyntaxProblem, []string{
+		// The name of an ambient interface or namespace follows the keyword on the same line.
+		"«declare interface§»\n«I {}»",
+		"«declare namespace§»\n«N {}»",
+		"«declare namespace N { interface§»\n«I {}» «}»",
+		"«declare module \"m\" { export interface§»\n«I {}» «}»",
 	}},
 
 	{js.Javascript, js.InvalidToken, []string{

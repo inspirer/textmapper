@@ -335,25 +335,19 @@ type Decl interface {
 func (AsyncFunc) declNode()                 {}
 func (AsyncGeneratorDeclaration) declNode() {}
 func (Class) declNode()                     {}
-func (ExportDecl) declNode()                {}
-func (ExportDefault) declNode()             {}
 func (Func) declNode()                      {}
 func (Generator) declNode()                 {}
-func (ImportDecl) declNode()                {}
 func (LexicalDecl) declNode()               {}
 func (TsAmbientClass) declNode()            {}
 func (TsAmbientEnum) declNode()             {}
-func (TsAmbientExportDecl) declNode()       {}
 func (TsAmbientFunc) declNode()             {}
 func (TsAmbientGlobal) declNode()           {}
-func (TsAmbientImportAlias) declNode()      {}
 func (TsAmbientInterface) declNode()        {}
 func (TsAmbientModule) declNode()           {}
 func (TsAmbientNamespace) declNode()        {}
 func (TsAmbientTypeAlias) declNode()        {}
 func (TsAmbientVar) declNode()              {}
 func (TsEnum) declNode()                    {}
-func (TsExportAssignment) declNode()        {}
 func (TsImportAliasDecl) declNode()         {}
 func (TsInterface) declNode()               {}
 func (TsNamespace) declNode()               {}
@@ -596,10 +590,8 @@ func (ThrowStmt) moduleItemNode()                 {}
 func (TryStmt) moduleItemNode()                   {}
 func (TsAmbientClass) moduleItemNode()            {}
 func (TsAmbientEnum) moduleItemNode()             {}
-func (TsAmbientExportDecl) moduleItemNode()       {}
 func (TsAmbientFunc) moduleItemNode()             {}
 func (TsAmbientGlobal) moduleItemNode()           {}
-func (TsAmbientImportAlias) moduleItemNode()      {}
 func (TsAmbientInterface) moduleItemNode()        {}
 func (TsAmbientModule) moduleItemNode()           {}
 func (TsAmbientNamespace) moduleItemNode()        {}
@@ -727,8 +719,6 @@ func (ContinueStmt) stmtListItemNode()              {}
 func (DebuggerStmt) stmtListItemNode()              {}
 func (DoWhileStmt) stmtListItemNode()               {}
 func (EmptyStmt) stmtListItemNode()                 {}
-func (ExportDecl) stmtListItemNode()                {}
-func (ExportDefault) stmtListItemNode()             {}
 func (ExprStmt) stmtListItemNode()                  {}
 func (ForInStmt) stmtListItemNode()                 {}
 func (ForInStmtWithVar) stmtListItemNode()          {}
@@ -739,7 +729,6 @@ func (ForStmtWithVar) stmtListItemNode()            {}
 func (Func) stmtListItemNode()                      {}
 func (Generator) stmtListItemNode()                 {}
 func (IfStmt) stmtListItemNode()                    {}
-func (ImportDecl) stmtListItemNode()                {}
 func (LabelledStmt) stmtListItemNode()              {}
 func (LexicalDecl) stmtListItemNode()               {}
 func (ReturnStmt) stmtListItemNode()                {}
@@ -749,17 +738,14 @@ func (ThrowStmt) stmtListItemNode()                 {}
 func (TryStmt) stmtListItemNode()                   {}
 func (TsAmbientClass) stmtListItemNode()            {}
 func (TsAmbientEnum) stmtListItemNode()             {}
-func (TsAmbientExportDecl) stmtListItemNode()       {}
 func (TsAmbientFunc) stmtListItemNode()             {}
 func (TsAmbientGlobal) stmtListItemNode()           {}
-func (TsAmbientImportAlias) stmtListItemNode()      {}
 func (TsAmbientInterface) stmtListItemNode()        {}
 func (TsAmbientModule) stmtListItemNode()           {}
 func (TsAmbientNamespace) stmtListItemNode()        {}
 func (TsAmbientTypeAlias) stmtListItemNode()        {}
 func (TsAmbientVar) stmtListItemNode()              {}
 func (TsEnum) stmtListItemNode()                    {}
-func (TsExportAssignment) stmtListItemNode()        {}
 func (TsImportAliasDecl) stmtListItemNode()         {}
 func (TsInterface) stmtListItemNode()               {}
 func (TsNamespace) stmtListItemNode()               {}
@@ -800,6 +786,7 @@ type TsAmbientElement interface {
 
 // tsAmbientElementNode() ensures that only the following types can be
 // assigned to TsAmbientElement.
+func (EmptyStmt) tsAmbientElementNode()            {}
 func (ExportDecl) tsAmbientElementNode()           {}
 func (ExportDefault) tsAmbientElementNode()        {}
 func (ImportDecl) tsAmbientElementNode()           {}
@@ -815,6 +802,7 @@ func (TsAmbientNamespace) tsAmbientElementNode()   {}
 func (TsAmbientTypeAlias) tsAmbientElementNode()   {}
 func (TsAmbientVar) tsAmbientElementNode()         {}
 func (TsExportAssignment) tsAmbientElementNode()   {}
+func (TsImportRequireDecl) tsAmbientElementNode()  {}
 func (NilNode) tsAmbientElementNode()              {}
 
 type TsType interface {
@@ -3561,6 +3549,11 @@ type TsAmbientExportDecl struct {
 	*Node
 }
 
+func (n TsAmbientExportDecl) TsTypeOnly() (TsTypeOnly, bool) {
+	child := n.Child(selector.TsTypeOnly)
+	return TsTypeOnly{child}, child.IsValid()
+}
+
 func (n TsAmbientExportDecl) ExportClause() ExportClause {
 	child := n.Child(selector.ExportClause)
 	return ExportClause{child}
@@ -3661,6 +3654,11 @@ func (n TsAmbientModule) NameIdent() []NameIdent {
 		ret = append(ret, NameIdent{node})
 	}
 	return ret
+}
+
+func (n TsAmbientModule) TsObjectType() (TsObjectType, bool) {
+	child := n.Child(selector.TsObjectType)
+	return TsObjectType{child}, child.IsValid()
 }
 
 func (n TsAmbientModule) TsAmbientElement() []TsAmbientElement {
@@ -4032,6 +4030,11 @@ type TsImportAliasDecl struct {
 	*Node
 }
 
+func (n TsImportAliasDecl) TsTypeOnly() (TsTypeOnly, bool) {
+	child := n.Child(selector.TsTypeOnly)
+	return TsTypeOnly{child}, child.IsValid()
+}
+
 func (n TsImportAliasDecl) NameIdent() NameIdent {
 	child := n.Child(selector.NameIdent)
 	return NameIdent{child}
@@ -4053,6 +4056,11 @@ type TsImportRequireDecl struct {
 func (n TsImportRequireDecl) TsExport() (TsExport, bool) {
 	child := n.Child(selector.TsExport)
 	return TsExport{child}, child.IsValid()
+}
+
+func (n TsImportRequireDecl) TsTypeOnly() (TsTypeOnly, bool) {
+	child := n.Child(selector.TsTypeOnly)
+	return TsTypeOnly{child}, child.IsValid()
 }
 
 func (n TsImportRequireDecl) NameIdent() NameIdent {
@@ -4314,6 +4322,11 @@ func (n TsNamespace) NameIdent() []NameIdent {
 		ret = append(ret, NameIdent{node})
 	}
 	return ret
+}
+
+func (n TsNamespace) TsObjectType() (TsObjectType, bool) {
+	child := n.Child(selector.TsObjectType)
+	return TsObjectType{child}, child.IsValid()
 }
 
 func (n TsNamespace) TsNamespaceBody() TsNamespaceBody {

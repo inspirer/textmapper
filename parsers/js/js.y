@@ -11,6 +11,7 @@
 %start StartOfParametrizedCall // no-eoi
 %start StartOfExtendsTypeRef // no-eoi
 %start StartOfTypeImport // no-eoi
+%start StartOfTypeOnlySpec // no-eoi
 %start StartOfIs // no-eoi
 %start StartOfInferConditional // no-eoi
 %start StartOfFunctionType // no-eoi
@@ -216,6 +217,93 @@ IdentifierName :
 | TRUE
 | FALSE
 | AS
+| FROM
+| GET
+| LET
+| OF
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| ASSERT
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| TYPE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| ACCESSOR
+| SATISFIES
+| USING
+| DEFER
+| SOURCE
+;
+
+IdentifierName_WithoutAs :
+  IDENTIFIER
+| NEW
+| ASSERTS
+| AWAIT
+| BREAK
+| DO
+| IN
+| TYPEOF
+| CASE
+| ELSE
+| INSTANCEOF
+| VAR
+| CATCH
+| EXPORT
+| VOID
+| CLASS
+| EXTENDS
+| RETURN
+| WHILE
+| CONST
+| FINALLY
+| SUPER
+| WITH
+| CONTINUE
+| FOR
+| SWITCH
+| YIELD
+| DEBUGGER
+| FUNCTION
+| THIS
+| DEFAULT
+| IF
+| THROW
+| DELETE
+| IMPORT
+| TRY
+| ENUM
+| NULL
+| TRUE
+| FALSE
 | FROM
 | GET
 | LET
@@ -572,6 +660,55 @@ IdentifierName_WithoutNew :
 | SOURCE
 ;
 
+IdentifierName_WithoutNew_WithoutKeywords_WithoutType :
+  IDENTIFIER
+| ASSERTS
+| AS
+| FROM
+| GET
+| LET
+| OF
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| ASSERT
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| ACCESSOR
+| SATISFIES
+| USING
+| DEFER
+| SOURCE
+;
+
 IdentifierName_WithoutType :
   IDENTIFIER
 | NEW
@@ -673,6 +810,10 @@ IdentifierNameRef :
 
 IdentifierNameRef_WithoutAsserts :
   IdentifierName_WithoutAsserts
+;
+
+IdentifierNameRef_WithoutNew_WithoutKeywords_WithoutType :
+  IdentifierName_WithoutNew_WithoutKeywords_WithoutType
 ;
 
 IdentifierNameRef_WithoutType :
@@ -8147,11 +8288,15 @@ StartOfTypeImport :
   TYPE MULT
 | TYPE LBRACE
 | TYPE IdentifierName_WithoutFrom
+| TYPE FROM FROM
+| TYPE FROM ASSIGN
 ;
 
 ImportRequireDeclaration :
   EXPORT IMPORT lookahead_notStartOfTypeImport BindingIdentifier ASSIGN REQUIRE LPAREN ModuleSpecifier RPAREN SEMICOLON
 | IMPORT lookahead_notStartOfTypeImport BindingIdentifier ASSIGN REQUIRE LPAREN ModuleSpecifier RPAREN SEMICOLON
+| EXPORT IMPORT lookahead_StartOfTypeImport TYPE BindingIdentifier ASSIGN REQUIRE LPAREN ModuleSpecifier RPAREN SEMICOLON
+| IMPORT lookahead_StartOfTypeImport TYPE BindingIdentifier ASSIGN REQUIRE LPAREN ModuleSpecifier RPAREN SEMICOLON
 ;
 
 ImportClause :
@@ -8198,14 +8343,34 @@ NamedImports :
 ;
 
 NamedImport :
-  TYPE IdentifierNameRef
-| IdentifierNameRef
+  IdentifierNameRef_WithoutNew_WithoutKeywords_WithoutType
 | IdentifierNameRef_WithoutType AS ImportedBinding
-| TYPE STRINGLITERAL AS ImportedBinding
 | STRINGLITERAL AS ImportedBinding
-| TYPE IdentifierNameRef AS ImportedBinding
-| TYPE AS ImportedBinding
+| lookahead_notStartOfTypeOnlySpec TYPE
+| lookahead_notStartOfTypeOnlySpec TYPE AS ImportedBinding
+| lookahead_StartOfTypeOnlySpec TYPE IdentifierNameRef
+| lookahead_StartOfTypeOnlySpec TYPE IdentifierNameRef AS ImportedBinding
+| lookahead_StartOfTypeOnlySpec TYPE STRINGLITERAL AS ImportedBinding
 | ERROR
+;
+
+// lookahead: StartOfTypeOnlySpec
+lookahead_StartOfTypeOnlySpec :
+  %empty
+;
+
+// lookahead: !StartOfTypeOnlySpec
+lookahead_notStartOfTypeOnlySpec :
+  %empty
+;
+
+StartOfTypeOnlySpec :
+  TYPE IdentifierName_WithoutAs
+| TYPE STRINGLITERAL
+| TYPE AS COMMA
+| TYPE AS RBRACE
+| TYPE AS AS IdentifierName
+| TYPE AS AS STRINGLITERAL
 ;
 
 ModuleSpecifier :
@@ -8247,7 +8412,7 @@ ExportDeclaration :
 | EXPORT DEFAULT ClassDeclaration_Default
 | EXPORT DEFAULT DefaultInterface
 | EXPORT DEFAULT AssignmentExpression_In_NoFuncClass SEMICOLON
-| EXPORT ASSIGN AssignmentExpression_In_NoFuncClass SEMICOLON
+| EXPORT ASSIGN AssignmentExpression_In SEMICOLON
 | EXPORT AS NAMESPACE BindingIdentifier SEMICOLON
 ;
 
@@ -8274,7 +8439,7 @@ ExportDeclaration_Await :
 | EXPORT DEFAULT ClassDeclaration_Await_Default
 | EXPORT DEFAULT DefaultInterface
 | EXPORT DEFAULT AssignmentExpression_In_Await_NoFuncClass SEMICOLON
-| EXPORT ASSIGN AssignmentExpression_In_Await_NoFuncClass SEMICOLON
+| EXPORT ASSIGN AssignmentExpression_In_Await SEMICOLON
 | EXPORT AS NAMESPACE BindingIdentifier SEMICOLON
 ;
 
@@ -8295,15 +8460,16 @@ ExportElement_list_Comma_separated :
 ;
 
 ExportElement :
-  TYPE IdentifierNameRef
-| IdentifierNameRef
+  IdentifierNameRef_WithoutType
 | IdentifierNameRef_WithoutType AS ModuleExportName
-| TYPE IdentifierNameRef AS ModuleExportName
-| TYPE AS ModuleExportName
-| TYPE STRINGLITERAL AS ModuleExportName
-| TYPE STRINGLITERAL
 | STRINGLITERAL AS ModuleExportName
 | STRINGLITERAL
+| lookahead_notStartOfTypeOnlySpec TYPE
+| lookahead_notStartOfTypeOnlySpec TYPE AS ModuleExportName
+| lookahead_StartOfTypeOnlySpec TYPE IdentifierNameRef
+| lookahead_StartOfTypeOnlySpec TYPE IdentifierNameRef AS ModuleExportName
+| lookahead_StartOfTypeOnlySpec TYPE STRINGLITERAL AS ModuleExportName
+| lookahead_StartOfTypeOnlySpec TYPE STRINGLITERAL
 | ERROR
 ;
 
@@ -9435,12 +9601,13 @@ EnumMember :
 NamespaceDeclaration :
   NAMESPACE /*.afterModifier*/ IdentifierPath NamespaceBody
 | MODULE /*.afterModifier*/ IdentifierPath NamespaceBody
+| MODULE /*.afterModifier*/ STRINGLITERAL WITH ObjectType NamespaceBody
 | MODULE /*.afterModifier*/ STRINGLITERAL NamespaceBody
 ;
 
 IdentifierPath :
   BindingIdentifier
-| IdentifierPath DOT BindingIdentifier
+| IdentifierPath DOT IdentifierName
 ;
 
 NamespaceBody :
@@ -9450,6 +9617,7 @@ NamespaceBody :
 
 ImportAliasDeclaration :
   IMPORT lookahead_notStartOfTypeImport BindingIdentifier ASSIGN EntityName SEMICOLON
+| IMPORT lookahead_StartOfTypeImport TYPE BindingIdentifier ASSIGN EntityName SEMICOLON
 ;
 
 EntityName :
@@ -9498,10 +9666,10 @@ AmbientClassDeclaration :
 ;
 
 AmbientInterfaceDeclaration :
-  Modifiers INTERFACE BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
-| Modifiers INTERFACE BindingIdentifier TypeParametersopt ObjectType
-| INTERFACE BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
-| INTERFACE BindingIdentifier TypeParametersopt ObjectType
+  Modifiers INTERFACE /*.afterModifier*/ BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
+| Modifiers INTERFACE /*.afterModifier*/ BindingIdentifier TypeParametersopt ObjectType
+| INTERFACE /*.afterModifier*/ BindingIdentifier TypeParametersopt InterfaceExtendsClause ObjectType
+| INTERFACE /*.afterModifier*/ BindingIdentifier TypeParametersopt ObjectType
 ;
 
 AmbientEnumDeclaration :
@@ -9510,7 +9678,7 @@ AmbientEnumDeclaration :
 ;
 
 AmbientNamespaceDeclaration :
-  NAMESPACE IdentifierPath AmbientNamespaceBody
+  NAMESPACE /*.afterModifier*/ IdentifierPath AmbientNamespaceBody
 ;
 
 AmbientGlobalDeclaration :
@@ -9547,11 +9715,15 @@ AmbientNamespaceElement :
 | ImportAliasDeclaration
 | EXPORT TypeAliasDeclaration
 | TypeAliasDeclaration
+| EXPORT TYPE ExportClause SEMICOLON
 | EXPORT ExportClause SEMICOLON
+| EmptyStatement
 ;
 
 AmbientModuleDeclaration :
-  MODULE /*.afterModifier*/ STRINGLITERAL AmbientModuleBody
+  MODULE /*.afterModifier*/ STRINGLITERAL WITH ObjectType AmbientModuleBody
+| MODULE /*.afterModifier*/ STRINGLITERAL WITH ObjectType SEMICOLON
+| MODULE /*.afterModifier*/ STRINGLITERAL AmbientModuleBody
 | MODULE /*.afterModifier*/ STRINGLITERAL SEMICOLON
 | MODULE /*.afterModifier*/ IdentifierPath AmbientModuleBody
 | MODULE /*.afterModifier*/ IdentifierPath SEMICOLON
@@ -9569,6 +9741,7 @@ AmbientModuleElement_list :
 
 AmbientModuleElement :
   ImportDeclaration
+| ImportRequireDeclaration
 | EXPORT AmbientVariableDeclaration
 | AmbientVariableDeclaration
 | EXPORT AmbientFunctionDeclaration
@@ -9587,7 +9760,7 @@ AmbientModuleElement :
 | ImportAliasDeclaration
 | EXPORT TypeAliasDeclaration
 | TypeAliasDeclaration
-| AmbientGlobalDeclaration
+| EXPORT TYPE ExportClause SEMICOLON
 | EXPORT ExportClause SEMICOLON
 | EXPORT TYPE MULT AS ModuleExportName FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | EXPORT TYPE MULT AS ModuleExportName FromClause SEMICOLON
@@ -9601,8 +9774,13 @@ AmbientModuleElement :
 | EXPORT TYPE ExportClause FromClause SEMICOLON
 | EXPORT ExportClause FromClause /*.noLineBreak*/ AssertClause SEMICOLON
 | EXPORT ExportClause FromClause SEMICOLON
+| EXPORT DEFAULT HoistableDeclaration_Default
+| EXPORT DEFAULT ClassDeclaration_Default
+| EXPORT DEFAULT DefaultInterface
 | EXPORT DEFAULT AssignmentExpression_In_NoFuncClass SEMICOLON
-| EXPORT ASSIGN AssignmentExpression_In_NoFuncClass SEMICOLON
+| EXPORT ASSIGN AssignmentExpression_In SEMICOLON
+| AmbientGlobalDeclaration
+| EmptyStatement
 ;
 
 Elisionopt :

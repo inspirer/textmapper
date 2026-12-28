@@ -480,7 +480,7 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
 IdentifierNameDecl<WithoutNew> -> NameIdent:
     IdentifierName ;
 
-IdentifierNameRef<WithoutAsserts, WithoutType> -> ReferenceIdent:
+IdentifierNameRef<WithoutAsserts, WithoutType, WithoutKeywords, WithoutNew> -> ReferenceIdent:
     IdentifierName ;
 
 ClassPrivateRef -> ReferenceIdent:
@@ -1614,11 +1614,14 @@ AssertionKey -> AssertionKey:
   | StringLiteral
 ;
 
+# In "import type from from 'm'" and "import type from = A", type is a modifier.
 StartOfTypeImport:
-    'type' ('*' | '{' | IdentifierName<+WithoutFrom>) ;
+    'type' ('*' | '{' | IdentifierName<+WithoutFrom> | 'from' ('from' | '=')) ;
 
 ImportRequireDeclaration -> TsImportRequireDecl:
-    ('export' -> TsExport)? 'import' (?= !StartOfTypeImport) BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';' ;
+    ('export' -> TsExport)? 'import' (?= !StartOfTypeImport) BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';'
+  | ('export' -> TsExport)? 'import' (?= StartOfTypeImport) ('type' -> TsTypeOnly) BindingIdentifier '=' 'require' '(' ModuleSpecifier ')' ';'
+;
 
 ImportClause<WithoutSource>:
     ImportedDefaultBinding
@@ -1643,12 +1646,23 @@ NamedImports -> NamedImports:
 ;
 
 NamedImport -> NamedImport /* interface */:
-    ('type' -> TsTypeOnly)? (IdentifierNameRef -> NameIdent)           -> ImportSpec
+    (IdentifierNameRef<+WithoutType, +WithoutKeywords, +WithoutNew> -> NameIdent)  -> ImportSpec
   | IdentifierNameRef<+WithoutType> 'as' ImportedBinding               -> ImportSpec
-  | ('type' -> TsTypeOnly)? (StringLiteral -> Literal) 'as' ImportedBinding -> ImportSpec
-  | ('type' -> TsTypeOnly) IdentifierNameRef 'as' ImportedBinding      -> ImportSpec
-  | ('type' -> TsTypeOnly) 'as' ImportedBinding                        -> ImportSpec
+  | (StringLiteral -> Literal) 'as' ImportedBinding                    -> ImportSpec
+  | (?= !StartOfTypeOnlySpec) (('type' -> ReferenceIdent) -> NameIdent) -> ImportSpec
+  | (?= !StartOfTypeOnlySpec) ('type' -> ReferenceIdent) 'as' ImportedBinding -> ImportSpec
+  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) (IdentifierNameRef -> NameIdent) -> ImportSpec
+  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) IdentifierNameRef 'as' ImportedBinding -> ImportSpec
+  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) (StringLiteral -> Literal) 'as' ImportedBinding -> ImportSpec
   | error                                                              -> SyntaxProblem
+;
+
+# A specifier starting with type is type-only when a name follows type, except in "type as x"
+# and "type as as", which rename the import or export named type.
+StartOfTypeOnlySpec:
+    'type' (IdentifierName<+WithoutAs> | StringLiteral)
+  | 'type' 'as' (',' | '}')
+  | 'type' 'as' 'as' (IdentifierName | StringLiteral)
 ;
 
 ModuleSpecifier -> ModuleSpec:
@@ -1667,7 +1681,7 @@ ExportDeclaration<Await> -> ModuleItem /* interface */:
   | Modifiers<~Yield>? 'export' 'default' ClassDeclaration<~Yield, +Default>                                  -> ExportDefault
   | 'export' 'default' DefaultInterface                                                                       -> ExportDefault
   | 'export' 'default' AssignmentExpression<+In, ~Yield, +NoFuncClass> ';'                                    -> ExportDefault
-  | 'export' '=' AssignmentExpression<+In, ~Yield, +NoFuncClass> ';'                                          -> TsExportAssignment
+  | 'export' '=' AssignmentExpression<+In, ~Yield> ';'                                                        -> TsExportAssignment
   | 'export' 'as' 'namespace' BindingIdentifier ';'                                                           -> TsNamespaceExportDecl
 ;
 
@@ -1680,11 +1694,14 @@ ExportClause -> ExportClause:
 ;
 
 ExportElement -> ExportElement /* interface */:
-    ('type' -> TsTypeOnly)? (IdentifierNameRef -> NameIdent)          -> ExportSpec
+    (IdentifierNameRef<+WithoutType> -> NameIdent)                    -> ExportSpec
   | IdentifierNameRef<+WithoutType> 'as' ModuleExportName             -> ExportSpec
-  | ('type' -> TsTypeOnly) IdentifierNameRef 'as' ModuleExportName    -> ExportSpec
-  | ('type' -> TsTypeOnly) 'as' ModuleExportName                      -> ExportSpec
-  | ('type' -> TsTypeOnly)? (StringLiteral -> Literal) ('as' ModuleExportName)? -> ExportSpec
+  | (StringLiteral -> Literal) ('as' ModuleExportName)?               -> ExportSpec
+  | (?= !StartOfTypeOnlySpec) (('type' -> ReferenceIdent) -> NameIdent) -> ExportSpec
+  | (?= !StartOfTypeOnlySpec) ('type' -> ReferenceIdent) 'as' ModuleExportName -> ExportSpec
+  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) (IdentifierNameRef -> NameIdent) -> ExportSpec
+  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) IdentifierNameRef 'as' ModuleExportName -> ExportSpec
+  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) (StringLiteral -> Literal) ('as' ModuleExportName)? -> ExportSpec
   | error                                                             -> SyntaxProblem
 ;
 
@@ -2111,19 +2128,21 @@ EnumMember -> TsEnumMember:
 
 NamespaceDeclaration -> TsNamespace:
     ('namespace' | 'module') .afterModifier IdentifierPath NamespaceBody
-  | 'module' .afterModifier (StringLiteral -> Literal) NamespaceBody  # only ambient modules have quoted names
+  | 'module' .afterModifier (StringLiteral -> Literal) ('with' ObjectType)? NamespaceBody  # only ambient modules have quoted names
 ;
 
 IdentifierPath:
     BindingIdentifier
-  | IdentifierPath '.' BindingIdentifier
+  | IdentifierPath '.' (IdentifierName -> NameIdent)
 ;
 
 NamespaceBody -> TsNamespaceBody:
     '{' .recoveryScope ModuleItemList<~Await>? '}' ;
 
 ImportAliasDeclaration -> TsImportAliasDecl:
-    'import' (?= !StartOfTypeImport) BindingIdentifier '=' EntityName ';' ;
+    'import' (?= !StartOfTypeImport) BindingIdentifier '=' EntityName ';'
+  | 'import' (?= StartOfTypeImport) ('type' -> TsTypeOnly) BindingIdentifier '=' EntityName ';'
+;
 
 EntityName:
     NamespaceName ;
@@ -2132,7 +2151,7 @@ EntityName:
 
 %interface TsAmbientElement, TsAmbientClassElement;
 
-AmbientDeclaration -> TsAmbientElement /* interface */:
+AmbientDeclaration:
     'declare' .afterModifier AmbientVariableDeclaration   -> TsAmbientVar
   | 'declare' .afterModifier AmbientFunctionDeclaration   -> TsAmbientFunc
   | 'declare' .afterModifier AmbientClassDeclaration      -> TsAmbientClass
@@ -2167,13 +2186,13 @@ AmbientClassDeclaration:
     Modifiers<~Yield, ~Await>? 'class' BindingIdentifier TypeParametersopt ClassTail<~Yield, ~Await> ;
 
 AmbientInterfaceDeclaration:
-    Modifiers<~Yield, ~Await>? 'interface' BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType ;
+    Modifiers<~Yield, ~Await>? 'interface' .afterModifier BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType ;
 
 AmbientEnumDeclaration:
     ('const' -> TsConst)? 'enum' BindingIdentifier EnumBody ;
 
 AmbientNamespaceDeclaration:
-    'namespace' IdentifierPath AmbientNamespaceBody ;
+    'namespace' .afterModifier IdentifierPath AmbientNamespaceBody ;
 
 AmbientGlobalDeclaration:
     'global' ('{' .recoveryScope ModuleBodyopt<~Await> '}' | ';') ;
@@ -2191,17 +2210,20 @@ AmbientNamespaceElement -> TsAmbientElement /* interface */:
   | 'export'? AmbientModuleDeclaration     -> TsAmbientModule
   | 'export'? ImportAliasDeclaration       -> TsAmbientImportAlias
   | 'export'? TypeAliasDeclaration         -> TsAmbientTypeAlias
-  | 'export' ExportClause ';'              -> TsAmbientExportDecl
+  | 'export' ('type' -> TsTypeOnly)? ExportClause ';'  -> TsAmbientExportDecl
+  | EmptyStatement
 ;
 
+# Modules with quoted names can have import attributes, as a type literal (TS 7).
 AmbientModuleDeclaration:
-    'module' .afterModifier (StringLiteral -> Literal | IdentifierPath) (AmbientModuleBody | ';') ;
+    'module' .afterModifier ((StringLiteral -> Literal) ('with' ObjectType)? | IdentifierPath) (AmbientModuleBody | ';') ;
 
 AmbientModuleBody:
     '{' .recoveryScope AmbientModuleElement+? '}' ;
 
 AmbientModuleElement -> TsAmbientElement /* interface */:
     ImportDeclaration
+  | ImportRequireDeclaration
   | 'export'? AmbientVariableDeclaration                                            -> TsAmbientVar
   | 'export'? AmbientFunctionDeclaration                                            -> TsAmbientFunc
   | 'export'? AmbientClassDeclaration                                               -> TsAmbientClass
@@ -2211,12 +2233,16 @@ AmbientModuleElement -> TsAmbientElement /* interface */:
   | 'export'? AmbientModuleDeclaration                                              -> TsAmbientModule
   | 'export'? ImportAliasDeclaration                                                -> TsAmbientImportAlias
   | 'export'? TypeAliasDeclaration                                                  -> TsAmbientTypeAlias
-  | AmbientGlobalDeclaration                                                        -> TsAmbientGlobal
-  | 'export' ExportClause ';'                                                       -> TsAmbientExportDecl
+  | 'export' ('type' -> TsTypeOnly)? ExportClause ';'                               -> TsAmbientExportDecl
   | 'export' ('type' -> TsTypeOnly)? '*' ('as' ModuleExportName)? FromClause (.noLineBreak AssertClause)? ';'  -> ExportDecl
   | 'export' ('type' -> TsTypeOnly)? ExportClause FromClause (.noLineBreak AssertClause)? ';'                 -> ExportDecl
+  | 'export' 'default' HoistableDeclaration<+Default>                               -> ExportDefault
+  | 'export' 'default' ClassDeclaration<~Yield, ~Await, +Default>                   -> ExportDefault
+  | 'export' 'default' DefaultInterface                                             -> ExportDefault
   | 'export' 'default' AssignmentExpression<+In, ~Yield, ~Await, +NoFuncClass> ';'  -> ExportDefault
-  | 'export' '=' AssignmentExpression<+In, ~Yield, ~Await, +NoFuncClass> ';'        -> TsExportAssignment
+  | 'export' '=' AssignmentExpression<+In, ~Yield, ~Await> ';'                      -> TsExportAssignment
+  | AmbientGlobalDeclaration                                                        -> TsAmbientGlobal
+  | EmptyStatement
 ;
 
 %%
