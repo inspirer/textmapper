@@ -173,7 +173,7 @@ const (
 	ThrowStmt // Expr
 	TryStmt   // Block Catch? Finally?
 	TsAbstract
-	TsAmbientBinding     // NameIdent TsTypeAnnotation? Initializer?
+	TsAmbientBinding     // BindingPattern? NameIdent? TsTypeAnnotation? Initializer?
 	TsAmbientClass       // (Modifier)* NameIdent TsTypeParameters? Extends? TsImplementsClause? ClassBody
 	TsAmbientEnum        // TsConst? NameIdent TsEnumBody
 	TsAmbientExportDecl  // TsTypeOnly? ExportClause
@@ -211,7 +211,7 @@ const (
 	TsImportType          // TsImportTypeStart TsTypeArguments?
 	TsImportTypeStart     // TsImportTypeStart? TsTypeOf? ReferenceIdent? TsType? AssertClause?
 	TsIndexMemberDecl     // TsIndexSignature
-	TsIndexSignature      // (Modifier)* NameIdent TsType TsTypeAnnotation
+	TsIndexSignature      // (Modifier)* NameIdent TsType TsTypeAnnotation?
 	TsIndexedAccessType   // left=TsType index=TsType
 	TsInstantiationExpr   // expr=Expr TsTypeArguments
 	TsInterface           // NameIdent TsTypeParameters? TsInterfaceExtends? TsObjectType

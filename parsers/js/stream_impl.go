@@ -275,9 +275,9 @@ restart:
 			return restrictedSC()
 		}
 	}
-	if newLine && success && (tok == token.LT || tok == token.LBRACK) && sameLineInTypeStates[int(state)] {
-		// Type arguments, and the brackets of array and indexed access types, start on the
-		// same line.
+	if newLine && success && (tok == token.LT || tok == token.LBRACK || tok == token.QUEST) && sameLineInTypeStates[int(state)] {
+		// Type arguments, the brackets of array and indexed access types, and the '?' of
+		// optional tuple elements start on the same line.
 		return restrictedSC()
 	}
 

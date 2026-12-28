@@ -179,7 +179,6 @@ IdentifierName :
   IDENTIFIER
 | NEW
 | ASSERTS
-| AWAIT
 | BREAK
 | DO
 | IN
@@ -202,7 +201,6 @@ IdentifierName :
 | CONTINUE
 | FOR
 | SWITCH
-| YIELD
 | DEBUGGER
 | FUNCTION
 | THIS
@@ -216,6 +214,8 @@ IdentifierName :
 | NULL
 | TRUE
 | FALSE
+| YIELD
+| AWAIT
 | AS
 | FROM
 | GET
@@ -267,7 +267,6 @@ IdentifierName_WithoutAs :
   IDENTIFIER
 | NEW
 | ASSERTS
-| AWAIT
 | BREAK
 | DO
 | IN
@@ -290,7 +289,6 @@ IdentifierName_WithoutAs :
 | CONTINUE
 | FOR
 | SWITCH
-| YIELD
 | DEBUGGER
 | FUNCTION
 | THIS
@@ -304,6 +302,8 @@ IdentifierName_WithoutAs :
 | NULL
 | TRUE
 | FALSE
+| YIELD
+| AWAIT
 | FROM
 | GET
 | LET
@@ -353,7 +353,6 @@ IdentifierName_WithoutAs :
 IdentifierName_WithoutAsserts :
   IDENTIFIER
 | NEW
-| AWAIT
 | BREAK
 | DO
 | IN
@@ -376,7 +375,6 @@ IdentifierName_WithoutAsserts :
 | CONTINUE
 | FOR
 | SWITCH
-| YIELD
 | DEBUGGER
 | FUNCTION
 | THIS
@@ -390,6 +388,8 @@ IdentifierName_WithoutAsserts :
 | NULL
 | TRUE
 | FALSE
+| YIELD
+| AWAIT
 | AS
 | FROM
 | GET
@@ -441,7 +441,6 @@ IdentifierName_WithoutFrom :
   IDENTIFIER
 | NEW
 | ASSERTS
-| AWAIT
 | BREAK
 | DO
 | IN
@@ -464,7 +463,6 @@ IdentifierName_WithoutFrom :
 | CONTINUE
 | FOR
 | SWITCH
-| YIELD
 | DEBUGGER
 | FUNCTION
 | THIS
@@ -478,6 +476,8 @@ IdentifierName_WithoutFrom :
 | NULL
 | TRUE
 | FALSE
+| YIELD
+| AWAIT
 | AS
 | GET
 | LET
@@ -528,6 +528,8 @@ IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies :
   IDENTIFIER
 | NEW
 | ASSERTS
+| YIELD
+| AWAIT
 | FROM
 | GET
 | LET
@@ -576,7 +578,6 @@ IdentifierName_WithoutKeywords_WithoutAs_WithoutSatisfies :
 IdentifierName_WithoutNew :
   IDENTIFIER
 | ASSERTS
-| AWAIT
 | BREAK
 | DO
 | IN
@@ -599,7 +600,6 @@ IdentifierName_WithoutNew :
 | CONTINUE
 | FOR
 | SWITCH
-| YIELD
 | DEBUGGER
 | FUNCTION
 | THIS
@@ -613,6 +613,60 @@ IdentifierName_WithoutNew :
 | NULL
 | TRUE
 | FALSE
+| YIELD
+| AWAIT
+| AS
+| FROM
+| GET
+| LET
+| OF
+| SET
+| STATIC
+| TARGET
+| ASYNC
+| ASSERT
+| OUT
+| IMPLEMENTS
+| INTERFACE
+| PRIVATE
+| PROTECTED
+| PUBLIC
+| ANY
+| UNKNOWN
+| BOOLEAN
+| NUMBER
+| STRING
+| SYMBOL
+| BIGINT
+| UNDEFINED
+| NEVER
+| OBJECT
+| ABSTRACT
+| CONSTRUCTOR
+| DECLARE
+| IS
+| MODULE
+| NAMESPACE
+| OVERRIDE
+| REQUIRE
+| TYPE
+| GLOBAL
+| READONLY
+| KEYOF
+| UNIQUE
+| INFER
+| ACCESSOR
+| SATISFIES
+| USING
+| DEFER
+| SOURCE
+;
+
+IdentifierName_WithoutNew_WithoutKeywords :
+  IDENTIFIER
+| ASSERTS
+| YIELD
+| AWAIT
 | AS
 | FROM
 | GET
@@ -663,6 +717,8 @@ IdentifierName_WithoutNew :
 IdentifierName_WithoutNew_WithoutKeywords_WithoutType :
   IDENTIFIER
 | ASSERTS
+| YIELD
+| AWAIT
 | AS
 | FROM
 | GET
@@ -713,7 +769,6 @@ IdentifierName_WithoutType :
   IDENTIFIER
 | NEW
 | ASSERTS
-| AWAIT
 | BREAK
 | DO
 | IN
@@ -736,7 +791,6 @@ IdentifierName_WithoutType :
 | CONTINUE
 | FOR
 | SWITCH
-| YIELD
 | DEBUGGER
 | FUNCTION
 | THIS
@@ -750,6 +804,8 @@ IdentifierName_WithoutType :
 | NULL
 | TRUE
 | FALSE
+| YIELD
+| AWAIT
 | AS
 | FROM
 | GET
@@ -810,6 +866,10 @@ IdentifierNameRef :
 
 IdentifierNameRef_WithoutAsserts :
   IdentifierName_WithoutAsserts
+;
+
+IdentifierNameRef_WithoutNew_WithoutKeywords :
+  IdentifierName_WithoutNew_WithoutKeywords
 ;
 
 IdentifierNameRef_WithoutNew_WithoutKeywords_WithoutType :
@@ -6452,57 +6512,57 @@ ExclToken :
 LexicalBinding :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt
 | BindingIdentifier TypeAnnotationopt Initializeropt
-| BindingPattern ExclToken TypeAnnotationopt Initializer
 | BindingPattern TypeAnnotationopt Initializer
+| BindingPattern TypeAnnotation
 ;
 
 LexicalBinding_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_Await
-| BindingPattern_Await ExclToken TypeAnnotationopt Initializer_Await
 | BindingPattern_Await TypeAnnotationopt Initializer_Await
+| BindingPattern_Await TypeAnnotation
 ;
 
 LexicalBinding_In :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In
 | BindingIdentifier TypeAnnotationopt Initializeropt_In
-| BindingPattern ExclToken TypeAnnotationopt Initializer_In
 | BindingPattern TypeAnnotationopt Initializer_In
+| BindingPattern TypeAnnotation
 ;
 
 LexicalBinding_In_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_In_Await
-| BindingPattern_Await ExclToken TypeAnnotationopt Initializer_In_Await
 | BindingPattern_Await TypeAnnotationopt Initializer_In_Await
+| BindingPattern_Await TypeAnnotation
 ;
 
 LexicalBinding_In_Yield :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In_Yield
 | BindingIdentifier TypeAnnotationopt Initializeropt_In_Yield
-| BindingPattern_Yield ExclToken TypeAnnotationopt Initializer_In_Yield
 | BindingPattern_Yield TypeAnnotationopt Initializer_In_Yield
+| BindingPattern_Yield TypeAnnotation
 ;
 
 LexicalBinding_In_Yield_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In_Yield_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_In_Yield_Await
-| BindingPattern_Yield_Await ExclToken TypeAnnotationopt Initializer_In_Yield_Await
 | BindingPattern_Yield_Await TypeAnnotationopt Initializer_In_Yield_Await
+| BindingPattern_Yield_Await TypeAnnotation
 ;
 
 LexicalBinding_Yield :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_Yield
 | BindingIdentifier TypeAnnotationopt Initializeropt_Yield
-| BindingPattern_Yield ExclToken TypeAnnotationopt Initializer_Yield
 | BindingPattern_Yield TypeAnnotationopt Initializer_Yield
+| BindingPattern_Yield TypeAnnotation
 ;
 
 LexicalBinding_Yield_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_Yield_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_Yield_Await
-| BindingPattern_Yield_Await ExclToken TypeAnnotationopt Initializer_Yield_Await
 | BindingPattern_Yield_Await TypeAnnotationopt Initializer_Yield_Await
+| BindingPattern_Yield_Await TypeAnnotation
 ;
 
 VariableStatement :
@@ -6564,57 +6624,57 @@ VariableDeclarationList_Yield_Await :
 VariableDeclaration :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt
 | BindingIdentifier TypeAnnotationopt Initializeropt
-| BindingPattern ExclToken TypeAnnotationopt Initializer
 | BindingPattern TypeAnnotationopt Initializer
+| BindingPattern TypeAnnotation
 ;
 
 VariableDeclaration_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_Await
-| BindingPattern_Await ExclToken TypeAnnotationopt Initializer_Await
 | BindingPattern_Await TypeAnnotationopt Initializer_Await
+| BindingPattern_Await TypeAnnotation
 ;
 
 VariableDeclaration_In :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In
 | BindingIdentifier TypeAnnotationopt Initializeropt_In
-| BindingPattern ExclToken TypeAnnotationopt Initializer_In
 | BindingPattern TypeAnnotationopt Initializer_In
+| BindingPattern TypeAnnotation
 ;
 
 VariableDeclaration_In_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_In_Await
-| BindingPattern_Await ExclToken TypeAnnotationopt Initializer_In_Await
 | BindingPattern_Await TypeAnnotationopt Initializer_In_Await
+| BindingPattern_Await TypeAnnotation
 ;
 
 VariableDeclaration_In_Yield :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In_Yield
 | BindingIdentifier TypeAnnotationopt Initializeropt_In_Yield
-| BindingPattern_Yield ExclToken TypeAnnotationopt Initializer_In_Yield
 | BindingPattern_Yield TypeAnnotationopt Initializer_In_Yield
+| BindingPattern_Yield TypeAnnotation
 ;
 
 VariableDeclaration_In_Yield_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_In_Yield_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_In_Yield_Await
-| BindingPattern_Yield_Await ExclToken TypeAnnotationopt Initializer_In_Yield_Await
 | BindingPattern_Yield_Await TypeAnnotationopt Initializer_In_Yield_Await
+| BindingPattern_Yield_Await TypeAnnotation
 ;
 
 VariableDeclaration_Yield :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_Yield
 | BindingIdentifier TypeAnnotationopt Initializeropt_Yield
-| BindingPattern_Yield ExclToken TypeAnnotationopt Initializer_Yield
 | BindingPattern_Yield TypeAnnotationopt Initializer_Yield
+| BindingPattern_Yield TypeAnnotation
 ;
 
 VariableDeclaration_Yield_Await :
   BindingIdentifier ExclToken TypeAnnotationopt Initializeropt_Yield_Await
 | BindingIdentifier TypeAnnotationopt Initializeropt_Yield_Await
-| BindingPattern_Yield_Await ExclToken TypeAnnotationopt Initializer_Yield_Await
 | BindingPattern_Yield_Await TypeAnnotationopt Initializer_Yield_Await
+| BindingPattern_Yield_Await TypeAnnotation
 ;
 
 BindingPattern :
@@ -6937,12 +6997,14 @@ IterationStatement :
 | FOR LPAREN UsingKeyword UsingBindingList SEMICOLON /*.forSC*/ ForCondition SEMICOLON /*.forSC*/ ForFinalExpression RPAREN EmbeddedStatement
 | FOR LPAREN LeftHandSideExpression_NoLet IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN LeftHandSideExpression_StartWithLet IN Expression_In RPAREN EmbeddedStatement
+| FOR LPAREN AssertedTarget IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN VAR ForBinding IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN ForDeclaration IN Expression_In RPAREN EmbeddedStatement
 | FOR LPAREN LeftHandSideExpression_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In RPAREN EmbeddedStatement
 | FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In RPAREN EmbeddedStatement
+| FOR LPAREN AssertedTarget /*.forOfTarget*/ OF AssignmentExpression_In RPAREN EmbeddedStatement
 | FOR LPAREN VAR ForBinding OF AssignmentExpression_In RPAREN EmbeddedStatement
 | FOR LPAREN ForDeclaration OF AssignmentExpression_In RPAREN EmbeddedStatement
 | FOR LPAREN UsingKeyword BindingIdentifier_WithoutOf OF AssignmentExpression_In RPAREN EmbeddedStatement
@@ -6960,6 +7022,7 @@ IterationStatement_Await :
 | FOR LPAREN AwaitUsingKeyword UsingBindingList_Await SEMICOLON /*.forSC*/ ForCondition_Await SEMICOLON /*.forSC*/ ForFinalExpression_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN LeftHandSideExpression_Await_NoLet IN Expression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN LeftHandSideExpression_Await_StartWithLet IN Expression_In_Await RPAREN EmbeddedStatement_Await
+| FOR LPAREN AssertedTarget_Await IN Expression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN VAR ForBinding_Await IN Expression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer_Await IN Expression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer_Await IN Expression_In_Await RPAREN EmbeddedStatement_Await
@@ -6968,6 +7031,8 @@ IterationStatement_Await :
 | FOR LPAREN LeftHandSideExpression_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
+| FOR AWAIT LPAREN AssertedTarget_Await /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
+| FOR LPAREN AssertedTarget_Await /*.forOfTarget*/ OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR AWAIT LPAREN VAR ForBinding_Await OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR LPAREN VAR ForBinding_Await OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
 | FOR AWAIT LPAREN ForDeclaration_Await OF AssignmentExpression_In_Await RPAREN EmbeddedStatement_Await
@@ -6989,12 +7054,14 @@ IterationStatement_Yield :
 | FOR LPAREN UsingKeyword UsingBindingList_Yield SEMICOLON /*.forSC*/ ForCondition_Yield SEMICOLON /*.forSC*/ ForFinalExpression_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN LeftHandSideExpression_Yield_NoLet IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN LeftHandSideExpression_Yield_StartWithLet IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
+| FOR LPAREN AssertedTarget_Yield IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN VAR ForBinding_Yield IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer_Yield IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer_Yield IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN ForDeclaration_Yield IN Expression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN LeftHandSideExpression_Yield_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
+| FOR LPAREN AssertedTarget_Yield /*.forOfTarget*/ OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN VAR ForBinding_Yield OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN ForDeclaration_Yield OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
 | FOR LPAREN UsingKeyword BindingIdentifier_WithoutOf OF AssignmentExpression_In_Yield RPAREN EmbeddedStatement_Yield
@@ -7012,6 +7079,7 @@ IterationStatement_Yield_Await :
 | FOR LPAREN AwaitUsingKeyword UsingBindingList_Yield_Await SEMICOLON /*.forSC*/ ForCondition_Yield_Await SEMICOLON /*.forSC*/ ForFinalExpression_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN LeftHandSideExpression_Yield_Await_NoLet IN Expression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN LeftHandSideExpression_Yield_Await_StartWithLet IN Expression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
+| FOR LPAREN AssertedTarget_Yield_Await IN Expression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN VAR ForBinding_Yield_Await IN Expression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN VAR BindingIdentifier ExclToken TypeAnnotationopt Initializer_Yield_Await IN Expression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN VAR BindingIdentifier TypeAnnotationopt Initializer_Yield_Await IN Expression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
@@ -7020,6 +7088,8 @@ IterationStatement_Yield_Await :
 | FOR LPAREN LeftHandSideExpression_Yield_Await_NoAsync_NoLet /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR AWAIT LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN ASYNC lookahead_notStartOfArrowFunction /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
+| FOR AWAIT LPAREN AssertedTarget_Yield_Await /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
+| FOR LPAREN AssertedTarget_Yield_Await /*.forOfTarget*/ OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR AWAIT LPAREN VAR ForBinding_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN VAR ForBinding_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR AWAIT LPAREN ForDeclaration_Yield_Await OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
@@ -7028,6 +7098,30 @@ IterationStatement_Yield_Await :
 | FOR LPAREN UsingKeyword BindingIdentifier_WithoutOf OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR AWAIT LPAREN AwaitUsingKeyword BindingIdentifier OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
 | FOR LPAREN AwaitUsingKeyword BindingIdentifier OF AssignmentExpression_In_Yield_Await RPAREN EmbeddedStatement_Yield_Await
+;
+
+AssertedTarget :
+  BinaryExpression_NoLet /*.noLineBreak*/ AS Type_NoQuest
+| BinaryExpression_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
+| lookahead_notStartOfArrowFunction LT Type GT UnaryExpression
+;
+
+AssertedTarget_Await :
+  BinaryExpression_Await_NoLet /*.noLineBreak*/ AS Type_NoQuest
+| BinaryExpression_Await_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
+| lookahead_notStartOfArrowFunction LT Type GT UnaryExpression_Await
+;
+
+AssertedTarget_Yield :
+  BinaryExpression_Yield_NoLet /*.noLineBreak*/ AS Type_NoQuest
+| BinaryExpression_Yield_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
+| lookahead_notStartOfArrowFunction LT Type GT UnaryExpression_Yield
+;
+
+AssertedTarget_Yield_Await :
+  BinaryExpression_Yield_Await_NoLet /*.noLineBreak*/ AS Type_NoQuest
+| BinaryExpression_Yield_Await_NoLet /*.noLineBreak*/ SATISFIES Type_NoQuest
+| lookahead_notStartOfArrowFunction LT Type GT UnaryExpression_Yield_Await
 ;
 
 ForDeclaration :
@@ -8221,6 +8315,7 @@ ClassElement :
 | StaticModifiers FieldDefinition
 | FieldDefinition
 | IndexSignature_WithDeclare SEMICOLON
+| IndexSignature_WithDeclare COMMA
 | ClassStaticBlock
 | SEMICOLON
 | SyntaxError SEMICOLON
@@ -8234,6 +8329,7 @@ ClassElement_Await :
 | StaticModifiers_Await FieldDefinition_Await
 | FieldDefinition_Await
 | IndexSignature_Await_WithDeclare SEMICOLON
+| IndexSignature_Await_WithDeclare COMMA
 | ClassStaticBlock
 | SEMICOLON
 | SyntaxError SEMICOLON
@@ -8247,6 +8343,7 @@ ClassElement_Yield :
 | StaticModifiers_Yield FieldDefinition_Yield
 | FieldDefinition_Yield
 | IndexSignature_Yield_WithDeclare SEMICOLON
+| IndexSignature_Yield_WithDeclare COMMA
 | ClassStaticBlock
 | SEMICOLON
 | SyntaxError SEMICOLON
@@ -8260,6 +8357,7 @@ ClassElement_Yield_Await :
 | StaticModifiers_Yield_Await FieldDefinition_Yield_Await
 | FieldDefinition_Yield_Await
 | IndexSignature_Yield_Await_WithDeclare SEMICOLON
+| IndexSignature_Yield_Await_WithDeclare COMMA
 | ClassStaticBlock
 | SEMICOLON
 | SyntaxError SEMICOLON
@@ -8468,7 +8566,7 @@ NamedImport :
 | STRINGLITERAL AS ImportedBinding
 | lookahead_notStartOfTypeOnlySpec TYPE
 | lookahead_notStartOfTypeOnlySpec TYPE AS ImportedBinding
-| lookahead_StartOfTypeOnlySpec TYPE IdentifierNameRef
+| lookahead_StartOfTypeOnlySpec TYPE IdentifierNameRef_WithoutNew_WithoutKeywords
 | lookahead_StartOfTypeOnlySpec TYPE IdentifierNameRef AS ImportedBinding
 | lookahead_StartOfTypeOnlySpec TYPE STRINGLITERAL AS ImportedBinding
 | ERROR
@@ -9078,7 +9176,7 @@ PrimaryType :
 | ImportType
 | THIS
 | PrimaryType /*.noLineBreak*/ EXCL
-| PrimaryType /*.noLineBreak*/ QUEST
+| PrimaryType /*.sameLineInType*/ QUEST
 ;
 
 PrimaryType_NoQuest :
@@ -9131,8 +9229,8 @@ PredefinedType :
 ;
 
 TypeReference :
-  TypeName /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
-| TypeName /*.sameLineInType*/ %prec RESOLVESHIFT
+  TypeName_WithoutPredefinedTypes /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
+| TypeName_WithoutPredefinedTypes /*.sameLineInType*/ %prec RESOLVESHIFT
 ;
 
 HeritageTypeReference :
@@ -9141,6 +9239,11 @@ HeritageTypeReference :
 ;
 
 TypeName :
+  IdentifierReference
+| NamespaceName DOT IdentifierNameRef
+;
+
+TypeName_WithoutPredefinedTypes :
   IdentifierReference_WithoutPredefinedTypes
 | NamespaceName DOT IdentifierNameRef
 ;
@@ -9148,6 +9251,11 @@ TypeName :
 NamespaceName :
   IdentifierReference
 | NamespaceName DOT IdentifierNameRef
+;
+
+NamespaceName_WithoutNew_WithoutKeywords :
+  IdentifierReference
+| NamespaceName_WithoutNew_WithoutKeywords DOT IdentifierNameRef_WithoutNew_WithoutKeywords
 ;
 
 ObjectType :
@@ -9725,32 +9833,32 @@ ConstructSignature :
 ;
 
 IndexSignature :
-  Modifiers LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
 ;
 
 IndexSignature_Await_WithDeclare :
-  Modifiers_Await_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| StaticModifiers_Await LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_Await_WithDeclare_WithoutStatic LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| StaticModifiers_Await LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
 ;
 
 IndexSignature_WithDeclare :
-  Modifiers_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| StaticModifiers LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_WithDeclare_WithoutStatic LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| StaticModifiers LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
 ;
 
 IndexSignature_Yield_Await_WithDeclare :
-  Modifiers_Yield_Await_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| StaticModifiers_Yield_Await LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_Yield_Await_WithDeclare_WithoutStatic LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| StaticModifiers_Yield_Await LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
 ;
 
 IndexSignature_Yield_WithDeclare :
-  Modifiers_Yield_WithDeclare_WithoutStatic LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| StaticModifiers_Yield LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
-| LBRACK IdentifierName COLON Type RBRACK TypeAnnotation
+  Modifiers_Yield_WithDeclare_WithoutStatic LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| StaticModifiers_Yield LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
+| LBRACK IdentifierName_WithoutNew_WithoutKeywords COLON Type RBRACK TypeAnnotationopt
 ;
 
 MethodSignature :
@@ -9828,7 +9936,7 @@ ImportAliasDeclaration :
 ;
 
 EntityName :
-  NamespaceName
+  NamespaceName_WithoutNew_WithoutKeywords
 ;
 
 AmbientDeclaration :
@@ -9847,8 +9955,8 @@ AmbientVariableDeclaration :
   VAR AmbientBindingList SEMICOLON
 | LET AmbientBindingList SEMICOLON
 | CONST AmbientBindingList SEMICOLON
-| UsingKeyword AmbientBindingList SEMICOLON
-| AwaitUsingKeyword AmbientBindingList SEMICOLON
+| UsingKeyword AmbientBindingList_WithoutPattern SEMICOLON
+| AwaitUsingKeyword AmbientBindingList_WithoutPattern SEMICOLON
 ;
 
 AmbientBindingList :
@@ -9856,7 +9964,23 @@ AmbientBindingList :
 | AmbientBindingList COMMA AmbientBinding
 ;
 
+AmbientBindingList_WithoutPattern :
+  AmbientBinding_WithoutPattern
+| AmbientBindingList_WithoutPattern COMMA AmbientBinding_WithoutPattern
+;
+
 AmbientBinding :
+  BindingIdentifier TypeAnnotation Initializer_In
+| BindingIdentifier TypeAnnotation
+| BindingIdentifier Initializer_In
+| BindingIdentifier
+| BindingPattern TypeAnnotation Initializer_In
+| BindingPattern TypeAnnotation
+| BindingPattern Initializer_In
+| BindingPattern
+;
+
+AmbientBinding_WithoutPattern :
   BindingIdentifier TypeAnnotation Initializer_In
 | BindingIdentifier TypeAnnotation
 | BindingIdentifier Initializer_In

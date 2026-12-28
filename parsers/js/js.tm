@@ -410,13 +410,12 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
 # Keywords
   | [!WithoutNew] 'new'
   | [!WithoutAsserts] 'asserts'
-  | [!WithoutKeywords] ('await'
-    | 'break' | 'do' | 'in' | 'typeof'
+  | [!WithoutKeywords] ('break' | 'do' | 'in' | 'typeof'
     | 'case' | 'else' | 'instanceof' | 'var'
     | 'catch' | 'export' | 'void'
     | 'class' | 'extends' | 'return' | 'while'
     | 'const' | 'finally' | 'super' | 'with'
-    | 'continue' | 'for' | 'switch' | 'yield'
+    | 'continue' | 'for' | 'switch'
     | 'debugger' | 'function' | 'this'
     | 'default' | 'if' | 'throw'
     | 'delete' | 'import' | 'try'
@@ -426,6 +425,10 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
 
     # NullLiteral | BooleanLiteral
     | 'null' | 'true' | 'false')
+
+  # Reserved or not, depending on the context.
+  | 'yield'
+  | 'await'
 
   # Soft keywords
   | [!WithoutAs] 'as'
@@ -1137,9 +1140,11 @@ BindingList<In, Yield, Await>:
 ExclToken -> TsExclToken:
     .noLineBreak '!' ;
 
+# Patterns need a value, except in declaration files: "export const {a}: T;".
 LexicalBinding<In, Yield, Await> -> LexicalBinding:
     BindingIdentifier ExclToken? TypeAnnotationopt Initializeropt
-  | BindingPattern ExclToken? TypeAnnotationopt Initializer
+  | BindingPattern TypeAnnotationopt Initializer
+  | BindingPattern TypeAnnotation
 ;
 
 VariableStatement<Yield, Await> -> VarStmt:
@@ -1152,7 +1157,8 @@ VariableDeclarationList<In, Yield, Await>:
 
 VariableDeclaration<In, Yield, Await> -> VarDecl:
     BindingIdentifier ExclToken? TypeAnnotationopt Initializeropt
-  | BindingPattern ExclToken? TypeAnnotationopt Initializer
+  | BindingPattern TypeAnnotationopt Initializer
+  | BindingPattern TypeAnnotation
 ;
 
 BindingPattern<Yield, Await> -> BindingPattern /* interface */:
@@ -1232,8 +1238,7 @@ StatementOrFunction<Yield, Await> -> Stmt /* interface */:
   | ('function' BindingIdentifier FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> -> Func as Stmt)
 ;
 
-# TypeScript erases const enums, so they can be embedded statements (a later pass rejects
-# other enums there).
+# TypeScript allows enums as embedded statements, unlike its other declarations.
 EmbeddedStatement<Yield, Await> -> Stmt /* interface */:
     Statement
   | (('const' -> TsConst)? 'enum' BindingIdentifier EnumBody -> TsEnum as Stmt)
@@ -1260,6 +1265,8 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
           'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmt
   | 'for' '(' var=LeftHandSideExpression<+StartWithLet>
           'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmt
+  | 'for' '(' var=AssertedTarget
+          'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmt
   | 'for' '(' ('var' -> Var) ForBinding
           'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmtWithVar
   # Non-strict web compatibility (ECMA-262 Annex B) allows initializers on var bindings in
@@ -1273,6 +1280,8 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
           .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
   | 'for' ([Await] 'await' -> Await)? '(' var=((('async' -> ReferenceIdent) -> IdentExpr) -> Expr /* interface */) (?= !StartOfArrowFunction)
           .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
+  | 'for' ([Await] 'await' -> Await)? '(' var=AssertedTarget
+          .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
   | 'for' ([Await] 'await' -> Await)? '(' ('var' -> Var) ForBinding
           'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmtWithVar
   | 'for' ([Await] 'await' -> Await)? '(' ForDeclaration
@@ -1281,6 +1290,14 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
           'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmtWithVar
   | [Await] 'for' ('await' -> Await)? '(' AwaitUsingKeyword (BindingIdentifier -> ForBinding)
           'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmtWithVar
+;
+
+# In TypeScript, the target of a for-in or for-of loop can be under type assertions, as in
+# "for (x as T of y)". A later pass checks what is under them.
+AssertedTarget<Yield, Await> -> Expr /* interface */:
+    left=BinaryExpression<~In, +NoLet> .noLineBreak 'as' Type<+NoQuest>         -> TsAsExpr
+  | left=BinaryExpression<~In, +NoLet> .noLineBreak 'satisfies' Type<+NoQuest>  -> TsSatisfiesExpr
+  | (?= !StartOfArrowFunction) '<' Type '>' UnaryExpression                     -> TsCastExpr
 ;
 
 ForDeclaration<Yield, Await>:
@@ -1555,7 +1572,7 @@ StaticModifiers<Yield, Await>:
 ClassElement<Yield, Await> -> ClassElement /* interface */:
     (Modifiers<+WithDeclare, +WithoutStatic> | StaticModifiers)? MethodDefinition  -> MemberMethod
   | (Modifiers<+WithDeclare, +WithoutStatic> | StaticModifiers)? FieldDefinition   -> MemberVar
-  | IndexSignature<+WithDeclare> ';'           -> TsIndexMemberDecl
+  | IndexSignature<+WithDeclare> (';' | ',')   -> TsIndexMemberDecl
   | ClassStaticBlock
   | ';' -> EmptyDecl
   | SyntaxError ';'
@@ -1667,7 +1684,7 @@ NamedImport -> NamedImport /* interface */:
   | (StringLiteral -> Literal) 'as' ImportedBinding                    -> ImportSpec
   | (?= !StartOfTypeOnlySpec) (('type' -> ReferenceIdent) -> NameIdent) -> ImportSpec
   | (?= !StartOfTypeOnlySpec) ('type' -> ReferenceIdent) 'as' ImportedBinding -> ImportSpec
-  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) (IdentifierNameRef -> NameIdent) -> ImportSpec
+  | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) (IdentifierNameRef<+WithoutKeywords, +WithoutNew> -> NameIdent) -> ImportSpec
   | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) IdentifierNameRef 'as' ImportedBinding -> ImportSpec
   | (?= StartOfTypeOnlySpec) ('type' -> TsTypeOnly) (StringLiteral -> Literal) 'as' ImportedBinding -> ImportSpec
   | error                                                              -> SyntaxProblem
@@ -1905,9 +1922,9 @@ PrimaryType<NoQuest> -> TsType /* interface */:
   | TupleType
   | TypeQuery
   | ImportType
-  | 'this'                                   -> TsThisType
-  | PrimaryType .noLineBreak '!'             -> TsNonNullableType
-  | [!NoQuest] PrimaryType .noLineBreak '?'  -> TsNullableType
+  | 'this'                                      -> TsThisType
+  | PrimaryType .noLineBreak '!'                -> TsNonNullableType
+  | [!NoQuest] PrimaryType .sameLineInType '?'  -> TsNullableType
 ;
 
 ParenthesizedType -> TsParenthesizedType:
@@ -1938,18 +1955,18 @@ PredefinedType -> TsPredefinedType:
 ;
 
 TypeReference -> TsTypeReference:
-    TypeName .sameLineInType TypeArguments? %prec resolveShift ;
+    TypeName<+WithoutPredefinedTypes> .sameLineInType TypeArguments? %prec resolveShift ;
 
 # In heritage clauses, type arguments can start on the next line.
 HeritageTypeReference -> TsTypeReference:
     TypeName TypeArguments? ;
 
-TypeName -> TsTypeName:
-    ref+=IdentifierReference<+WithoutPredefinedTypes, ~Yield, ~Await>
+TypeName<WithoutPredefinedTypes> -> TsTypeName:
+    ref+=IdentifierReference<~Yield, ~Await>
   | (NamespaceName -> TsNamespaceName) '.' ref+=IdentifierNameRef
 ;
 
-NamespaceName:
+NamespaceName<WithoutKeywords, WithoutNew>:
     ref+=IdentifierReference<~Yield, ~Await>
   | NamespaceName '.' ref+=IdentifierNameRef
 ;
@@ -2116,9 +2133,9 @@ ConstructSignature -> TsConstructSignature:
 # conflicts with ComputedPropertyName.
 IndexSignature<WithDeclare, Yield, Await> -> TsIndexSignature:
     [!WithDeclare] Modifiers?
-          '[' (IdentifierName -> NameIdent) ':' Type ']' TypeAnnotation
+          '[' (IdentifierName<+WithoutKeywords, +WithoutNew> -> NameIdent) ':' Type ']' TypeAnnotationopt
   | [WithDeclare] (Modifiers<+WithoutStatic> | StaticModifiers)?
-          '[' (IdentifierName -> NameIdent) ':' Type ']' TypeAnnotation
+          '[' (IdentifierName<+WithoutKeywords, +WithoutNew> -> NameIdent) ':' Type ']' TypeAnnotationopt
 ;
 
 MethodSignature -> TsMethodSignature:
@@ -2176,7 +2193,7 @@ ImportAliasDeclaration -> TsImportAliasDecl:
 ;
 
 EntityName:
-    NamespaceName ;
+    NamespaceName<+WithoutKeywords, +WithoutNew> ;
 
 # A.10 Ambients
 
@@ -2198,17 +2215,21 @@ AmbientVariableDeclaration:
     ('var' -> Var) AmbientBindingList ';'
   | ('let' -> Let) AmbientBindingList ';'
   | ('const' -> Const) AmbientBindingList ';'
-  | UsingKeyword AmbientBindingList ';'
-  | AwaitUsingKeyword AmbientBindingList ';'
+  | UsingKeyword AmbientBindingList<+WithoutPattern> ';'
+  | AwaitUsingKeyword AmbientBindingList<+WithoutPattern> ';'
 ;
 
-AmbientBindingList:
+%flag WithoutPattern = false;
+
+AmbientBindingList<WithoutPattern>:
     AmbientBinding
   | AmbientBindingList ',' AmbientBinding
 ;
 
-AmbientBinding -> TsAmbientBinding:
-    BindingIdentifier TypeAnnotation? Initializer<+In, ~Yield, ~Await>? ;
+AmbientBinding<WithoutPattern> -> TsAmbientBinding:
+    BindingIdentifier TypeAnnotation? Initializer<+In, ~Yield, ~Await>?
+  | [!WithoutPattern] BindingPattern<~Yield, ~Await> TypeAnnotation? Initializer<+In, ~Yield, ~Await>?
+;
 
 AmbientFunctionDeclaration:
     'function' BindingIdentifier FormalParameters<~Yield, ~Await> ';' ;

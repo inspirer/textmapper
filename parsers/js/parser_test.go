@@ -700,6 +700,21 @@ var parseTests = []struct {
 		`«for await (a of b);»`,
 		`/*asscript*/ async function f() { «for await (a of b);» }`,
 	}},
+	{js.Typescript, js.ForOfStmt, []string{
+		// The target can be under type assertions.
+		`«for (x as T of y) ;» «for (a.b as T as U of y) ;» «for (x satisfies T of y) ;»`,
+		`«for (<T>x of y) ;» «for (<T><U>a[0] of y) ;» «for (<T>x as U of y) ;» «for ((x as T) of y) ;»`,
+		`«for await (x as T of y) ;» «for await (<T>x of y) ;» «for (x! of y) ;» «for (x! as T of y) ;»`,
+		`«for (async as T of y) ;» «for (type as T of y) ;» «for (x as type of y) ;»`,
+		"«for (x as T\nof y) ;» «for (x as type\nof y) ;» «for (x as asserts\nof y) ;»",
+		"«for (<T>async\nof y) ;» «for (<T>type\nof y) ;» «for (<T><U>using\nof y) ;»",
+	}},
+	{js.Typescript, js.ForInStmt, []string{
+		`«for (x as T in y) ;» «for (a[b in c] satisfies T in y in z) ;» «for (<T>x in y) ;»`,
+	}},
+	{js.Typescript, js.ForStmt, []string{
+		`«for (x as T;;) ;» «for (x as T, <U>y; a as T; ) ;» «for (<T>x;;) ;» «for (x as T ? y : z;;) ;»`,
+	}},
 	{js.Javascript, js.ForOfStmtWithVar, []string{
 		`«for (var {name:[name]} of b);»`,
 		`«for (const [[name]] of b);»`,
@@ -1177,6 +1192,8 @@ var parseTests = []struct {
 	{js.Javascript, js.ImportSpec, []string{
 		// Without as, an import specifier binds its name, which cannot be a reserved word.
 		`import {«x», «if as y», «yield as z»} from "m";`,
+		// (Whether await and yield are reserved depends on the context, like for other bindings.)
+		`import {«await», «yield», «type await», «type yield», «type if as x»} from "m";`,
 		`import {«q»,«o»,} from './aaa'`,
 		`import aaa, {«t as b»} from './aaa'`,
 		`import {«type q»,«o»,} from './aaa'`,
@@ -1593,7 +1610,12 @@ var parseTests = []struct {
 		"let x = «`a\nb` satisfies string»;",
 		`«x satisfies number»; «f() satisfies T»;`,
 	}},
+	{js.Typescript, js.LexicalBinding, []string{
+		// Declaration files have ambient declarations without declare.
+		`export const «{ a, b }: T», «[c]: U = d»; let «{ e }: T»;`,
+	}},
 	{js.Typescript, js.VarDecl, []string{
+		`export var «{ a, b }: T», «[c]: U = d»;`,
 		`	var «x = foo»  // <- inserted semicolon
 	    as (Bar)     // <- this is a function call`,
 		// Like as, satisfies does not allow a preceding line break in tsc.
@@ -1702,6 +1724,10 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsNullableType, []string{
 		`let t: [number, «string?», «boolean?»];`,
+		// On the next line, '?' continues a conditional expression or type.
+		`/*no expectations*/ let a = b as T
+		 ? c : d; type A = B extends T[]
+		 ? C : D;`,
 	}},
 	{js.Typescript, js.TsNonNullableType, []string{
 		`let t: «a!»;`, // Note: this is valid in JSDocs only
@@ -1734,6 +1760,9 @@ var parseTests = []struct {
 		`var x: {«[a:string] : <T>(a: T)=>string»};`,
 		`var x: {«[a:string] : (a)=>string»};`,
 		`class Foo { «static [n: string]: string | number | undefined»; }`,
+		// The type is optional: any by default.
+		`interface A { «[a: string]»; «readonly [b: number]», c }  type B = { «[a: string]» };`,
+		"class Foo { «[a: string]»; «static readonly [b: number]»\n c; «[d: symbol]» }",
 	}},
 	{js.Typescript, js.TsPropertySignature, []string{
 		`var x: {«a:string»;};`,
@@ -1891,6 +1920,9 @@ var parseTests = []struct {
 		`function foo<T>() : «T» {}`,
 		`var x: «Foo.default»`,
 		`var x: «Bool.false»; var y: «x.void»;`,
+		// In heritage clauses, the names that start or predefine types elsewhere are type names.
+		`class A extends «keyof» {} class B extends «unique»<«T»> implements «readonly», «infer» {}`,
+		`interface A extends «unique», «infer.b» {} class C extends «string» implements «object» {}`,
 	}},
 	{js.Typescript, js.TsNamespaceName, []string{
 		`function foo<T>() : «M.N».T {}`,
@@ -2026,6 +2058,8 @@ var parseTests = []struct {
 		`type M = «{ [K in "a"] }»; type N = «{ readonly [K in keyof T]?; }»;`,
 	}},
 	{js.Typescript, js.TsImplementsClause, []string{
+		"class C «implements A\n<B>» {}",
+		`class C «implements keyof, unique<T>, readonly.a, infer» {}`,
 		`class A «implements B» {}
 		 class C extends A «implements B» {}`,
 	}},
@@ -2097,6 +2131,8 @@ var parseTests = []struct {
 		 }`,
 	}},
 	{js.Typescript, js.TsIndexMemberDecl, []string{
+		// Like in interfaces, a comma can end an index signature.
+		`class A { «[a: string]: b,» «static readonly [c: string],» d; e() {} «[f: symbol]: g,» }`,
 		`class A {
 		   «[a:string] : int;»
 		   «[key:number] : string;»
@@ -2112,6 +2148,8 @@ var parseTests = []struct {
 		`«interface A<Q> extends B { a : int, b : string }»`,
 	}},
 	{js.Typescript, js.TsInterfaceExtends, []string{
+		"interface I «extends A\n<B>» {}",
+		`interface I «extends keyof, unique<T>, readonly.a, infer» {}`,
 		`interface A<Q> «extends B» { a : int, b : string }`,
 	}},
 	{js.Typescript, js.TsConst, []string{
@@ -2132,6 +2170,7 @@ var parseTests = []struct {
 		`if (x) «const enum A {}» else «const enum B {}» while (0) «const enum C {}»`,
 		`do «const enum D {}» while (0); for (;0;) «const enum E {}» for (let x of y) «const enum F {}»`,
 		`with (w) «const enum G {}» l: «const enum H {}»`,
+		`if (x) «enum A {}» else «enum B {}» while (0) «enum C {}»`,
 	}},
 	{js.Typescript, js.TsEnumBody, []string{
 		`const enum A «{ X = 1, Y = 2 }»`,
@@ -2151,6 +2190,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsImportAliasDecl, []string{
 		`«import foo = abc.foo;»`,
+		`«import a = b.type.of;» «import c = keyof.await;»`,
 		`«import type foo = abc.foo;»`,
 	}},
 	{js.Typescript, js.TsImportRequireDecl, []string{
@@ -2188,10 +2228,14 @@ var parseTests = []struct {
 		`«declare const i;»`,
 		`declare namespace foo { «export const i;» }`,
 		`«declare using x: Disposable;» «declare await using y: AsyncDisposable;»`,
+		`«declare let {a}: T;» «declare const [b]: T, c;»`,
 	}},
 	{js.Typescript, js.TsAmbientBinding, []string{
 		`declare var «a : int», «b : string = "a"», «c = "foo"»;`,
 		`declare const «i»;`,
+		// Patterns need no initializer in ambient declarations.
+		`declare const «{ a, b: [c] }: T», «d: U»; declare let «[e = 1]»; declare var «{}: T = f»;`,
+		`declare namespace N { export let «{ a }: T»; } declare module "m" { const «[a]: T»; }`,
 	}},
 	{js.Typescript, js.TsAmbientFunc, []string{
 		`«declare function go();»`,
@@ -2473,6 +2517,28 @@ var parseTests = []struct {
 	// Error Recovery
 	{js.Javascript, js.SyntaxProblem, []string{
 		`import {«if»§} from "m";`,
+		`import {«new»§} from "m";`,
+		`import {«type if»§} from "m";`,
+		`import {«type new»§, a} from "m";`,
+
+		// The names in import aliases, and in index signatures, cannot be reserved words.
+		`«import a = b.§default.c;»`,
+		`interface A { «[this§: string]: b» }`,
+		`class A { «[this§: string]: b»; }`,
+		`class A { «static [§if: string]: b»; }`,
+
+		// Patterns need an initializer.
+		`«let {a}§;»`,
+		`«var a, [b]§;»`,
+		// The '!' of a definite assignment follows names only.
+		`«let {a}§!: T;»`,
+		`«var [a]§!: T = b;»`,
+
+		// The names in using declarations are not patterns, also in ambient ones.
+		`«declare using §{x};»`,
+		`«declare using x, §[y];»`,
+		`«declare await using §{x};»`,
+		`«using x = y, §[z] = y;»`,
 
 		// Only declarations and class members can go without a body (as overloads).
 		`x = [{«m()» §}, {«get m()» §}, {«set m(a)» §}, {«*m()» §}, {«async m()» §}, {«async *m()» §}];`,
@@ -2498,8 +2564,6 @@ var parseTests = []struct {
 		"«for (x\n§=> 1;»;«) {}»",
 		"«for (using\n§x of y) {}»",
 		"function* g() { «for (yield\n§x;»;«) {}» }",
-		// The '!' of a definite assignment follows its name on the same line.
-		"class A { x\n«§!: T» }",
 
 		// Function and class declarations need a name, except after export default.
 		`«function§(){}»`,
@@ -2589,6 +2653,10 @@ var parseTests = []struct {
 		"«declare module \"m\" { export interface§»\n«I {}» «}»",
 		// So does the parameter of an asserts type predicate.
 		"function f(x): asserts\n«x §{}»",
+		// The '?' of an optional tuple element follows its type on the same line.
+		"«let a: [T§»\n«?];»",
+		// The same goes for the '!' of a definite assignment.
+		"class A { x\n«§!: T» }",
 	}},
 
 	{js.Javascript, js.InvalidToken, []string{

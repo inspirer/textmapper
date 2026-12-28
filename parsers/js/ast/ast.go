@@ -3508,9 +3508,14 @@ type TsAmbientBinding struct {
 	*Node
 }
 
-func (n TsAmbientBinding) NameIdent() NameIdent {
+func (n TsAmbientBinding) BindingPattern() (BindingPattern, bool) {
+	child := n.Child(selector.BindingPattern)
+	return ToJsNode(child).(BindingPattern), child.IsValid()
+}
+
+func (n TsAmbientBinding) NameIdent() (NameIdent, bool) {
 	child := n.Child(selector.NameIdent)
-	return NameIdent{child}
+	return NameIdent{child}, child.IsValid()
 }
 
 func (n TsAmbientBinding) TsTypeAnnotation() (TsTypeAnnotation, bool) {
@@ -4197,9 +4202,9 @@ func (n TsIndexSignature) TsType() TsType {
 	return ToJsNode(child).(TsType)
 }
 
-func (n TsIndexSignature) TsTypeAnnotation() TsTypeAnnotation {
+func (n TsIndexSignature) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	child := n.Child(selector.TsTypeAnnotation)
-	return TsTypeAnnotation{child}
+	return TsTypeAnnotation{child}, child.IsValid()
 }
 
 type TsIndexedAccessType struct {
