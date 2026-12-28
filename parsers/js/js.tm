@@ -1,7 +1,5 @@
-# ECMAScript 2016 Language Grammar (Standard ECMA-262, 7th Edition / June 2016)
-# This grammar also covers:
-#   JSX - a popular language extension for React.
-#   TypeScript 2.8 (see typescriptlang.org)
+# The grammar of ECMAScript and TypeScript, with JSX. SPEC.md lists the versions it follows and
+# how it relates to them.
 language js(go);
 
 lang = "js"
