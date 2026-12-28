@@ -285,6 +285,10 @@ restart:
 // forbidding insertion in this particular location (then it returns next and false).
 func (s *TokenStream) insertSC(next symbol, stack []stackEntry, endState int16, offset, prevEndLine, lexState, lexStack int) (symbol, bool) {
 	if !s.recoveryMode && len(stack) > 0 {
+		if stack[len(stack)-1].state == noInsertedSemicolonState {
+			// Only a real semicolon ends "using of;" (a lookahead).
+			return next, false
+		}
 		// Note: the reductions before the semicolon can differ from those before the next token.
 		if state, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.SEMICOLON), endState); ok {
 			stateAfterSC := gotoState(state, int32(token.SEMICOLON))

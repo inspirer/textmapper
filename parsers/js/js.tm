@@ -391,8 +391,10 @@ NamespaceNameSnippet -> TsNamespaceName:
 %flag WithoutType = false;
 %flag WithoutOf = false;
 
+# Function and class declarations can omit their names only after "export default".
+%flag Default = false;
+
 %lookahead flag NoLet = false;
-%lookahead flag NoLetSq = false;
 %lookahead flag NoObjLiteral = false;
 %lookahead flag NoFuncClass = false;
 %lookahead flag NoAs = false;
@@ -521,15 +523,16 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes> -> ReferenceI
   | 'constructor'
   | 'declare'
   | 'is'
-  | 'module'
-  | 'namespace'
+  # A declaration wins in "type as = A" and "namespace as {}".
+  | 'module' %prec resolveShift
+  | 'namespace' %prec resolveShift
   | 'override'
   | 'require'
-  | 'type'
+  | 'type' %prec resolveShift
   | 'global'
   | 'accessor'
   | [!WithoutPredefinedTypes] ('keyof' | 'unique' | 'readonly' | 'infer')
-  | 'using'
+  | 'using' (?= !StartOfUsingBinding)
   | 'defer'
   | 'source'
 ;
@@ -715,11 +718,12 @@ PropertyDefinitionList<Yield, Await>:
 
 %interface PropertyName, PropertyDefinition;
 
+# A shorthand property with an initializer is valid only in a pattern, as in "({a = 1} = b)";
+# a later pass checks that.
 PropertyDefinition<Yield, Await> -> PropertyDefinition /* interface */:
-    (IdentifierReference -> NameIdent)                           -> ShorthandProperty
+    (IdentifierReference -> NameIdent) Initializeropt<+In>       -> ShorthandProperty
   | Modifiers? PropertyName ':' value=AssignmentExpression<+In>  -> Property
-  | Modifiers? MethodDefinition                                  -> ObjectMethod
-  | CoverInitializedName                                         -> SyntaxProblem
+  | Modifiers? MethodDefinition<+WithBody>                       -> ObjectMethod
   | SyntaxError
   | '...' AssignmentExpression<+In> -> SpreadProperty
 ;
@@ -738,9 +742,6 @@ LiteralPropertyName<WithoutNew> -> LiteralPropertyName:
 
 ComputedPropertyName<Yield, Await> -> ComputedPropertyName:
     '[' AssignmentExpression<+In> ']' ;
-
-CoverInitializedName<Yield, Await>:
-    IdentifierReference Initializer<+In> ;
 
 Initializer<In, Yield, Await> -> Initializer:
     '=' (AssignmentExpression | BrokenExpr) ;
@@ -780,7 +781,7 @@ MemberExpression<Yield, Await, NoAsync, flag NoLetOnly=false> -> Expr /* interfa
   | [NoLetOnly && !StartWithLet] PrimaryExpression<+NoLet>
   | [StartWithLet && !NoLetOnly] ('let' -> ReferenceIdent)                                             -> IdentExpr
   | [StartWithLet] expr=MemberExpression<+NoLetOnly, ~NoAsync> '[' index=Expression<+In> ']'           -> IndexAccess
-  | [!StartWithLet] expr=MemberExpression<NoLetOnly: NoLetSq, ~NoAsync> '[' index=Expression<+In> ']'  -> IndexAccess
+  | [!StartWithLet] expr=MemberExpression<~NoAsync, ~NoLetOnly> '[' index=Expression<+In> ']'           -> IndexAccess
   | expr=MemberExpression<~NoAsync, ~NoLetOnly> '.' selector=IdentifierNameRef                         -> PropertyAccess
   | expr=MemberExpression<~NoAsync, ~NoLetOnly> '.' selector=ClassPrivateRef                           -> PropertyAccess
   | tag=MemberExpression<~NoAsync, ~NoLetOnly> literal=TemplateLiteral                                 -> TaggedTemplate
@@ -1051,7 +1052,7 @@ Declaration<Yield, Await> -> Decl /* interface */:
   | AmbientDeclaration
 ;
 
-HoistableDeclaration -> Decl /* interface */:
+HoistableDeclaration<Default> -> Decl /* interface */:
     FunctionDeclaration
   | GeneratorDeclaration
   | AsyncFunctionDeclaration
@@ -1094,20 +1095,26 @@ UsingKind<Await>:
 
 # No line break may follow using: "using\nx = 1" is two statements.
 UsingKeyword -> Using:
-    'using' .afterUsing ;
+    'using' .afterUsing (?= StartOfUsingBinding) ;
 
 AwaitUsingKeyword -> AwaitUsing:
-    'await' 'using' .afterUsing ;
+    'await' 'using' .afterUsing (?= StartOfUsingBinding) ;
+
+# After using, as and satisfies are binding names, and so is of when '=', ';' or ':' follows:
+# "for (using of = x;;)" declares of, while "for (using of x)" iterates over x.
+StartOfUsingBinding:
+    'as' | 'satisfies'
+  | 'of' .noInsertedSemicolon ('=' | ';' | ':')
+;
 
 UsingBindingList<In, Yield, Await>:
     UsingBinding
   | UsingBindingList ',' UsingBinding
 ;
 
-# Resources are bound to identifiers, never to patterns. The names as, satisfies and of would
-# make "using as T" and "for (using of x)" ambiguous; they are not accepted.
+# Resources are bound to identifiers, never to patterns.
 UsingBinding<In, Yield, Await> -> LexicalBinding:
-    BindingIdentifier<+WithoutAs, +WithoutSatisfies, +WithoutOf> ExclToken? TypeAnnotationopt Initializeropt ;
+    BindingIdentifier ExclToken? TypeAnnotationopt Initializeropt ;
 
 LetOrConst:
     'let'    -> Let
@@ -1197,8 +1204,12 @@ ArrayRestElement<Yield, Await> -> BindingRestElement:
 EmptyStatement -> EmptyStmt:
     ';' .emptyStatement ;
 
+# An expression statement starting with "let" cannot continue with as or satisfies: "let as = 1"
+# declares a variable named as.
 ExpressionStatement<Yield, Await> -> ExprStmt:
-    Expression<+In, +NoFuncClass, +NoAs, +NoSatisfies, +NoObjLiteral, +NoLetSq> ';' ;
+    Expression<+In, +NoFuncClass, +NoObjLiteral, +NoLet> ';'
+  | Expression<+In, +StartWithLet, +NoAs, +NoSatisfies> ';'
+;
 
 %right 'else';
 
@@ -1211,7 +1222,7 @@ IfStatement<Yield, Await> -> IfStmt:
 # which is checked by a later pass.
 StatementOrFunction<Yield, Await> -> Stmt /* interface */:
     Statement
-  | ('function' BindingIdentifier? FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> -> Func as Stmt)
+  | ('function' BindingIdentifier FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> -> Func as Stmt)
 ;
 
 %interface IterationStmt;
@@ -1252,9 +1263,9 @@ IterationStatement<Yield, Await> -> IterationStmt /* interface */:
           'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
   | 'for' ([Await] 'await' -> Await)? '(' ForDeclaration
           'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
-  | 'for' ([Await] 'await' -> Await)? '(' UsingKeyword (BindingIdentifier<+WithoutAs, +WithoutSatisfies, +WithoutOf> -> ForBinding)
+  | 'for' ([Await] 'await' -> Await)? '(' UsingKeyword (BindingIdentifier<+WithoutOf> -> ForBinding)
           'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
-  | [Await] 'for' ('await' -> Await)? '(' AwaitUsingKeyword (BindingIdentifier<+WithoutAs, +WithoutSatisfies> -> ForBinding)
+  | [Await] 'for' ('await' -> Await)? '(' AwaitUsingKeyword (BindingIdentifier -> ForBinding)
           'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
 ;
 
@@ -1266,11 +1277,16 @@ ForBinding<Yield, Await> -> ForBinding:
   | BindingPattern
 ;
 
-ForCondition<Yield, Await> -> ForCondition:
-    Expressionopt<+In> ;
+# An omitted condition or final expression has no node.
+ForCondition<Yield, Await>:
+    %empty
+  | Expression<+In>  -> ForCondition
+;
 
-ForFinalExpression<Yield, Await> -> ForFinalExpr:
-    Expressionopt<+In> ;
+ForFinalExpression<Yield, Await>:
+    %empty
+  | Expression<+In>  -> ForFinalExpr
+;
 
 ContinueStatement -> ContinueStmt:
     'continue' ';'
@@ -1335,19 +1351,27 @@ DebuggerStatement -> DebuggerStmt:
 
 %interface ClassElement, MethodDefinition;
 
-FunctionDeclaration -> Func:
-    'function' BindingIdentifier? FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> ;
+FunctionDeclaration<Default> -> Func:
+    'function' BindingIdentifier FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await>
+  | [Default] 'function' FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await>
+;
 
 FunctionExpression -> FuncExpr:
-    'function' BindingIdentifier? FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> ;
+    'function' BindingIdentifier? FormalParameters<~Yield, ~Await> FunctionBlock<~Yield, ~Await> ;
 
 UniqueFormalParameters<Yield, Await>:
     FormalParameters ;
 
-FunctionBody<Yield, Await>:
-    '{' .recoveryScope list=StatementList? list+=(SyntaxError -> StmtListItem)? '}' -> Body
-  | ';'
+%flag WithBody = false;
+
+# Overloads and ambient functions have no body.
+FunctionBody<Yield, Await, WithBody>:
+    FunctionBlock
+  | [!WithBody] ';'
 ;
+
+FunctionBlock<Yield, Await> -> Body:
+    '{' .recoveryScope list=StatementList? list+=(SyntaxError -> StmtListItem)? '}' ;
 
 ArrowFunction<In> -> ArrowFunc:
     BindingIdentifier .noLineBreak ('=>' -> FnArrow) ConciseBody
@@ -1361,7 +1385,7 @@ ArrowParameters:
 
 ConciseBody<In>:
     AssignmentExpression<~Yield, ~Await, +NoObjLiteral> -> ConciseBody
-  | FunctionBody<~Yield, ~Await>
+  | FunctionBlock<~Yield, ~Await>
   | SyntaxError
 ;
 
@@ -1378,31 +1402,37 @@ AsyncArrowFunction<In> -> AsyncArrowFunc:
 
 AsyncConciseBody<In>:
     AssignmentExpression<~Yield, +Await, +NoObjLiteral> -> ConciseBody
-  | AsyncFunctionBody
+  | FunctionBlock<~Yield, +Await>
 ;
 
-MethodDefinition<Yield, Await> -> MethodDefinition /* interface */:
+MethodDefinition<Yield, Await, WithBody> -> MethodDefinition /* interface */:
     PropertyName ('?' | '!')? UniqueFormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> -> Method
   | GeneratorMethod
   | AsyncMethod
   | AsyncGeneratorMethod
-  | 'get' PropertyName '(' ')' TypeAnnotationopt FunctionBody<~Yield, ~Await>         -> Getter
-  | 'set' PropertyName '(' PropertySetParameterList ')' FunctionBody<~Yield, ~Await>  -> Setter
+  | 'get' PropertyName GetterParameters TypeAnnotationopt FunctionBody<~Yield, ~Await>  -> Getter
+  | 'set' PropertyName SetterParameters FunctionBody<~Yield, ~Await>                    -> Setter
 ;
 
-PropertySetParameterList:
-    Parameter<~Yield, ~Await> ;
+GetterParameters -> Parameters:
+    '(' ')' ;
 
-GeneratorMethod<Yield, Await> -> GeneratorMethod:
+# A trailing comma after a setter parameter is not in ECMA-262, but V8 and tsc accept it.
+SetterParameters -> Parameters:
+    '(' Parameter<~Yield, ~Await> ','? ')' ;
+
+GeneratorMethod<Yield, Await, WithBody> -> GeneratorMethod:
     '*' PropertyName ('?' | '!')? UniqueFormalParameters<+Yield, ~Await> GeneratorBody ;
 
-GeneratorDeclaration -> Generator:
-    'function' '*' BindingIdentifier? FormalParameters<+Yield, ~Await> GeneratorBody ;
+GeneratorDeclaration<Default> -> Generator:
+    'function' '*' BindingIdentifier FormalParameters<+Yield, ~Await> GeneratorBody
+  | [Default] 'function' '*' FormalParameters<+Yield, ~Await> GeneratorBody
+;
 
 GeneratorExpression -> GeneratorExpr:
-    'function' '*' BindingIdentifier /* no yield*/? FormalParameters<+Yield, ~Await> GeneratorBody ;
+    'function' '*' BindingIdentifier /* no yield*/? FormalParameters<+Yield, ~Await> FunctionBlock<+Yield, ~Await> ;
 
-GeneratorBody:
+GeneratorBody<WithBody>:
     FunctionBody<+Yield, ~Await> ;
 
 YieldExpression<In, Await> -> Yield:
@@ -1411,35 +1441,41 @@ YieldExpression<In, Await> -> Yield:
   | 'yield' .afterYield .noLineBreak '*' AssignmentExpression<+Yield>
 ;
 
-AsyncMethod<Yield, Await> -> AsyncMethod:
+AsyncMethod<Yield, Await, WithBody> -> AsyncMethod:
     'async' .afterAsync .noLineBreak PropertyName ('?' | '!')? UniqueFormalParameters<~Yield, +Await> AsyncFunctionBody ;
 
-AsyncFunctionDeclaration -> AsyncFunc:
-    'async' .afterAsync .noLineBreak 'function' BindingIdentifier? FormalParameters<~Yield, +Await> AsyncFunctionBody ;
+AsyncFunctionDeclaration<Default> -> AsyncFunc:
+    'async' .afterAsync .noLineBreak 'function' BindingIdentifier FormalParameters<~Yield, +Await> AsyncFunctionBody
+  | [Default] 'async' .afterAsync .noLineBreak 'function' FormalParameters<~Yield, +Await> AsyncFunctionBody
+;
 
 AsyncFunctionExpression -> AsyncFuncExpr:
-    'async' .afterAsync .noLineBreak 'function' BindingIdentifier /* no await*/? FormalParameters<~Yield, +Await> AsyncFunctionBody ;
+    'async' .afterAsync .noLineBreak 'function' BindingIdentifier /* no await*/? FormalParameters<~Yield, +Await> FunctionBlock<~Yield, +Await> ;
 
-AsyncFunctionBody:
+AsyncFunctionBody<WithBody>:
     FunctionBody<~Yield, +Await> ;
 
-AsyncGeneratorMethod<Yield, Await> -> AsyncGeneratorMethod:
+AsyncGeneratorMethod<Yield, Await, WithBody> -> AsyncGeneratorMethod:
     'async' .afterAsync .noLineBreak '*' PropertyName ('?' | '!')? UniqueFormalParameters<+Yield, +Await> AsyncGeneratorBody ;
 
-AsyncGeneratorDeclaration -> AsyncGeneratorDeclaration:
-    'async' .afterAsync .noLineBreak 'function' '*' BindingIdentifier? FormalParameters<+Yield, +Await> AsyncGeneratorBody ;
+AsyncGeneratorDeclaration<Default> -> AsyncGeneratorDeclaration:
+    'async' .afterAsync .noLineBreak 'function' '*' BindingIdentifier FormalParameters<+Yield, +Await> AsyncGeneratorBody
+  | [Default] 'async' .afterAsync .noLineBreak 'function' '*' FormalParameters<+Yield, +Await> AsyncGeneratorBody
+;
 
 AsyncGeneratorExpression -> AsyncGeneratorExpression:
-    'async' .afterAsync .noLineBreak 'function' '*' BindingIdentifier? FormalParameters<+Yield, +Await> AsyncGeneratorBody ;
+    'async' .afterAsync .noLineBreak 'function' '*' BindingIdentifier? FormalParameters<+Yield, +Await> FunctionBlock<+Yield, +Await> ;
 
-AsyncGeneratorBody:
+AsyncGeneratorBody<WithBody>:
     FunctionBody<+Yield, +Await> ;
 
-AwaitExpression -> AwaitExpr:
-    'await' UnaryExpression<~Yield, +Await> ;
+AwaitExpression<Yield> -> AwaitExpr:
+    'await' UnaryExpression<+Await> ;
 
-ClassDeclaration<Yield, Await> -> Decl /* interface */:
-    Modifiers? 'class' BindingIdentifier<+WithoutImplements>? TypeParametersopt ClassTail -> Class ;
+ClassDeclaration<Yield, Await, Default> -> Decl /* interface */:
+    Modifiers? 'class' BindingIdentifier<+WithoutImplements> TypeParametersopt ClassTail -> Class
+  | [Default] Modifiers? 'class' TypeParametersopt ClassTail                             -> Class
+;
 
 ClassExpression<Yield, Await> -> ClassExpr:
     Modifiers? 'class' BindingIdentifier<+WithoutImplements>? TypeParameters? ClassTail ;
@@ -1627,8 +1663,8 @@ ExportDeclaration<Await> -> ModuleItem /* interface */:
   | 'export' ('type' -> TsTypeOnly)? ExportClause ';'                                                         -> ExportDecl
   | 'export' VariableStatement<~Yield>                                                                        -> ExportDecl
   | Modifiers<~Yield>? 'export' Declaration<~Yield>                                                           -> ExportDecl
-  | 'export' 'default' HoistableDeclaration                                                                   -> ExportDefault
-  | Modifiers<~Yield>? 'export' 'default' ClassDeclaration<~Yield>                                            -> ExportDefault
+  | 'export' 'default' HoistableDeclaration<+Default>                                                         -> ExportDefault
+  | Modifiers<~Yield>? 'export' 'default' ClassDeclaration<~Yield, +Default>                                  -> ExportDefault
   | 'export' 'default' DefaultInterface                                                                       -> ExportDefault
   | 'export' 'default' AssignmentExpression<+In, ~Yield, +NoFuncClass> ';'                                    -> ExportDefault
   | 'export' '=' AssignmentExpression<+In, ~Yield, +NoFuncClass> ';'                                          -> TsExportAssignment
@@ -2043,8 +2079,8 @@ MethodSignature -> TsMethodSignature:
 ;
 
 AccessorSignature -> TsTypeMember:
-    Modifiers<~Yield, ~Await>? 'get' PropertyName<~Yield, ~Await> '(' ')' TypeAnnotationopt         -> Getter
-  | Modifiers<~Yield, ~Await>? 'set' PropertyName<~Yield, ~Await> '(' PropertySetParameterList ')'  -> Setter
+    Modifiers<~Yield, ~Await>? 'get' PropertyName<~Yield, ~Await> GetterParameters TypeAnnotationopt  -> Getter
+  | Modifiers<~Yield, ~Await>? 'set' PropertyName<~Yield, ~Await> SetterParameters                    -> Setter
 ;
 
 TypeAliasDeclaration -> TsTypeAliasDecl:

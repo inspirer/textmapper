@@ -38,6 +38,7 @@ var parseTests = []struct {
 		`«a» = «a» + 5;`,
 		`«a».foo = «a»[5];`,
 		`«let» = 5;`,
+		`«let».x; «let»(); «let»++; «let» in «x»; «let» + 1; «x» = «let»[0];`,
 		`for («async» of «foo») {}`,
 
 		// soft keywords
@@ -207,6 +208,11 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.ShorthandProperty, []string{
 		`{} ({«a»,b: 1 in {}, f() {}, });`,
+
+		// Shorthand properties with an initializer turn object literals into patterns.
+		`({ «a = 1», «b» } = obj); [{ «c = 2» }] = arr; for ({ «d = 3» } of x);`,
+		// Elsewhere, they are left to a later pass.
+		`{a=b;} ({«a = b»}); let a = {«b = 5»};`,
 	}},
 	{js.Javascript, js.Property, []string{
 		// Keywords with line break rules are names here.
@@ -521,6 +527,7 @@ var parseTests = []struct {
 		`/*no expectations*/ using(a); using = 1; using[0]; using.x; await using;`,
 
 		// No line break may follow using (nor separate await from using).
+		`«using as = x;» «await using satisfies = y;»`,
 		`/*no expectations*/ using
 		 a = 1; using
 		 .x; using
@@ -529,6 +536,9 @@ var parseTests = []struct {
 	{js.Javascript, js.LexicalBinding, []string{
 		`let «a»;`,
 		`let «a = 5»;`,
+		// After let, as and satisfies are binding names, also on the next line.
+		`let «as = 1»; let «satisfies»; let
+		 «as = 2»;`,
 		`let «[a] = [5]»;`,
 		`const «{b: [c]} = a»;`,
 	}},
@@ -610,11 +620,11 @@ var parseTests = []struct {
 	{js.Javascript, js.ForCondition, []string{
 		`for (a=0; «a < 5»; a++);`,
 		`for (var a; «a < 5»; );`,
-		`for (var {a,b} = c; «a < 5»;); for (; «»;);`,
+		`for (var {a,b} = c; «a < 5»;); /*no condition*/ for (;;);`,
 	}},
 	{js.Javascript, js.ForFinalExpr, []string{
 		`for (a=0; a < 5; «a++»);`,
-		`for (var a; a < 5; «c++, d++»); for (;; «»);`,
+		`for (var a; a < 5; «c++, d++»); /*no final expression*/ for (;;);`,
 	}},
 	{js.Javascript, js.Var, []string{
 		`declare «var» a = 5;`,
@@ -632,11 +642,18 @@ var parseTests = []struct {
 		`for («using» a of b);`,
 		`for («using» a = f(); ;);`,
 		`/*no expectations*/ for (using of b);`,
+		// After using, as and satisfies are binding names, and so is of before '=', ';' or ':'.
+		`«using» as = x; «using» satisfies = y; «using» of = z; for («using» of = x;;) {}`,
+		`for («using» as of x) {} for («using» as = 0;;) {} for (await using as of y) {}`,
+		`/*no expectations*/ for (using of x) {} x = using as T; using.x;`,
+		`/*no expectations*/ for (using of
+		 x) {}`,
 	}},
 	{js.Javascript, js.AwaitUsing, []string{
 		`«await using» a = f();`,
 		`for await («await using» a of b);`,
 		`for await («await using» of of b);`,
+		`for («await using» as of y) {} for («await using» satisfies = x;;) {}`,
 		`/*no expectations*/ await using; await using
 		 .x;`,
 	}},
@@ -766,6 +783,7 @@ var parseTests = []struct {
 		`«function id() { yield = 1; }»`,
 		`export default «function() { yield = 1; }»`,
 		`«function sum(a,b) { return a + b; }»`,
+		`export default «function () {}»`,
 		`«function run(...[a, b]: [Foo, ts.Bar] | [Bar, ts.Foo]): void {}»`,
 	}},
 	{js.Javascript, js.FuncExpr, []string{
@@ -841,6 +859,8 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.Setter, []string{
 		`class A { get x() { return this.x; } «set x(val) { this.x = val; }»}`,
+		// A trailing comma after the parameter (V8 and tsc accept it).
+		`const o = { «set x(v,) {}» }; class C { «set x(v,) {}» }`,
 	}},
 	{js.Javascript, js.Method, []string{
 		`({ private «run(){ console.log('executed'); }»}).run();`,
@@ -893,6 +913,7 @@ var parseTests = []struct {
 		 , 1]; f(«yield»
 		 ); const z = { a: «yield»
 		 }; }`,
+		`async function* f() { await («yield "a"»); await g(«yield»); }`,
 		"function* g() { x = `${«yield»\n}`; y = `${«yield»\n}${z}`; }",
 	}},
 	{js.Javascript, js.AsyncArrowFunc, []string{
@@ -998,8 +1019,6 @@ var parseTests = []struct {
        const baz = bar * foo;
        console.log(baz);
 	   }»);`,
-		`/*no expectations*/ var a = async
-		 function(x) {}`,
 	}},
 	{js.Javascript, js.AsyncGeneratorMethod, []string{
 		`let range = {
@@ -1047,6 +1066,9 @@ var parseTests = []struct {
 
 		// In scripts, await is an identifier outside of async functions.
 		`/*asscript*/ var await = 1; await + 1; async function f() { «await x» }`,
+
+		// The operand of await inherits the yield context of async generators.
+		`async function* f() { «await (yield "a")»; «await import(yield "a")»; «await g(yield "a")»; }`,
 	}},
 	{js.Javascript, js.Class, []string{
 		`«class A {}»`,
@@ -1526,6 +1548,7 @@ var parseTests = []struct {
 			bleu: [0, 0, 255]
 	} satisfies Record<Colors, string | RGB>»;`,
 		"let x = «`a\nb` satisfies string»;",
+		`«x satisfies number»; «f() satisfies T»;`,
 	}},
 	{js.Typescript, js.VarDecl, []string{
 		`	var «x = foo»  // <- inserted semicolon
@@ -1844,6 +1867,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsTypeAliasDecl, []string{
 		`«type Foo = bar;»`,
+		`«type as = A;» «type satisfies = B;»`,
 		`«type Foo = "bar";»`,
 		"«type Foo = `bar`;»",
 		`«type Foo<T> = T»`,
@@ -1976,6 +2000,8 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsInterface, []string{
 		`«interface A {}»`,
+		// A declaration wins in "interface as {}".
+		`«interface as {}» export default «interface as {}»`,
 		`«interface A<Q> extends B { a : int, b : string }»`,
 	}},
 	{js.Typescript, js.TsInterfaceExtends, []string{
@@ -2003,6 +2029,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsNamespace, []string{
 		`«namespace A {}»`,
+		`«namespace as {}» «module satisfies {}»`,
 		`«namespace foo.bar { function a () {} }»`,
 		`export «module StaticServices {}»`,
 	}},
@@ -2130,9 +2157,11 @@ var parseTests = []struct {
 		 var b = c
 		 as (T1)  // <- new line`,
 		`for (let as = «A as B»; as < 10; as++) {}`,
-		// TODO allow as `«foo(abc).result as item[]»;`,
 		// A multi-line token ends on the line of the next token.
 		"let x = «`a\nb` as string»; let y = «`${1}\n` as string»; z = «'a\\\nb' as string»;",
+		// Expression statements can start with as and satisfies expressions, except after let.
+		`«foo(abc).result as item[]»; «x as number»; «declare as number»; «abstract as T»; «async as T»;`,
+		`/*no expectations*/ let as = 1; let satisfies = 2; type as = A; namespace as {} module satisfies {}`,
 	}},
 	{js.Typescript, js.TsAsConstExpr, []string{
 		`const a = foo ? «[a, b] as const» : undefined;`,
@@ -2296,6 +2325,15 @@ var parseTests = []struct {
 
 	// Error Recovery
 	{js.Javascript, js.SyntaxProblem, []string{
+		// Only declarations and class members can go without a body (as overloads).
+		`x = [{«m()» §}, {«get m()» §}, {«set m(a)» §}, {«*m()» §}, {«async m()» §}, {«async *m()» §}];`,
+		`x = { a: () => «»§}`,
+		`x = { a: b => «»§, «c: async () =>» §}`,
+		`x = («function()»§);`,
+		`«x = (function() §;»«);»`,
+		`«x = (function*() §;»«);»`,
+		`«x = (async function() §;»«);»`,
+		`«x = (async function*() §;»«);»`,
 		// await is a keyword at the top level of a module.
 		`«await §= 1;»`,
 
@@ -2309,9 +2347,21 @@ var parseTests = []struct {
 		"«for (a\n§b»\nc\n«) {}»",
 		"«for (a\n§++;»;«) {}»",
 		"«for (x\n§=> 1;»;«) {}»",
+		"«for (using\n§x of y) {}»",
 		"function* g() { «for (yield\n§x;»;«) {}» }",
 		// The '!' of a definite assignment follows its name on the same line.
 		"class A { x\n«§!: T» }",
+
+		// Function and class declarations need a name, except after export default.
+		`«function§(){}»`,
+		`«async function§(){}»`,
+		`«function*§(){}»`,
+		`«class §{}»`,
+		`«if (a) function§(){}»`,
+		"var a = async\n «function§(x) {}»",
+
+		// The operand of await is a unary expression; yield is a keyword in async generators.
+		`async function* f() { «await §yield;» }`,
 
 		// Scripts have no imports, and await is an identifier at their top level.
 		`/*asscript*/ «import x §from "x";»`,
@@ -2374,9 +2424,7 @@ var parseTests = []struct {
 		 }`,
 
 		// ObjectLiteral
-		`{a=b;} ({«a = b»});`,
 		`function a(i) {
-		   let a = {«b = 5»};
 		   let b = {q: 1, «c:» §};
 		 }`,
 		"«a.§`` b;» foo()",

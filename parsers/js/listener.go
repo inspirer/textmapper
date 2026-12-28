@@ -25,9 +25,9 @@ const (
 	AssignmentOperator
 	AsyncArrowFunc            // NameIdent? TsTypeParameters? Parameters? TsTypeAnnotation? FnArrow Body? ConciseBody?
 	AsyncFunc                 // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
-	AsyncFuncExpr             // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
+	AsyncFuncExpr             // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body
 	AsyncGeneratorDeclaration // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
-	AsyncGeneratorExpression  // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
+	AsyncGeneratorExpression  // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body
 	AsyncGeneratorMethod      // PropertyName TsTypeParameters? Parameters TsTypeAnnotation? Body?
 	AsyncMethod               // PropertyName TsTypeParameters? Parameters TsTypeAnnotation? Body?
 	Await
@@ -75,20 +75,20 @@ const (
 	Finally            // Block
 	FnArrow
 	ForBinding       // BindingPattern? NameIdent? TsExclToken? TsTypeAnnotation? Initializer?
-	ForCondition     // Expr?
-	ForFinalExpr     // Expr?
+	ForCondition     // Expr
+	ForFinalExpr     // Expr
 	ForInStmt        // var=Expr object=Expr Stmt
 	ForInStmtWithVar // Const? Var? Let? ForBinding object=Expr Stmt
 	ForOfStmt        // Await? var=Expr iterable=Expr Stmt
 	ForOfStmtWithVar // Await? AwaitUsing? Const? Using? Var? Let? ForBinding iterable=Expr Stmt
-	ForStmt          // var=Expr? ForCondition ForFinalExpr Stmt
-	ForStmtWithVar   // AwaitUsing? Const? Using? Var? Let? (VarDecl)* (LexicalBinding)* ForCondition ForFinalExpr Stmt
+	ForStmt          // var=Expr? ForCondition? ForFinalExpr? Stmt
+	ForStmtWithVar   // AwaitUsing? Const? Using? Var? Let? (VarDecl)* (LexicalBinding)* ForCondition? ForFinalExpr? Stmt
 	Func             // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
-	FuncExpr         // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
+	FuncExpr         // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body
 	Generator        // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
-	GeneratorExpr    // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body?
+	GeneratorExpr    // NameIdent? TsTypeParameters? Parameters TsTypeAnnotation? Body
 	GeneratorMethod  // PropertyName TsTypeParameters? Parameters TsTypeAnnotation? Body?
-	Getter           // (Modifier)* PropertyName TsTypeAnnotation? Body?
+	Getter           // (Modifier)* PropertyName Parameters TsTypeAnnotation? Body?
 	IdentExpr        // ReferenceIdent
 	IfStmt           // Expr then=Stmt else=Stmt?
 	ImportDecl       // ImportPhase? TsTypeOnly? NameIdent? NameSpaceImport? NamedImports? ModuleSpec AssertClause?
@@ -155,17 +155,17 @@ const (
 	RelationalExpr    // left=Expr right=Expr
 	RestParameter     // BindingPattern? NameIdent? TsTypeAnnotation?
 	ReturnStmt        // Expr?
-	Setter            // (Modifier)* PropertyName Parameter Body?
+	Setter            // (Modifier)* PropertyName Parameters Body?
 	ShiftExpr         // left=Expr right=Expr
-	ShorthandProperty // NameIdent
+	ShorthandProperty // NameIdent Initializer?
 	SingleNameBinding // NameIdent Initializer?
 	SpreadElement     // Expr
 	SpreadProperty    // Expr
 	Static
-	StaticBlock     // Body
-	SuperExpr       // ReferenceIdent
-	SwitchStmt      // Expr Block
-	SyntaxProblem   // ReferenceIdent? Initializer?
+	StaticBlock // Body
+	SuperExpr   // ReferenceIdent
+	SwitchStmt  // Expr Block
+	SyntaxProblem
 	TaggedTemplate  // tag=Expr TsTypeArguments? literal=TemplateLiteral
 	TemplateLiteral // template=(NoSubstitutionTemplate | TemplateHead | TemplateMiddle | TemplateTail)+ substitution=(Expr)*
 	This

@@ -1161,9 +1161,9 @@ func (n AsyncFuncExpr) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	return TsTypeAnnotation{child}, child.IsValid()
 }
 
-func (n AsyncFuncExpr) Body() (Body, bool) {
+func (n AsyncFuncExpr) Body() Body {
 	child := n.Child(selector.Body)
-	return Body{child}, child.IsValid()
+	return Body{child}
 }
 
 type AsyncGeneratorDeclaration struct {
@@ -1219,9 +1219,9 @@ func (n AsyncGeneratorExpression) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	return TsTypeAnnotation{child}, child.IsValid()
 }
 
-func (n AsyncGeneratorExpression) Body() (Body, bool) {
+func (n AsyncGeneratorExpression) Body() Body {
 	child := n.Child(selector.Body)
-	return Body{child}, child.IsValid()
+	return Body{child}
 }
 
 type AsyncGeneratorMethod struct {
@@ -1985,18 +1985,18 @@ type ForCondition struct {
 	*Node
 }
 
-func (n ForCondition) Expr() (Expr, bool) {
+func (n ForCondition) Expr() Expr {
 	child := n.Child(selector.Expr)
-	return ToJsNode(child).(Expr), child.IsValid()
+	return ToJsNode(child).(Expr)
 }
 
 type ForFinalExpr struct {
 	*Node
 }
 
-func (n ForFinalExpr) Expr() (Expr, bool) {
+func (n ForFinalExpr) Expr() Expr {
 	child := n.Child(selector.Expr)
-	return ToJsNode(child).(Expr), child.IsValid()
+	return ToJsNode(child).(Expr)
 }
 
 type ForInStmt struct {
@@ -2134,14 +2134,14 @@ func (n ForStmt) Var() (Expr, bool) {
 	return ToJsNode(child).(Expr), child.IsValid()
 }
 
-func (n ForStmt) ForCondition() ForCondition {
+func (n ForStmt) ForCondition() (ForCondition, bool) {
 	child := n.Child(selector.ForCondition)
-	return ForCondition{child}
+	return ForCondition{child}, child.IsValid()
 }
 
-func (n ForStmt) ForFinalExpr() ForFinalExpr {
+func (n ForStmt) ForFinalExpr() (ForFinalExpr, bool) {
 	child := n.Child(selector.ForFinalExpr)
-	return ForFinalExpr{child}
+	return ForFinalExpr{child}, child.IsValid()
 }
 
 func (n ForStmt) Stmt() Stmt {
@@ -2196,14 +2196,14 @@ func (n ForStmtWithVar) LexicalBinding() []LexicalBinding {
 	return ret
 }
 
-func (n ForStmtWithVar) ForCondition() ForCondition {
+func (n ForStmtWithVar) ForCondition() (ForCondition, bool) {
 	child := n.Child(selector.ForCondition)
-	return ForCondition{child}
+	return ForCondition{child}, child.IsValid()
 }
 
-func (n ForStmtWithVar) ForFinalExpr() ForFinalExpr {
+func (n ForStmtWithVar) ForFinalExpr() (ForFinalExpr, bool) {
 	child := n.Child(selector.ForFinalExpr)
-	return ForFinalExpr{child}
+	return ForFinalExpr{child}, child.IsValid()
 }
 
 func (n ForStmtWithVar) Stmt() Stmt {
@@ -2264,9 +2264,9 @@ func (n FuncExpr) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	return TsTypeAnnotation{child}, child.IsValid()
 }
 
-func (n FuncExpr) Body() (Body, bool) {
+func (n FuncExpr) Body() Body {
 	child := n.Child(selector.Body)
-	return Body{child}, child.IsValid()
+	return Body{child}
 }
 
 type Generator struct {
@@ -2322,9 +2322,9 @@ func (n GeneratorExpr) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	return TsTypeAnnotation{child}, child.IsValid()
 }
 
-func (n GeneratorExpr) Body() (Body, bool) {
+func (n GeneratorExpr) Body() Body {
 	child := n.Child(selector.Body)
-	return Body{child}, child.IsValid()
+	return Body{child}
 }
 
 type GeneratorMethod struct {
@@ -2372,6 +2372,11 @@ func (n Getter) Modifier() []Modifier {
 func (n Getter) PropertyName() PropertyName {
 	child := n.Child(selector.PropertyName)
 	return ToJsNode(child).(PropertyName)
+}
+
+func (n Getter) Parameters() Parameters {
+	child := n.Child(selector.Parameters)
+	return Parameters{child}
 }
 
 func (n Getter) TsTypeAnnotation() (TsTypeAnnotation, bool) {
@@ -3278,9 +3283,9 @@ func (n Setter) PropertyName() PropertyName {
 	return ToJsNode(child).(PropertyName)
 }
 
-func (n Setter) Parameter() Parameter {
-	child := n.Child(selector.Parameter)
-	return ToJsNode(child).(Parameter)
+func (n Setter) Parameters() Parameters {
+	child := n.Child(selector.Parameters)
+	return Parameters{child}
 }
 
 func (n Setter) Body() (Body, bool) {
@@ -3309,6 +3314,11 @@ type ShorthandProperty struct {
 func (n ShorthandProperty) NameIdent() NameIdent {
 	child := n.Child(selector.NameIdent)
 	return NameIdent{child}
+}
+
+func (n ShorthandProperty) Initializer() (Initializer, bool) {
+	child := n.Child(selector.Initializer)
+	return Initializer{child}, child.IsValid()
 }
 
 type SingleNameBinding struct {
@@ -3381,16 +3391,6 @@ func (n SwitchStmt) Block() Block {
 
 type SyntaxProblem struct {
 	*Node
-}
-
-func (n SyntaxProblem) ReferenceIdent() (ReferenceIdent, bool) {
-	child := n.Child(selector.ReferenceIdent)
-	return ReferenceIdent{child}, child.IsValid()
-}
-
-func (n SyntaxProblem) Initializer() (Initializer, bool) {
-	child := n.Child(selector.Initializer)
-	return Initializer{child}, child.IsValid()
 }
 
 type TaggedTemplate struct {
