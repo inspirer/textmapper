@@ -28,6 +28,8 @@ var parseTests = []struct {
 		// a line (multi-line comments with line breaks count as line breaks).
 		"/*asscript*/ «--> first line»\n x = 1; «<!-- c»\n y = a «<!--b»\n «-->c»\n /*\n*/ «-->d»\n z;",
 		"/*asscript*/ x = a\r«-->c»\u2028«-->d»\n /**/ «-->e»\n f;",
+		// They end at any line terminator, but not at other characters with similar encodings.
+		"/*asscript*/ «<!-- a»\r b; «<!-- c \u2013\u22a8 c»\u2028 d; «<!-- e»\u2029 f;",
 	}},
 	{js.Javascript, js.MultiLineComment, []string{
 		`const a «/* te ** / st */» = 5;`,
@@ -143,7 +145,10 @@ var parseTests = []struct {
 
 		// After ')', '}', await and yield, a slash starts a regular expression only where an
 		// operand is expected.
-		`if (a) «/re/».test(b)`,
+		`if (a) «/re/».test(b); if (a) «/=re/».test(b);`,
+		// It starts one after the keywords that an operand follows.
+		`delete «/a/»; void «/a/»; b instanceof «/a/»; b in «/a/»; do «/a/».b; while (0);`,
+		`if (b) c; else «/a/».test(b); switch (b) { case «/a/»: throw «/a/»; }`,
 		`class A extends «/re/» {} x = class extends «/re/» {};`,
 		`{} «/re/g».test(b)`,
 		`await «/x.y/g»;`,
@@ -268,6 +273,8 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.IndexAccess, []string{
 		"«a.continue\n[0]»;",
+		"class A { x = «a.async\n[b]»; y = «async\n[b]»; }",
+		"«async\n[0]»;",
 		`«super[10]»();`,
 		`«super()[10]»();`,
 		`«s.a()[10]»();`,
@@ -355,17 +362,21 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.PostInc, []string{
 		`a(«b++», c)`,
+		// These characters share the first bytes of U+2028 and U+2029, which separate lines.
+		"«a /* \u2013\u22a8 */ ++»;",
 	}},
 	{js.Javascript, js.PostDec, []string{
 		`a(«b--», c)`,
+		`/*asscript*/ «b--»`,
 	}},
 	{js.Javascript, js.PreInc, []string{
 		`a(«++b», c)`,
 	}},
 	{js.Javascript, js.PreDec, []string{
 		`a(«--b», c)`,
-		// Modules have no HTML-like comments.
+		// Modules have no HTML-like comments, and "--" does not start one in scripts.
 		`x = a <!«--b»;`,
+		"/*asscript*/ «--a»\n«--b»;",
 	}},
 	{js.Typescript, js.PreDec, []string{
 		// TypeScript has no HTML-like comments, not even in scripts.
@@ -391,6 +402,7 @@ var parseTests = []struct {
 		`«--1**«2**a++»»;`,
 	}},
 	{js.Typescript, js.ExponentiationExpr, []string{
+		`x = «y as const ** 2»;`,
 		// An assertion of an update expression can be the left operand of **.
 		`x = «y as T ** 2»; x = «y satisfies T ** «2 ** 3»»; x = «y++ as T as U ** 2»;`,
 		`x = a == «y as T ** 2»; x = «(-y) as T ** 2» + 1;`,
@@ -398,6 +410,8 @@ var parseTests = []struct {
 	{js.Javascript, js.MultiplicativeExpr, []string{
 		// After a dot, keywords are names, so a slash is a division.
 		`x = «a.delete / 2»; y = «a?.new / 2»; z = «x.in / 2»; w = «a.return / b»;`,
+		`«a.void / 2»; «a.typeof / 2»; «a.instanceof / 2»; «a.do / 2»; «a.case / 2»; «a.throw / 2»;`,
+		`«a.else / 2»; «a.extends / 2»;`,
 		`/*no expectations*/ 1;`,
 		`«1*2»;`,
 		`1+«2/3»;`,
@@ -873,6 +887,7 @@ var parseTests = []struct {
 		`q ? (x = a ? b : c) : «T => y»; q ? ({[a ? b : c]: d}) : «T => y»;`,
 		`q ? (x = function() { switch (a) { case b: } }) : «T => y»;`,
 		`(«a => a + 1»)(1);`,
+		"async\n«<T>(a: T) => a»;",
 		// An arrow function with a return type in the true branch of a conditional is followed by
 		// the colon of the conditional.
 		`x = a ? «(b): string => b» : null; y = a ? «(b: number): void => c()» : «d => e»;`,
@@ -938,7 +953,7 @@ var parseTests = []struct {
 	}},
 	{js.Javascript, js.Setter, []string{
 		`class A { get x() { return this.x; } «set x(val) { this.x = val; }»}`,
-		// A trailing comma after the parameter (V8 and tsc accept it).
+		// A comma can follow the parameter.
 		`const o = { «set x(v,) {}» }; class C { «set x(v,) {}» }`,
 	}},
 	{js.Javascript, js.Method, []string{
@@ -978,6 +993,10 @@ var parseTests = []struct {
 		   +1
 		   «yield +1»
 		   «yield 1»; «yield»; «yield *2»;
+		   [«yield»
+		   ];
+		   a ? «yield»
+		   : b;
 		   function foo(yield) {
 		     yield
 		     return yield + 5
@@ -1274,6 +1293,8 @@ var parseTests = []struct {
 		`import aaa, {«type t as b»} from './aaa'`,
 		`import {«type», «type type», «type type as type», «type as type»} from './aaa'`,
 		`import {«as», «type as», «type as as as», «as as as»} from './aaa'`,
+		// Names have no rules for line breaks.
+		"import { «async\nas b», «using\nas c», «static\nas d», «declare\nas e» } from 'm';",
 
 		// Exported names can be strings (but they must be renamed on import).
 		`import {«"☿" as a», «default as b»} from './aaa'`,
@@ -1347,6 +1368,7 @@ var parseTests = []struct {
 		`export {«a as "☿"», «b as default»}`,
 		`export {«"☿"», «"a" as b», «"c" as "d"», «default»} from "x"`,
 		`export {«type», «type as x», «type as "s"», «type as as», «as as as»} from "m";`,
+		"export { «async\nas b», «type\nas c», «readonly\nas d» };",
 	}},
 
 	// JS next: https://tc39.github.io/proposal-object-rest-spread/
@@ -1434,6 +1456,9 @@ var parseTests = []struct {
 		 {}
 		 module«»
 		 of«»`,
+		`module«»
+		 'm'«»
+		 {}`,
 		`class C {
 		   async«»
 		   of() {}
@@ -1645,6 +1670,8 @@ var parseTests = []struct {
 		`var a = <a href={"chrome://about"} target=«"123"»/>;`,
 	}},
 	{js.Javascript, js.DecoratorExpr, []string{
+		// A decorator named asserts ends at a line break.
+		"«@asserts»\nclass C {} class D { «@asserts»\nd; «@a.asserts»\nm() {} }",
 		`«@a» «@b.c» class C {};`,
 
 		// A parenthesized decorator can be any expression; private names can end a path.
@@ -1708,6 +1735,8 @@ var parseTests = []struct {
 	    satisfies (Bar)`,
 	}},
 	{js.Typescript, js.Regexp, []string{
+		// A slash starts an operand after the inserted semicolon.
+		"a++\n«/=b/».test(c); a + b\n«/=c/».test(d);",
 		// tsc lexes '/' as a regex after type declarations ended by ASI, and after unary '!' on a
 		// new line (TS non-null '!' forbids a preceding line break).
 		`type T = number
@@ -1777,6 +1806,8 @@ var parseTests = []struct {
 	{js.Typescript, js.TsArrayType, []string{
 		`let list: «number[]» = [1, 2, 3];`,
 		"type T = «`a\nb`[]»;",
+		// "<<" starts type arguments and the type parameters of a function type.
+		`let x: «Foo<<T>() => T>[]»;`,
 
 		// parse as type
 		` «number[]» /*astype*/ `,
@@ -1832,6 +1863,8 @@ var parseTests = []struct {
 		// An operator after a type named asserts is not the parameter of a predicate.
 		`x = y as «asserts» as «T»; x = y as «asserts» satisfies «T»; x = y as «asserts» in z;`,
 		`for (x as «asserts» of y) ; let m: { [K in «asserts» as «T»]: 1 };`,
+		// In types, every '>' closes type arguments.
+		`let x: «A<«B<«C<«D»>»>»>»= y;`,
 		`interface I<T> {
 	     [foo: «Bar»]: «T»;
 	   }`,
@@ -1970,6 +2003,9 @@ var parseTests = []struct {
 		`const g = ««f<number»>
 		 +1»; const h = ««f<number»>
 		 - 1»;`,
+		"««a<b» >\n<T>x»;",
+		// Unlike in types, '>=' does not close type arguments.
+		`x = ««f<T»>= 1»;`,
 	}},
 	{js.Typescript, js.TaggedTemplate, []string{
 		"x = «f<T>`a`»; x = «f<T>`a${b}c`»; x = «a.f()<T>`b`»;",
@@ -2171,6 +2207,10 @@ var parseTests = []struct {
 		   «declare tt : foo;»
 		   «declare readonly ttr : foo;»
 		 }`,
+		// A line break ends modifiers.
+		"class A { «override»\n«a;» «private»\n«b;» «protected»\n«c;» «readonly»\n«'d';» «public»\n«['e'];» }",
+		// The name of a member can be a modifier keyword, and the rest of it can be on the next line.
+		"class A { «public\n= 1;» «readonly\n: T;» «abstract\n?: T;» declare\n() {} override\n<T>() {} }",
 		`declare class A {
 		  «a : Q<X>;»
 		  «private static b;»
@@ -2506,6 +2546,9 @@ var parseTests = []struct {
 	// Typescript + JSX.
 	{js.TypescriptJsx, js.JSXElement, []string{
 		`var a = «<div>ABC</div>»;`,
+		`var a = «<T extends="b">c</T>»; var a = «<T extends="b"/>»;`,
+		// Only one '>' closes a tag: the text starts with '='.
+		`var a = «<b>= c</b>»; var a = «<B<T>>= c</B>»; var a = «<B<C<T>>>= c</B>»;`,
 		`var a = «<div/>»;`,
 		`var a = «<Q>«<P/>»</Q>»;`,
 		`var a = «<div>< / div>»;`,
@@ -2604,6 +2647,8 @@ var parseTests = []struct {
 		`const f = «<const T,>(x: T) => x»;`,
 		`const f = «<const T extends string>(x: T) => x»;`,
 		`const f = «<type,>(x: type) => x»;`,
+		`const f = «<T = any>(x: T) => x»;`,
+		"const f = «</*a*/ T // b\n, /*c*/>(x: T) => x»;",
 	}},
 	{js.TypescriptJsx, js.InsertedSemicolon, []string{
 		// A call, an index or a template after an element does not start on the next line.
@@ -2613,6 +2658,8 @@ var parseTests = []struct {
 	}},
 	{js.TypescriptJsx, js.JSXFragment, []string{
 		`var a = «<>ABC</>»;`,
+		// These are not type parameters.
+		`var a = «<>, b</>»; var a = «<>extends b</>»; var a = «<>= b</>»;`,
 		`var a = <div attr=«<>foo</>»/>;`,
 		`var a = <div attr="">«<></>»</div>;`,
 		`var a = <div attr="">«<><span a=«<></>»/></>»</div>;`,
@@ -2631,6 +2678,13 @@ var parseTests = []struct {
 
 	// Error Recovery
 	{js.Javascript, js.SyntaxProblem, []string{
+		// As a name, async starts no function.
+		"«a.async\n(b) §=> c;»",
+		// JavaScript has no type arguments, not even in JSX.
+		`/* Invalid tokens are included. */ «x = <A<§T> />;»`,
+		// Recovery passes '<' without looking at the parser stack.
+		`«x = §) < 5;»`,
+
 		`import {«if»§} from "m";`,
 		`import {«new»§} from "m";`,
 		`import {«type if»§} from "m";`,
@@ -2648,6 +2702,8 @@ var parseTests = []struct {
 		// The '!' of a definite assignment follows names only.
 		`«let {a}§!: T;»`,
 		`«var [a]§!: T = b;»`,
+		// "<<" is not split where an expression starts.
+		`«x = §<<T>() => T>y;»`,
 
 		// The names in using declarations are not patterns, also in ambient ones.
 		`«declare using §{x};»`,
@@ -2909,6 +2965,41 @@ func BenchmarkLookahead(b *testing.B) {
 }
 
 func noListener(t js.NodeType, offset, endoffset int) {}
+
+// TestDamagedInput parses every prefix of a program, and the program without any one of its bytes.
+// Some of these end or continue in the middle of a character. Whatever the errors, all reported
+// ranges must be within the input.
+func TestDamagedInput(t *testing.T) {
+	const src = "#!/bin/\u2013\n<!-- a \u2028--> \u2013 b\n" +
+		"x = /[/]\\/\u2029/g / `${a}\u2028${{b}}` / 0x1n; y-- \u2028--> \u2029\n" +
+		"for (async\nof \u2029of [...c]) a ? (b): c<<T>(d: T) => e>(f) : <g.h i='\u2028' {...j}>\u2013</g.h>;\n" +
+		"@d class C<T> extends D<E<T>>{ static async *[a]?(b?: 'c'): asserts b is C {} \\u{62}!: any }\n" +
+		"await using a = async (b, {c}) => await b as const, \u2028 d = <T>{} satisfies T; a--"
+	var inputs []string
+	for i := range len(src) {
+		inputs = append(inputs, src[:i], src[:i]+src[i+1:])
+	}
+	inputs = append(inputs, src)
+
+	ctx := context.Background()
+	for _, dialect := range []js.Dialect{js.Javascript, js.Typescript, js.TypescriptJsx} {
+		for _, input := range inputs {
+			listener := func(nt js.NodeType, offset, endoffset int) {
+				if offset < 0 || offset > endoffset || endoffset > len(input) {
+					t.Errorf("dialect %v, %q: %v at [%d..%d]", dialect, input, nt, offset, endoffset)
+				}
+			}
+			var s js.TokenStream
+			var p js.Parser
+			for _, parse := range []func(context.Context, *js.TokenStream) error{p.ParseModule, p.ParseScript} {
+				s.Init(input, listener)
+				s.SetDialect(dialect)
+				p.Init(func(js.SyntaxError) bool { return true }, listener)
+				parse(ctx, &s)
+			}
+		}
+	}
+}
 
 // TestDeeplyNestedLookaheads guards against exponential parse time when nested
 // lookaheads overlap and must be memoized across depth.

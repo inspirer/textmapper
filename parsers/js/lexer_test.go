@@ -114,6 +114,13 @@ var lexerTests = []struct {
 		"x\r!«/re/g»  /*ts*/",
 		"x /*\n*/ !«/re/g»  /*ts*/",
 
+		// After an operator, '!' is unary as well, and always in JavaScript.
+		`!«/re/»;   /*ts*/`,
+		`if (a) !«/re/»; x = {} !«/re/»;`,
+		`x + !«/re/»; (!«/re/»); delete !«/re/»; void !«/re/»; typeof !«/re/»;   /*ts*/`,
+		`x instanceof !«/re/»; x in !«/re/»; do !«/re/»; while (x); return !«/re/»;   /*ts*/`,
+		`case !«/re/»: throw !«/re/»; else !«/re/»; new !«/re/»;   /*ts*/`,
+
 		// TODO if (a) /aaa/.compile()
 	}},
 	{token.DIV, []string{
@@ -133,6 +140,10 @@ var lexerTests = []struct {
 		"let x = `a\nb`!«/»2; /*ts*/",
 		"x = `a\nb`++ «/» 2;",
 		"x = 'a\\\nb'++ «/» 2;",
+
+		// After an operand, '!' is a non-null assertion.
+		`(a)! «/» [a]! «/» {}! «/» this.#a! «/» a! «/» type! «/» this! «/» 2;   /*ts*/`,
+		"`a`! «/» null! «/» true! «/» false! «/» 'a'! «/» 1! «/» 2;   /*ts*/",
 	}},
 	{token.DIVASSIGN, []string{
 		`b «/=» --/aaa/.lastIndex`,
