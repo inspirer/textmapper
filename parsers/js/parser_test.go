@@ -324,9 +324,6 @@ var parseTests = []struct {
 	{js.Javascript, js.CallExpr, []string{
 		"x = «a.return\n(1)»; «a.break\n(x)»;",
 		`«a()»;`,
-		`«a<number>()»;`,
-		`«call(a<number>, x)»;`,
-		`«call(a<number>)»;`,
 		`«let()»;`,
 		`«super(123)»;`,
 		`«aa[123]()»;`,
@@ -389,6 +386,11 @@ var parseTests = []struct {
 		`«1**«2**--a»»;`,
 		`«--1**«2**a++»»;`,
 	}},
+	{js.Typescript, js.ExponentiationExpr, []string{
+		// An assertion of an update expression can be the left operand of **.
+		`x = «y as T ** 2»; x = «y satisfies T ** «2 ** 3»»; x = «y++ as T as U ** 2»;`,
+		`x = a == «y as T ** 2»; x = «(-y) as T ** 2» + 1;`,
+	}},
 	{js.Javascript, js.MultiplicativeExpr, []string{
 		// After a dot, keywords are names, so a slash is a division.
 		`x = «a.delete / 2»; y = «a?.new / 2»; z = «x.in / 2»; w = «a.return / b»;`,
@@ -418,6 +420,8 @@ var parseTests = []struct {
 		`«1>2» != true;`,
 		// Unlike in types, '>=' does not close type arguments: these are comparisons (tsc).
 		`x = ««a < b» >= c»; if (««a<b»>=c») {} x = ««f<T»>= 1»;`,
+		// JavaScript has no type arguments in expressions.
+		`x = ««a < b» > (c)»; f(«a < b», «c > (d)»); x = ««a < b» > ` + "`c`" + `»; x = ««a<b»>/c/»;`,
 		`if («1 >= 1» && «1 <= 1» && a instanceof Window) alert('true');`,
 	}},
 	{js.Javascript, js.InExpr, []string{
@@ -809,6 +813,7 @@ var parseTests = []struct {
 	{js.Javascript, js.RestParameter, []string{
 		`function q(«...a») {}`,
 		`function q(b,c, «...a») {}`,
+		`class C { m(«@dec ...x») {} }`,
 	}},
 	{js.Javascript, js.DefaultParameter, []string{
 		`function q(«a», «b») {}`,
@@ -1090,6 +1095,12 @@ var parseTests = []struct {
 		`class A «extends compose(B,C)» {}`,
 		`(class «extends (A)» {});`,
 		`class NonModuleBuilder «extends Foo<Bar>» {}`,
+		`class F «extends foo?.Bar» {}`,
+	}},
+	{js.Typescript, js.Extends, []string{
+		// Type arguments can follow any expression.
+		`class C «extends getBase()<string, number>» {} class D «extends (foo)<T>» implements I {}`,
+		`class E «extends f<T>()» {}`,
 	}},
 	{js.Javascript, js.ClassBody, []string{
 		`class A extends B «{; ;}»`,
@@ -1193,6 +1204,7 @@ var parseTests = []struct {
 		`import json from "./foo.json"
 		 «with { type: "json" }»;`,
 		`export { val } from './foo.js' «assert { type: "javascript" }»;`,
+		`type T = import("./a.json", { «with: { type: "json" }» }); type U = import("a", { «assert: {}», });`,
 		`/*no expectations*/
          let assert = 0;
          export { val } from './foo.js'   // missing semicolon
@@ -1395,6 +1407,25 @@ var parseTests = []struct {
 		 }`,
 		`interface I { a: B«»
 		   [x: string]: C }`,
+		// A decorator after a line break starts the next member.
+		`class C {
+		   public«»
+		   @dec foo() {}
+		   readonly«»
+		   @dec bar: number;
+		 }`,
+		// The extends of a conditional type and the is of a type predicate (but not after
+		// asserts x) start on the same line.
+		`interface I { a?: number«»
+		   extends?: string }`,
+		`interface I { foo(): I«»
+		   is(): boolean; bar(): this«»
+		   is(): boolean; }`,
+		`/*no expectations*/ function f(x): asserts x
+		 is string {} type T = A extends B
+		   ? C : D;`,
+		// Semicolons inserted inside lookaheads are reported once.
+		`const f = (cb = () => { return 1«» }) => cb;`,
 
 		/* Can parse without a semicolon */
 		`a = b + c   /* not here */
@@ -1532,6 +1563,9 @@ var parseTests = []struct {
 		`«@(await getDec())» class C {}`,
 		`async function f() { «@(await getDec())» class C {} }`,
 		`function* g() { «@(yield getDec())» class C {} }`,
+
+		// TypeScript non-null assertions can end any part of the name.
+		`«@x!» class C {} «@x.y!» class D {} «@x!.y» class E { «@x!» m() {} }`,
 	}},
 	{js.Javascript, js.DecoratorCall, []string{
 		`«@foo()» «@foo.bar()» class C {};`,
@@ -1617,6 +1651,10 @@ var parseTests = []struct {
 		`var a = «<T<B>>b.run()»;`,
 		`var a = «<T<B<C>>>b.run()»;`,
 	}},
+	{js.Typescript, js.TsCastConstExpr, []string{
+		// TS 3.4 const assertions also have the angle bracket form.
+		`let x = «<const> 10»; let y = «<const>[1, 2]»; let z = «<const>«<const>{}»»;`,
+	}},
 	{js.Typescript, js.TsPredefinedType, []string{
 		`let isDone: «boolean» = false;`,
 		`let color: «string» = "blue";`,
@@ -1673,6 +1711,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsTypeReference, []string{
 		`var x: «abc»;`,
+		`class C extends «A<«T»>» {} class D extends «a.B» implements «I» {}`,
 		`var x: «asserts»;`,
 		`function f(foo: «bar») {}`,
 		`function f(foo: «bar»): «asserts» {}`,
@@ -1698,6 +1737,8 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsPropertySignature, []string{
 		`var x: {«a:string»;};`,
+		`interface I { «a?: number»
+		   «extends?: string» }`,
 	}},
 	{js.Typescript, js.TsCallSignature, []string{
 		`var x: {«(foo) : number»,};`,
@@ -1710,6 +1751,8 @@ var parseTests = []struct {
 		`var x: {«bar(foo) : number»,};`,
 		`var x: {«new?(foo) : number»,};`,
 		`var x: {«bar<T>(foo)»};`,
+		`interface I { «foo(): I»
+		   «is(): boolean» }`,
 		`var x: {«fun<R, TS extends any[] = []>(fn: (foo: Foo, ...args: TS) => R, ...args: TS): R»;}`,
 		`interface A {
        get a(): string;
@@ -1742,6 +1785,8 @@ var parseTests = []struct {
 		`var a = loggingIdentity«< <T>(abc: number) => number>» (num)`,
 		// tsc rescans '<<', '>=' and '>>=' as '<'+'<' and '>'+'=' / '>'+'>>' in type contexts.
 		`type Bar = ReturnType«<<T>(x: T) => number>»;`,
+		// In expressions too, '<<' starts type arguments when they can follow.
+		`f«<<T>(x: T) => T>»(g); x = f«<<T>() => T>»;`,
 		`let x: A«<B>»= 1; let y: A«<B«<C>»>»= 1;`,
 	}},
 	{js.Typescript, js.NewExpr, []string{
@@ -1765,9 +1810,41 @@ var parseTests = []struct {
 		`const g = «f<number>»
 		 const h = 1`,
 		`const g = «f<number>» += 1;`,
+		// Type arguments can end a template substitution.
+		"x = `${«f<T>»}`; y = `a${«f<T>»}b${c}`; z = tag`${«a.b<T>»}`;",
+		`const g = «f<{
+		   a: number
+		   b: string
+		 }>»;`,
 
 		// Followed by '<', '>', '+', '-' or the start of an expression, these are comparisons.
 		`/*no expectations*/ x = a < b > c; x = a < b > +c; x = (a < b, c > d);`,
+		`/*no expectations*/ x = new A<T>(1); f<T>(1); a.b<T>(); a?.b<T>(); f()<T>();`,
+
+		// A line break after type arguments ends the expression (unless '<', '>', '+' or '-'
+		// follows).
+		`const g = «f<number>»
+		 h(); const k = «f<number>»
+		 class C {} const l = «f<number>»
+		 let m = 1;`,
+		`/*no expectations*/ const g = f<number>
+		 +1; const h = f<number>
+		 - 1;`,
+	}},
+	{js.Typescript, js.CallExpr, []string{
+		`«a<number>()»;`,
+		`«call(a<number>, x)»;`,
+		`«call(a<number>)»;`,
+	}},
+	{js.Typescript, js.Arguments, []string{
+		// Type arguments followed by '(' are part of the arguments of a call or of new.
+		`x = new A«<T>(1)»; y = f«<T>(1)»; z = a.b«<T>()»; w = a?.b«<T>()»; v = f«()»«<T>()»;`,
+	}},
+	{js.Typescript, js.RelationalExpr, []string{
+		// Type arguments are never followed by '<', '>', '+' or '-', not even on the next line.
+		`const g = ««f<number»>
+		 +1»; const h = ««f<number»>
+		 - 1»;`,
 	}},
 	{js.Typescript, js.TaggedTemplate, []string{
 		"x = «f<T>`a`»; x = «f<T>`a${b}c`»; x = «a.f()<T>`b`»;",
@@ -1802,6 +1879,8 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsIntersectionType, []string{
 		`function foo<Q extends «T & Foo»>() {}`,
+		// An intersection in an as type is not a bitwise and, and an infer constraint takes all of it.
+		`x = y as «A & B»; type X<T> = T extends [infer U extends «A & B»] ? U : never;`,
 	}},
 	{js.Typescript, js.TsThisType, []string{
 		`class Foo {
@@ -1822,6 +1901,7 @@ var parseTests = []struct {
 		`function foo<T>() : «(abc,def)=>number» {}`,
 		`function foo<T>() : «(abc:any)=>number» {}`,
 		`function foo<T>() : «(abc?:"abc")=>«()=>any»» {}`,
+		`type F = «(this) => void»; let g: «(cb: «(this, e: Event) => void») => void»;`,
 		// Unlike arrow function expressions, tsc allows a line break before '=>' in function types.
 		`type F = «(x: number)
 		 => void»;`,
@@ -1851,6 +1931,10 @@ var parseTests = []struct {
 		`export declare const hash: «import("crypto").Hash»;`,
 		`export declare const hash: «import("crypto").Hash<foo, Bar>»;`,
 		`export declare const hash: «import("crypto")<X>»;`,
+
+		// Import attributes (TS 5.3).
+		`type T = «import("./a.json", { with: { type: "json" } }).default»;`,
+		`type U = «typeof import("dep", { with: { "resolution-mode": "import", }, })»;`,
 	}},
 	{js.Typescript, js.TsImportTypeStart, []string{
 		`function adopt(p: ««import("./module")».Pet») {}`,
@@ -1938,6 +2022,8 @@ var parseTests = []struct {
 		`type MappedTypeWithNewKeys<T> = «{
 		    [K in keyof T as NewKeyType]: T[K]
 		 }»;`,
+		// The type of members is optional (an implicit any).
+		`type M = «{ [K in "a"] }»; type N = «{ readonly [K in keyof T]?; }»;`,
 	}},
 	{js.Typescript, js.TsImplementsClause, []string{
 		`class A «implements B» {}
@@ -2032,6 +2118,7 @@ var parseTests = []struct {
 		`«const» enum A {}`,
 		`declare «const» enum A {}`,
 		`const a = foo ? [a, b] as «const» : undefined;`,
+		`let x = <«const»> 10;`,
 		`declare namespace foo {
 		   export const commentPragmas = {} as «const»;
 		 }`,
@@ -2041,6 +2128,10 @@ var parseTests = []struct {
 		 // but not
 		 declare enum Kind { A, B }`,
 		`«const enum A { X = 1, Y = 2 }»`,
+		// Const enums (erased) can be embedded statements.
+		`if (x) «const enum A {}» else «const enum B {}» while (0) «const enum C {}»`,
+		`do «const enum D {}» while (0); for (;0;) «const enum E {}» for (let x of y) «const enum F {}»`,
+		`with (w) «const enum G {}» l: «const enum H {}»`,
 	}},
 	{js.Typescript, js.TsEnumBody, []string{
 		`const enum A «{ X = 1, Y = 2 }»`,
@@ -2229,6 +2320,11 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsThisParameter, []string{
 		`function f(«this: void») {} /* 2.0 Specifying the type of this for functions */`,
+		// Untyped this parameters are typed from the context.
+		`const f = function («this», ...args) {}; const g = («this») => 1;`,
+		// Accessors take a this parameter too.
+		`class C { get x(«this: C»): number { return 1; } set x(«this: C», v: number) {} }`,
+		`interface I { get x(«this: I»): number; set x(«this: I», v: number); }`,
 	}},
 	{js.Typescript, js.TsOptional, []string{
 		`function f(a«?»: number) {}`,
@@ -2241,6 +2337,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsExclToken, []string{
 		`let x«!»: number; /* 2.7 definite assignment assertions */`,
+		`@x«!» class C {} @x«!».y«!» class D {}`,
 	}},
 	{js.Typescript, js.TsConditional, []string{
 		// Conditional types are allowed after as and satisfies.
@@ -2270,6 +2367,11 @@ var parseTests = []struct {
 		"var a = «<input value={`test ${index/4|0}`} disabled={foo%10 ? null : true} />»",
 		// Type arguments.
 		`const x = «<GenericComponent<Props> a={10} b="hi"/>»;`, // TS 2.9
+		// Object, mapped and template literal types in type arguments.
+		"x = «<Select<{ id: number }> a={1} />»; y = «<C<{}> />»; z = «<C<`t${A}`> />»;",
+		`x = «<C<{ [K in T]: K }>>text</C>»; y = «<C<A<<T>() => T>> />»;`,
+		// Type arguments close at each '>', also when the lexer sees '>>' or '>>>'.
+		`x = «<Comp<Foo<Bar>> prop={1} />»; y = «<C<A<B<D>>>>text</C>»; z = «<C<T>>text</C>»;`,
 		// A JSX element with an attribute named extends, rather than a generic arrow function.
 		`w = «<T extends/>»; v = «<T extends />»; u = «<T extends>x</T>»;`,
 		`var a = «<out>«<in a="1"/>»</out>»;`,
@@ -2485,6 +2587,8 @@ var parseTests = []struct {
 		"«declare namespace§»\n«N {}»",
 		"«declare namespace N { interface§»\n«I {}» «}»",
 		"«declare module \"m\" { export interface§»\n«I {}» «}»",
+		// So does the parameter of an asserts type predicate.
+		"function f(x): asserts\n«x §{}»",
 	}},
 
 	{js.Javascript, js.InvalidToken, []string{

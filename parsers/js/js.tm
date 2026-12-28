@@ -293,10 +293,10 @@ StringLiteral: /'{ssChar}*'/
 tplEscape = /\\(.|\n)/
 tplChars = /([^\$`\\]|\$*{tplEscape}|\$+[^\$\{`\\])*\$*/
 
-<initial, div, templateExpr, templateExprDiv>
+<initial, div, templateExpr, templateExprDiv, jsxTypeArgs>
 '}': /\}/
 
-<initial, div, template, templateDiv, templateExpr, templateExprDiv> {
+<initial, div, template, templateDiv, templateExpr, templateExprDiv, jsxTypeArgs> {
 NoSubstitutionTemplate: /`{tplChars}`/
 TemplateHead: /`{tplChars}\$\{/
 }
@@ -845,7 +845,7 @@ Arguments<Yield, Await> -> Arguments:
 # when followed by '(', a template, or a token that cannot start an expression or is a binary
 # operator other than '<', '>', '+' and '-'. Otherwise '<' is a comparison: "a < b > c".
 StartOfParametrizedCall:
-    ExpressionTypeArguments ('(' | NoSubstitutionTemplate | TemplateHead | ')' | ']' | '}' | ','
+    ExpressionTypeArguments .afterTypeArguments ('(' | NoSubstitutionTemplate | TemplateHead | TemplateMiddle | TemplateTail | ')' | ']' | '}' | ','
         | ';' | ':' | '?' | '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=' | '<<=' | '&=' | '^='
         | '|=' | '&&=' | '||=' | '??=' | '==' | '!=' | '===' | '!==' | '&&' | '||' | '??'
         | '&' | '|' | '^' | '*' | '/' | '%' | '**' | '<<' | '<=' | 'in' | 'instanceof' | 'as'
@@ -854,9 +854,11 @@ StartOfParametrizedCall:
         | 'with' | 'case' | 'default' | 'else' | 'export' | 'enum') ;
 
 # Unlike in types, '>=' and '>>=' do not close type arguments in expressions: "a < b >= c" is a
-# comparison (the token stream does not split them before .typeArgumentsEnd).
+# comparison (the token stream does not split them before .typeArgumentsEnd). The Javascript
+# dialect has no type arguments in expressions: the token stream ends the input after
+# .typeArgumentsStart.
 ExpressionTypeArguments:
-    '<' (Type separator ',')+ .typeArgumentsEnd '>' ;
+    '<' .typeArgumentsStart (Type separator ',')+ .typeArgumentsEnd '>' ;
 
 # A module specifier and optional options.
 ImportArguments<Yield, Await> -> Arguments:
@@ -923,6 +925,7 @@ UnaryExpression<Yield, Await> -> Expr /* interface */:
   | [!StartWithLet] '!' UnaryExpression       -> NotExpr
   | [!StartWithLet && Await] AwaitExpression
   | [!StartWithLet] (?= !StartOfArrowFunction) '<' Type '>' UnaryExpression -> TsCastExpr
+  | [!StartWithLet] (?= !StartOfArrowFunction) '<' ('const' -> TsConst) '>' UnaryExpression -> TsCastConstExpr
 ;
 
 %left resolveShift;
@@ -954,6 +957,10 @@ BinaryExpression<In, Yield, Await> -> Expr /* interface */:
   | left=BinaryExpression '/' right=BinaryExpression                      -> MultiplicativeExpr
   | left=BinaryExpression '%' right=BinaryExpression                      -> MultiplicativeExpr
   | left=UpdateExpression '**' right=BinaryExpression                     -> ExponentiationExpr
+  # TypeScript: "x as T ** 2" is "(x as T) ** 2".
+  | [!NoAs] left=(left=BinaryExpression .noLineBreak 'as' Type<+NoQuest> -> TsAsExpr as Expr) '**' right=BinaryExpression  -> ExponentiationExpr
+  | [!NoAs] left=(left=BinaryExpression .noLineBreak 'as' ('const' -> TsConst) -> TsAsConstExpr as Expr) '**' right=BinaryExpression  -> ExponentiationExpr
+  | [!NoSatisfies] left=(left=BinaryExpression .noLineBreak 'satisfies' Type<+NoQuest> -> TsSatisfiesExpr as Expr) '**' right=BinaryExpression  -> ExponentiationExpr
   | left=BinaryExpression '<' right=BinaryExpression                      -> RelationalExpr
   | left=BinaryExpression '>' right=BinaryExpression                      -> RelationalExpr
   | left=BinaryExpression '<=' right=BinaryExpression                     -> RelationalExpr
@@ -1221,52 +1228,59 @@ IfStatement<Yield, Await> -> IfStmt:
 # Function declarations as labelled items or if branches are only allowed in non-strict code,
 # which is checked by a later pass.
 StatementOrFunction<Yield, Await> -> Stmt /* interface */:
-    Statement
+    EmbeddedStatement
   | ('function' BindingIdentifier FormalParameters<~Yield, ~Await> FunctionBody<~Yield, ~Await> -> Func as Stmt)
+;
+
+# TypeScript erases const enums, so they can be embedded statements (a later pass rejects
+# other enums there).
+EmbeddedStatement<Yield, Await> -> Stmt /* interface */:
+    Statement
+  | (('const' -> TsConst)? 'enum' BindingIdentifier EnumBody -> TsEnum as Stmt)
 ;
 
 %interface IterationStmt;
 
 IterationStatement<Yield, Await> -> IterationStmt /* interface */:
-    'do' Statement 'while' '(' Expression<+In> ')' ';' .doWhile  -> DoWhileStmt
-  | 'while' '(' Expression<+In> ')' Statement                    -> WhileStmt
+    'do' EmbeddedStatement 'while' '(' Expression<+In> ')' ';' .doWhile  -> DoWhileStmt
+  | 'while' '(' Expression<+In> ')' EmbeddedStatement                    -> WhileStmt
   | 'for' '(' var=Expression<~In, +NoLet>? ';' .forSC ForCondition
-          ';' .forSC ForFinalExpression ')' Statement -> ForStmt
+          ';' .forSC ForFinalExpression ')' EmbeddedStatement -> ForStmt
   | 'for' '(' var=Expression<~In, +StartWithLet, +NoAs, +NoSatisfies> ';' .forSC ForCondition
-          ';' .forSC ForFinalExpression ')' Statement -> ForStmt
+          ';' .forSC ForFinalExpression ')' EmbeddedStatement -> ForStmt
   | 'for' '(' ('var' -> Var) VariableDeclarationList<~In> ';' .forSC ForCondition
-          ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
+          ';' .forSC ForFinalExpression ')' EmbeddedStatement -> ForStmtWithVar
   | 'for' '(' LetOrConst BindingList<~In> ';' .forSC ForCondition
-          ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
+          ';' .forSC ForFinalExpression ')' EmbeddedStatement -> ForStmtWithVar
   | 'for' '(' UsingKeyword UsingBindingList<~In> ';' .forSC ForCondition
-          ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
+          ';' .forSC ForFinalExpression ')' EmbeddedStatement -> ForStmtWithVar
   | [Await] 'for' '(' AwaitUsingKeyword UsingBindingList<~In> ';' .forSC ForCondition
-          ';' .forSC ForFinalExpression ')' Statement -> ForStmtWithVar
+          ';' .forSC ForFinalExpression ')' EmbeddedStatement -> ForStmtWithVar
   | 'for' '(' var=LeftHandSideExpression<+NoLet>
-          'in' object=Expression<+In> ')' Statement -> ForInStmt
+          'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmt
   | 'for' '(' var=LeftHandSideExpression<+StartWithLet>
-          'in' object=Expression<+In> ')' Statement -> ForInStmt
+          'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmt
   | 'for' '(' ('var' -> Var) ForBinding
-          'in' object=Expression<+In> ')' Statement -> ForInStmtWithVar
+          'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmtWithVar
   # Non-strict web compatibility (ECMA-262 Annex B) allows initializers on var bindings in
   # for-in heads; strict mode is checked in a later pass.
   | 'for' '(' ('var' -> Var) (BindingIdentifier ExclToken? TypeAnnotationopt Initializer<~In> -> ForBinding)
-          'in' object=Expression<+In> ')' Statement -> ForInStmtWithVar
+          'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmtWithVar
   | 'for' '(' ForDeclaration
-          'in' object=Expression<+In> ')' Statement -> ForInStmtWithVar
+          'in' object=Expression<+In> ')' EmbeddedStatement -> ForInStmtWithVar
   # (.forOfTarget lets a line break separate the target from of, as in "for (using\nof x)".)
   | 'for' ([Await] 'await' -> Await)? '(' var=LeftHandSideExpression<+NoLet, +NoAsync>
-          .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmt
+          .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
   | 'for' ([Await] 'await' -> Await)? '(' var=((('async' -> ReferenceIdent) -> IdentExpr) -> Expr /* interface */) (?= !StartOfArrowFunction)
-          .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmt
+          .forOfTarget 'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmt
   | 'for' ([Await] 'await' -> Await)? '(' ('var' -> Var) ForBinding
-          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
+          'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmtWithVar
   | 'for' ([Await] 'await' -> Await)? '(' ForDeclaration
-          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
+          'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmtWithVar
   | 'for' ([Await] 'await' -> Await)? '(' UsingKeyword (BindingIdentifier<+WithoutOf> -> ForBinding)
-          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
+          'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmtWithVar
   | [Await] 'for' ('await' -> Await)? '(' AwaitUsingKeyword (BindingIdentifier -> ForBinding)
-          'of' iterable=AssignmentExpression<+In> ')' Statement -> ForOfStmtWithVar
+          'of' iterable=AssignmentExpression<+In> ')' EmbeddedStatement -> ForOfStmtWithVar
 ;
 
 ForDeclaration<Yield, Await>:
@@ -1304,7 +1318,7 @@ ReturnStatement<Yield, Await> -> ReturnStmt:
 ;
 
 WithStatement<Yield, Await> -> WithStmt:
-    'with' '(' Expression<+In> ')' Statement ;
+    'with' '(' Expression<+In> ')' EmbeddedStatement ;
 
 SwitchStatement<Yield, Await> -> SwitchStmt:
     'switch' '(' Expression<+In> ')' CaseBlock ;
@@ -1414,12 +1428,13 @@ MethodDefinition<Yield, Await, WithBody> -> MethodDefinition /* interface */:
   | 'set' PropertyName SetterParameters FunctionBody<~Yield, ~Await>                    -> Setter
 ;
 
+# Accessors can declare the type of this (TS).
 GetterParameters -> Parameters:
-    '(' ')' ;
+    '(' (('this' TypeAnnotation? -> TsThisParameter as Parameter) ','?)? ')' ;
 
 # A trailing comma after a setter parameter is not in ECMA-262, but V8 and tsc accept it.
 SetterParameters -> Parameters:
-    '(' Parameter<~Yield, ~Await> ','? ')' ;
+    '(' (('this' TypeAnnotation? -> TsThisParameter as Parameter) ',')? Parameter<~Yield, ~Await, +WithoutThis> ','? ')' ;
 
 GeneratorMethod<Yield, Await, WithBody> -> GeneratorMethod:
     '*' PropertyName ('?' | '!')? UniqueFormalParameters<+Yield, ~Await> GeneratorBody ;
@@ -1487,15 +1502,16 @@ ClassHeritage<Yield, Await>:
     ClassExtendsClause? ImplementsClause? ;
 
 StartOfExtendsTypeRef:
-    TypeReference ('implements' | '{') ;
+    HeritageTypeReference ('implements' | '{') ;
 
 ClassExtendsClause<Yield, Await> -> Extends:
-    'extends' (?= StartOfExtendsTypeRef) TypeReference
+    'extends' (?= StartOfExtendsTypeRef) HeritageTypeReference
   | 'extends' (?= !StartOfExtendsTypeRef) LeftHandSideExpression
+  | 'extends' (?= !StartOfExtendsTypeRef) LeftHandSideExpression TypeArguments
 ;
 
 ImplementsClause -> TsImplementsClause:
-    'implements' (TypeReference separator ',')+ ;
+    'implements' (HeritageTypeReference separator ',')+ ;
 
 ClassBody<Yield, Await> -> ClassBody:
     '{' .recoveryScope ClassElementList? '}' ;
@@ -1726,6 +1742,7 @@ DecoratorMemberExpression<Yield, Await>:
     IdentifierReference
   | DecoratorMemberExpression '.' (IdentifierName -> ReferenceIdent)
   | DecoratorMemberExpression '.' ClassPrivateRef
+  | DecoratorMemberExpression ExclToken
 ;
 
 DecoratorCallExpression<Yield, Await>:
@@ -1805,7 +1822,7 @@ JSXChild<Yield, Await> -> JSXChild /* interface */:
 
 Type<NoQuest, NoConditional> -> TsType /* interface */:
     UnionOrIntersectionOrPrimaryType %prec resolveShift
-  | [!NoConditional] check=UnionOrIntersectionOrPrimaryType 'extends' ext=Type<+NoQuest, +NoConditional> '?' truet=Type<~NoQuest> ':' falset=Type -> TsConditional
+  | [!NoConditional] check=UnionOrIntersectionOrPrimaryType .noLineBreak 'extends' ext=Type<+NoQuest, +NoConditional> '?' truet=Type<~NoQuest> ':' falset=Type -> TsConditional
   | FunctionType
   | ConstructorType
   | [!NoQuest] AssertsType
@@ -1813,13 +1830,13 @@ Type<NoQuest, NoConditional> -> TsType /* interface */:
 ;
 
 TypePredicate<NoQuest> -> TsTypePredicate:
-    paramref=IdentifierNameRef<+WithoutAsserts> 'is' Type                      -> TsTypePredicate
-  | paramref=('asserts' -> ReferenceIdent) (?= StartOfIs) 'is' Type<+NoQuest>  -> TsTypePredicate
+    paramref=IdentifierNameRef<+WithoutAsserts> .noLineBreak 'is' Type                      -> TsTypePredicate
+  | paramref=('asserts' -> ReferenceIdent) (?= StartOfIs) .noLineBreak 'is' Type<+NoQuest>  -> TsTypePredicate
 ;
 
 # 3.7
 AssertsType<NoQuest> -> TsAssertsType:
-    'asserts' .noLineBreak (?= !StartOfIs) ('this' -> This | IdentifierName<+WithoutKeywords, +WithoutAs, +WithoutSatisfies> -> ReferenceIdent) ('is' Type)? ;
+    'asserts' .afterAsserts .noLineBreak (?= !StartOfIs) ('this' -> This | IdentifierName<+WithoutKeywords, +WithoutAs, +WithoutSatisfies> -> ReferenceIdent) ('is' Type)? ;
 
 StartOfIs:
     'is' ;
@@ -1923,6 +1940,10 @@ PredefinedType -> TsPredefinedType:
 TypeReference -> TsTypeReference:
     TypeName .sameLineInType TypeArguments? %prec resolveShift ;
 
+# In heritage clauses, type arguments can start on the next line.
+HeritageTypeReference -> TsTypeReference:
+    TypeName TypeArguments? ;
+
 TypeName -> TsTypeName:
     ref+=IdentifierReference<+WithoutPredefinedTypes, ~Yield, ~Await>
   | (NamespaceName -> TsNamespaceName) '.' ref+=IdentifierNameRef
@@ -1975,7 +1996,7 @@ StartOfMappedType:
 MappedType -> TsMappedType:
     '{' .recoveryScope (?= StartOfMappedType) (('+' | '-')? 'readonly')?
           '[' BindingIdentifier 'in' inType=Type ('as' asType=Type)? ']'
-          (('+' | '-')? '?')? TypeAnnotation ';'? '}' ;
+          (('+' | '-')? '?')? TypeAnnotationopt ';'? '}' ;
 
 TupleType -> TsTupleType:
     '[' ((TupleElementType separator ',')+ ','?)? ']' ;
@@ -2001,7 +2022,7 @@ StartOfFunctionType:
     Modifiers<~Yield, ~Await>? BindingIdentifier (':' | ',' | '?' | '=' | ')' '=>')
   | Modifiers<~Yield, ~Await>? BindingPattern<~Yield, ~Await> (':' | ',' | '?' | '=' | ')' '=>')
   | '...'
-  | 'this' ':'
+  | 'this' (':' | ',' | '?' | '=' | ')' '=>')
   | ')'
 ;
 
@@ -2023,9 +2044,13 @@ ImportType -> TsImportType:
     ImportTypeStart .sameLineInType TypeArguments? %prec resolveShift ;
 
 ImportTypeStart -> TsImportTypeStart:
-    ('typeof' -> TsTypeOf)? 'import' '(' Type ')'
+    ('typeof' -> TsTypeOf)? 'import' '(' Type (',' ImportTypeAttributes)? ')'
   | ImportTypeStart '.' IdentifierNameRef -> TsImportTypeStart
 ;
+
+# Import attributes in types are wrapped in an object: "import('a', { with: { type: 'json' } })".
+ImportTypeAttributes:
+    '{' ((('with' | 'assert') ':' '{' ((AssertEntry separator ',')+ ','?)? '}') -> AssertClause) ','? '}' ;
 
 TypeQueryExpression:
     IdentifierNameRef
@@ -2055,15 +2080,21 @@ FunctionTypeParameterList<Yield, Await> -> Parameters:
 
 %interface Parameter;
 
-Parameter<Yield, Await> -> Parameter:
+%flag WithoutThis = false;
+
+Parameter<Yield, Await, WithoutThis> -> Parameter:
     Modifiers? BindingIdentifier ('?' -> TsOptional)? TypeAnnotation?  -> DefaultParameter
   | Modifiers? BindingPattern ('?' -> TsOptional)? TypeAnnotation?     -> DefaultParameter
   | Modifiers? BindingIdentifier TypeAnnotation? Initializer<+In>      -> DefaultParameter
   | Modifiers? BindingPattern TypeAnnotation? Initializer<+In>         -> DefaultParameter
-  | '...' (BindingIdentifier | BindingPattern) TypeAnnotation?         -> RestParameter
-  | 'this' TypeAnnotation                                              -> TsThisParameter
+  | Modifiers? '...' (BindingIdentifier | BindingPattern) TypeAnnotation?  -> RestParameter
+  | [!WithoutThis] ThisParameter
   | SyntaxError
 ;
+
+# Without a type, this is typed from the context.
+ThisParameter -> TsThisParameter:
+    'this' TypeAnnotation? ;
 
 %interface TsAccessibilityModifier;
 
@@ -2109,7 +2140,7 @@ InterfaceDeclaration -> TsInterface:
     'interface' .afterModifier BindingIdentifier TypeParametersopt InterfaceExtendsClause? ObjectType ;
 
 InterfaceExtendsClause -> TsInterfaceExtends:
-    'extends' (TypeReference separator ',')+ ;
+    'extends' (HeritageTypeReference separator ',')+ ;
 
 # A.7 Enums
 
@@ -2429,6 +2460,25 @@ const (
 				l.popState()
 			} else {
 				l.State = StateJsxText
+			}
+		case token.GTGT, token.GTGTGT, token.GTASSIGN, token.GTGTASSIGN, token.GTGTGTASSIGN:
+			if l.State == StateJsxTypeArgs {
+				// Type arguments close one at a time.
+				l.rewind(l.tokenOffset + 1)
+				tok = token.GT
+				l.popState()
+			}
+		case token.LTLT:
+			if l.State == StateJsxTypeArgs {
+				// Types start type arguments or parameters one at a time.
+				l.rewind(l.tokenOffset + 1)
+				tok = token.LT
+				l.pushState(StateJsxTypeArgs)
+			}
+		case token.TEMPLATEHEAD:
+			if l.State == StateJsxTypeArgs {
+				// A template literal type.
+				l.pushState(StateTemplate)
 			}
 		case token.LBRACE:
 			if l.State != StateJsxTypeArgs {

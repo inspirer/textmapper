@@ -55,8 +55,8 @@ const (
 	Const
 	ContinueStmt // LabelIdent?
 	DebuggerStmt
-	DecoratorCall    // (ReferenceIdent)+ Arguments
-	DecoratorExpr    // Parenthesized? (ReferenceIdent)*
+	DecoratorCall    // (ReferenceIdent)* (TsExclToken)* Arguments
+	DecoratorExpr    // Parenthesized? (ReferenceIdent)* (TsExclToken)*
 	Default          // (StmtListItem)*
 	DefaultParameter // (Modifier)* BindingPattern? NameIdent? TsOptional? TsTypeAnnotation? Initializer?
 	DoWhileStmt      // Stmt Expr
@@ -70,7 +70,7 @@ const (
 	ExportDefault      // Expr? (Modifier)* Decl?
 	ExportSpec         // TsTypeOnly? ReferenceIdent? (Literal)* NameIdent?
 	ExprStmt           // Expr
-	Extends            // Expr? TsTypeReference?
+	Extends            // Expr? TsTypeReference? TsTypeArguments?
 	File               // (ModuleItem)*
 	Finally            // Block
 	FnArrow
@@ -153,7 +153,7 @@ const (
 	ReferenceIdent
 	Regexp
 	RelationalExpr    // left=Expr right=Expr
-	RestParameter     // BindingPattern? NameIdent? TsTypeAnnotation?
+	RestParameter     // (Modifier)* BindingPattern? NameIdent? TsTypeAnnotation?
 	ReturnStmt        // Expr?
 	Setter            // (Modifier)* PropertyName Parameters Body?
 	ShiftExpr         // left=Expr right=Expr
@@ -190,6 +190,7 @@ const (
 	TsAsExpr             // left=Expr TsType
 	TsAssertsType        // ReferenceIdent? This? TsType?
 	TsCallSignature      // TsTypeParameters? Parameters TsTypeAnnotation?
+	TsCastConstExpr      // TsConst Expr
 	TsCastExpr           // TsType Expr
 	TsConditional        // check=TsType ext=TsType truet=TsType falset=TsType
 	TsConst
@@ -208,7 +209,7 @@ const (
 	TsImportAliasDecl     // TsTypeOnly? NameIdent ref=(ReferenceIdent)+
 	TsImportRequireDecl   // TsExport? TsTypeOnly? NameIdent ModuleSpec
 	TsImportType          // TsImportTypeStart TsTypeArguments?
-	TsImportTypeStart     // TsImportTypeStart? TsTypeOf? ReferenceIdent? TsType?
+	TsImportTypeStart     // TsImportTypeStart? TsTypeOf? ReferenceIdent? TsType? AssertClause?
 	TsIndexMemberDecl     // TsIndexSignature
 	TsIndexSignature      // (Modifier)* NameIdent TsType TsTypeAnnotation
 	TsIndexedAccessType   // left=TsType index=TsType
@@ -218,7 +219,7 @@ const (
 	TsIntersectionType    // inner=(TsType)*
 	TsKeyOfType           // TsType
 	TsLiteralType         // TsTemplateLiteralType?
-	TsMappedType          // NameIdent inType=TsType asType=TsType? TsTypeAnnotation
+	TsMappedType          // NameIdent inType=TsType asType=TsType? TsTypeAnnotation?
 	TsMethodSignature     // (Modifier)* PropertyName TsOptional? TsTypeParameters? Parameters TsTypeAnnotation?
 	TsNamespace           // Literal? (NameIdent)* TsObjectType? TsNamespaceBody
 	TsNamespaceBody       // (ModuleItem)*
@@ -241,7 +242,7 @@ const (
 	TsRestType            // TsType
 	TsSatisfiesExpr       // left=Expr TsType
 	TsTemplateLiteralType // template=(NoSubstitutionTemplate | TemplateHead | TemplateMiddle | TemplateTail)+ substitution=(TsType)*
-	TsThisParameter       // TsTypeAnnotation
+	TsThisParameter       // TsTypeAnnotation?
 	TsThisType
 	TsTupleType      // (TupleMember)*
 	TsTypeAliasDecl  // NameIdent TsTypeParameters? TsType
@@ -459,6 +460,7 @@ var nodeTypeStr = [...]string{
 	"TsAsExpr",
 	"TsAssertsType",
 	"TsCallSignature",
+	"TsCastConstExpr",
 	"TsCastExpr",
 	"TsConditional",
 	"TsConst",
@@ -671,6 +673,7 @@ var Expr = []NodeType{
 	ThisExpr,
 	TsAsConstExpr,
 	TsAsExpr,
+	TsCastConstExpr,
 	TsCastExpr,
 	TsDynamicImport,
 	TsInstantiationExpr,
@@ -838,6 +841,7 @@ var Stmt = []NodeType{
 	SwitchStmt,
 	ThrowStmt,
 	TryStmt,
+	TsEnum,
 	VarStmt,
 	WhileStmt,
 	WithStmt,

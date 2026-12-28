@@ -200,6 +200,7 @@ func (n TsAsConstExpr) JsNode() *Node             { return n.Node }
 func (n TsAsExpr) JsNode() *Node                  { return n.Node }
 func (n TsAssertsType) JsNode() *Node             { return n.Node }
 func (n TsCallSignature) JsNode() *Node           { return n.Node }
+func (n TsCastConstExpr) JsNode() *Node           { return n.Node }
 func (n TsCastExpr) JsNode() *Node                { return n.Node }
 func (n TsConditional) JsNode() *Node             { return n.Node }
 func (n TsConst) JsNode() *Node                   { return n.Node }
@@ -453,6 +454,7 @@ func (TemplateLiteral) exprNode()          {}
 func (ThisExpr) exprNode()                 {}
 func (TsAsConstExpr) exprNode()            {}
 func (TsAsExpr) exprNode()                 {}
+func (TsCastConstExpr) exprNode()          {}
 func (TsCastExpr) exprNode()               {}
 func (TsDynamicImport) exprNode()          {}
 func (TsInstantiationExpr) exprNode()      {}
@@ -698,6 +700,7 @@ func (ReturnStmt) stmtNode()       {}
 func (SwitchStmt) stmtNode()       {}
 func (ThrowStmt) stmtNode()        {}
 func (TryStmt) stmtNode()          {}
+func (TsEnum) stmtNode()           {}
 func (VarStmt) stmtNode()          {}
 func (WhileStmt) stmtNode()        {}
 func (WithStmt) stmtNode()         {}
@@ -948,7 +951,7 @@ type ArrayPattern struct {
 	*Node
 }
 
-var selectorArrayPatternList = selector.OneOf(js.AdditiveExpr, js.ArrayLiteral, js.ArrowFunc, js.AssignmentExpr, js.AsyncArrowFunc, js.AsyncFuncExpr, js.AsyncGeneratorExpression, js.AwaitExpr, js.BitwiseAND, js.BitwiseOR, js.BitwiseXOR, js.CallExpr, js.ClassExpr, js.CoalesceExpr, js.CommaExpr, js.ConditionalExpr, js.ElementBinding, js.EqualityExpr, js.ExponentiationExpr, js.FuncExpr, js.GeneratorExpr, js.IdentExpr, js.ImportMeta, js.InExpr, js.IndexAccess, js.InstanceOfExpr, js.JSXElement, js.JSXFragment, js.Literal, js.LogicalAND, js.LogicalOR, js.MultiplicativeExpr, js.NewExpr, js.NewTarget, js.NoElement, js.NotExpr, js.ObjectLiteral, js.OptionalCallExpr, js.OptionalIndexAccess, js.OptionalPropertyAccess, js.OptionalTaggedTemplate, js.Parenthesized, js.PostDec, js.PostInc, js.PreDec, js.PreInc, js.PropertyAccess, js.Regexp, js.RelationalExpr, js.ShiftExpr, js.SingleNameBinding, js.SpreadElement, js.SuperExpr, js.SyntaxProblem, js.TaggedTemplate, js.TemplateLiteral, js.ThisExpr, js.TsAsConstExpr, js.TsAsExpr, js.TsCastExpr, js.TsDynamicImport, js.TsInstantiationExpr, js.TsNonNull, js.TsSatisfiesExpr, js.UnaryExpr, js.Yield)
+var selectorArrayPatternList = selector.OneOf(js.AdditiveExpr, js.ArrayLiteral, js.ArrowFunc, js.AssignmentExpr, js.AsyncArrowFunc, js.AsyncFuncExpr, js.AsyncGeneratorExpression, js.AwaitExpr, js.BitwiseAND, js.BitwiseOR, js.BitwiseXOR, js.CallExpr, js.ClassExpr, js.CoalesceExpr, js.CommaExpr, js.ConditionalExpr, js.ElementBinding, js.EqualityExpr, js.ExponentiationExpr, js.FuncExpr, js.GeneratorExpr, js.IdentExpr, js.ImportMeta, js.InExpr, js.IndexAccess, js.InstanceOfExpr, js.JSXElement, js.JSXFragment, js.Literal, js.LogicalAND, js.LogicalOR, js.MultiplicativeExpr, js.NewExpr, js.NewTarget, js.NoElement, js.NotExpr, js.ObjectLiteral, js.OptionalCallExpr, js.OptionalIndexAccess, js.OptionalPropertyAccess, js.OptionalTaggedTemplate, js.Parenthesized, js.PostDec, js.PostInc, js.PreDec, js.PreInc, js.PropertyAccess, js.Regexp, js.RelationalExpr, js.ShiftExpr, js.SingleNameBinding, js.SpreadElement, js.SuperExpr, js.SyntaxProblem, js.TaggedTemplate, js.TemplateLiteral, js.ThisExpr, js.TsAsConstExpr, js.TsAsExpr, js.TsCastConstExpr, js.TsCastExpr, js.TsDynamicImport, js.TsInstantiationExpr, js.TsNonNull, js.TsSatisfiesExpr, js.UnaryExpr, js.Yield)
 
 func (n ArrayPattern) List() []JsNode {
 	nodes := n.Children(selectorArrayPatternList)
@@ -1636,6 +1639,15 @@ func (n DecoratorCall) ReferenceIdent() []ReferenceIdent {
 	return ret
 }
 
+func (n DecoratorCall) TsExclToken() []TsExclToken {
+	nodes := n.Children(selector.TsExclToken)
+	var ret = make([]TsExclToken, 0, len(nodes))
+	for _, node := range nodes {
+		ret = append(ret, TsExclToken{node})
+	}
+	return ret
+}
+
 func (n DecoratorCall) Arguments() Arguments {
 	child := n.Child(selector.Arguments)
 	return Arguments{child}
@@ -1655,6 +1667,15 @@ func (n DecoratorExpr) ReferenceIdent() []ReferenceIdent {
 	var ret = make([]ReferenceIdent, 0, len(nodes))
 	for _, node := range nodes {
 		ret = append(ret, ReferenceIdent{node})
+	}
+	return ret
+}
+
+func (n DecoratorExpr) TsExclToken() []TsExclToken {
+	nodes := n.Children(selector.TsExclToken)
+	var ret = make([]TsExclToken, 0, len(nodes))
+	for _, node := range nodes {
+		ret = append(ret, TsExclToken{node})
 	}
 	return ret
 }
@@ -1912,6 +1933,11 @@ func (n Extends) Expr() (Expr, bool) {
 func (n Extends) TsTypeReference() (TsTypeReference, bool) {
 	child := n.Child(selector.TsTypeReference)
 	return TsTypeReference{child}, child.IsValid()
+}
+
+func (n Extends) TsTypeArguments() (TsTypeArguments, bool) {
+	child := n.Child(selector.TsTypeArguments)
+	return TsTypeArguments{child}, child.IsValid()
 }
 
 type File struct {
@@ -3229,6 +3255,15 @@ type RestParameter struct {
 	*Node
 }
 
+func (n RestParameter) Modifier() []Modifier {
+	nodes := n.Children(selector.Modifier)
+	var ret = make([]Modifier, 0, len(nodes))
+	for _, node := range nodes {
+		ret = append(ret, ToJsNode(node).(Modifier))
+	}
+	return ret
+}
+
 func (n RestParameter) BindingPattern() (BindingPattern, bool) {
 	child := n.Child(selector.BindingPattern)
 	return ToJsNode(child).(BindingPattern), child.IsValid()
@@ -3814,6 +3849,20 @@ func (n TsCallSignature) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	return TsTypeAnnotation{child}, child.IsValid()
 }
 
+type TsCastConstExpr struct {
+	*Node
+}
+
+func (n TsCastConstExpr) TsConst() TsConst {
+	child := n.Child(selector.TsConst)
+	return TsConst{child}
+}
+
+func (n TsCastConstExpr) Expr() Expr {
+	child := n.Child(selector.Expr)
+	return ToJsNode(child).(Expr)
+}
+
 type TsCastExpr struct {
 	*Node
 }
@@ -4111,6 +4160,11 @@ func (n TsImportTypeStart) TsType() (TsType, bool) {
 	return ToJsNode(child).(TsType), child.IsValid()
 }
 
+func (n TsImportTypeStart) AssertClause() (AssertClause, bool) {
+	child := n.Child(selector.AssertClause)
+	return AssertClause{child}, child.IsValid()
+}
+
 type TsIndexMemberDecl struct {
 	*Node
 }
@@ -4263,9 +4317,9 @@ func (n TsMappedType) AsType() (TsType, bool) {
 	return ToJsNode(child).(TsType), child.IsValid()
 }
 
-func (n TsMappedType) TsTypeAnnotation() TsTypeAnnotation {
+func (n TsMappedType) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	child := n.Child(selector.TsTypeAnnotation)
-	return TsTypeAnnotation{child}
+	return TsTypeAnnotation{child}, child.IsValid()
 }
 
 type TsMethodSignature struct {
@@ -4534,9 +4588,9 @@ type TsThisParameter struct {
 	*Node
 }
 
-func (n TsThisParameter) TsTypeAnnotation() TsTypeAnnotation {
+func (n TsThisParameter) TsTypeAnnotation() (TsTypeAnnotation, bool) {
 	child := n.Child(selector.TsTypeAnnotation)
-	return TsTypeAnnotation{child}
+	return TsTypeAnnotation{child}, child.IsValid()
 }
 
 type TsThisType struct {

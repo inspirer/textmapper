@@ -366,6 +366,8 @@ func ToJsNode(n *Node) JsNode {
 		return &TsAssertsType{n}
 	case js.TsCallSignature:
 		return &TsCallSignature{n}
+	case js.TsCastConstExpr:
+		return &TsCastConstExpr{n}
 	case js.TsCastExpr:
 		return &TsCastExpr{n}
 	case js.TsConditional:

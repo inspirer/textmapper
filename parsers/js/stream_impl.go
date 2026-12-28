@@ -28,6 +28,10 @@ func (s *TokenStream) next(ctx context.Context, stack []stackEntry, endState int
 	lastToken := s.lastToken
 	lastEnd := s.lastEnd
 	lastEndLine := s.lastEndLine
+	if lastToken == token.LT && s.lexer.Dialect == Javascript && len(stack) > 0 && stack[len(stack)-1].state == typeArgumentsStartState {
+		// JavaScript has no type arguments in expressions: "a < b > (c)" is a comparison.
+		return symbol{eoiToken, lastEnd, lastEnd}
+	}
 restart:
 	lexState, lexStack := s.lexer.State, len(s.lexer.Stack)
 	tok := s.lexer.Next()
@@ -97,17 +101,23 @@ restart:
 		if len(stack) == 0 || endState == -1 {
 			break
 		}
+		split := false
 		if _, success := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(tok), endState); !success {
 			// Split '<<' into two '<' tokens only in type contexts (e.g. "Foo<<T>() => T>"),
 			// not at expression start (e.g. "<<T>() => T>x").
 			if _, isExpr := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.REGULAREXPRESSIONLITERAL), endState); !isExpr {
-				if _, ok := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.LT), endState); ok {
-					tok = token.LT
-					s.lexer.rewind(s.lexer.tokenOffset + 1)
-					s.lexer.token = tok
-					s.lexer.lastEnd = s.lexer.offset
-				}
+				_, split = reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.LT), endState)
 			}
+		} else if s.lexer.Dialect != Javascript {
+			// After an operand, '<<' can be a shift or '<' followed by type arguments starting
+			// with type parameters: "f<<T>(x: T) => T>(g)". Type arguments win when they can.
+			split = s.startsTypeArguments(ctx)
+		}
+		if split {
+			tok = token.LT
+			s.lexer.rewind(s.lexer.tokenOffset + 1)
+			s.lexer.token = tok
+			s.lexer.lastEnd = s.lexer.offset
 		}
 	}
 	start, end := s.lexer.Pos()
@@ -158,6 +168,15 @@ restart:
 		// The first token of a lookahead. Lookaheads insert semicolons too (without reporting
 		// them), but not before their first token.
 		return ret
+	}
+	if newLine && stack[len(stack)-1].state == afterTypeArgumentsState {
+		switch tok {
+		case token.PLUS, token.MINUS, token.LT, token.GT, token.GTGT, token.GTGTGT, token.GTASSIGN,
+			token.GTGTASSIGN, token.GTGTGTASSIGN:
+			// Type arguments are never followed by '<', '>', '+' or '-' (a unary operator), not
+			// even on the next line: "f<T>\n+1" is a comparison.
+			return ret
+		}
 	}
 
 	// Automatic semicolon insertion (ECMA-262): insert ';' before an offending token after a line
@@ -232,6 +251,9 @@ restart:
 					_, restricted = reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, int32(token.DOT), endState)
 				}
 			}
+		case token.ASSERTS:
+			// "asserts\nx" is a type named asserts followed by x.
+			restricted = startsName(tok) && stack[len(stack)-1].state == afterAssertsState
 		case token.STRINGLITERAL:
 			// Assert clauses should appear on the same line.
 			restricted = tok == token.ASSERT && noLineBreakStates[int(stack[len(stack)-1].state)]
@@ -247,7 +269,8 @@ restart:
 	state, success := reduceAll(stack[:len(stack)-1], stack[len(stack)-1].state, ret.symbol, endState)
 
 	if newLine && success && (tok == token.PLUSPLUS || tok == token.MINUSMINUS || tok == token.AS ||
-		tok == token.SATISFIES || tok == token.EXCL || tok == token.ASSIGNGT) {
+		tok == token.SATISFIES || tok == token.EXCL || tok == token.ASSIGNGT || tok == token.EXTENDS ||
+		tok == token.IS) {
 		if noLineBreakStates[int(state)] {
 			return restrictedSC()
 		}
@@ -343,6 +366,22 @@ func (s *TokenStream) session() *session {
 		s.laSession = &session{}
 	}
 	return s.laSession
+}
+
+// startsTypeArguments reports whether the '<<' token just scanned is '<' followed by type
+// arguments of a call or an instantiation expression.
+func (s *TokenStream) startsTypeArguments(ctx context.Context) bool {
+	start := s.lexer.tokenOffset
+	la := s.Copy()
+	la.lexer.rewind(start + 1)
+	la.lexer.token = token.LT
+	la.lexer.lastEnd = start + 1
+	la.lastToken = token.LT
+	la.lastEnd = start + 1
+	la.lastLine = s.lexer.Line()
+	la.lastEndLine = la.lastLine
+	ok, _ := AtStartOfParametrizedCall(ctx, &la, symbol{int32(token.LT), start, start + 1}, s.session())
+	return ok
 }
 
 // htmlComment returns the end of an HTML-like comment (Annex B) that starts with the token just

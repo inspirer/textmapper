@@ -788,6 +788,25 @@ restart:
 			} else {
 				l.State = StateJsxText
 			}
+		case token.GTGT, token.GTGTGT, token.GTASSIGN, token.GTGTASSIGN, token.GTGTGTASSIGN:
+			if l.State == StateJsxTypeArgs {
+				// Type arguments close one at a time.
+				l.rewind(l.tokenOffset + 1)
+				tok = token.GT
+				l.popState()
+			}
+		case token.LTLT:
+			if l.State == StateJsxTypeArgs {
+				// Types start type arguments or parameters one at a time.
+				l.rewind(l.tokenOffset + 1)
+				tok = token.LT
+				l.pushState(StateJsxTypeArgs)
+			}
+		case token.TEMPLATEHEAD:
+			if l.State == StateJsxTypeArgs {
+				// A template literal type.
+				l.pushState(StateTemplate)
+			}
 		case token.LBRACE:
 			if l.State != StateJsxTypeArgs {
 				l.pushState(StateTemplateExpr)

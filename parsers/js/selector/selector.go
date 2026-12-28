@@ -188,6 +188,7 @@ var (
 	TsAsExpr                  = func(t js.NodeType) bool { return t == js.TsAsExpr }
 	TsAssertsType             = func(t js.NodeType) bool { return t == js.TsAssertsType }
 	TsCallSignature           = func(t js.NodeType) bool { return t == js.TsCallSignature }
+	TsCastConstExpr           = func(t js.NodeType) bool { return t == js.TsCastConstExpr }
 	TsCastExpr                = func(t js.NodeType) bool { return t == js.TsCastExpr }
 	TsConditional             = func(t js.NodeType) bool { return t == js.TsConditional }
 	TsConst                   = func(t js.NodeType) bool { return t == js.TsConst }
