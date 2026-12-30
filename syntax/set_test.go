@@ -74,6 +74,20 @@ var setTests = []struct {
 		"",
 		"a",
 	}},
+
+	// productions of other inputs
+	{`%input A; %input B; %generate follow_d = set(follow d); A: a d b; B: Z; Z: set(first C); C: c d e;`, []string{
+		"b | e",
+		"c",
+	}},
+	{`%input A; %input B; %generate precede_b = set(precede b); Z: set(precede C); A: a b; B: x? C; C: y b;`, []string{
+		"a | y",
+		"x",
+	}},
+	{`%generate no_inputs = set(first A | follow a | b); A: a a;`, []string{
+		"b",
+	}},
+
 	// intersection
 	{`%input A; Z: set(B & C); A: B a C; B: c d | A; C: x y z;`, []string{
 		"x | y | z",

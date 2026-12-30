@@ -660,6 +660,37 @@ input : 'x' 'y' ;
 				"afterErr: set(follow ERROR) =",
 			},
 		},
+		{
+			// The rules of all inputs matter.
+			grammar: `
+%input list, sum;
+%generate StartOfSum = set(first sum);
+%generate AfterX = set(follow 'x');
+list : 'x' 'y' | list 'x' 'y' ;
+sum : set(first sign) 'x' '+' | error 'y' ;
+sign : '+' 'y' ;
+`,
+			want: []string{
+				"StartOfSum: set(first sum) = '+' error",
+				"AfterX: set(follow CHAR_X) = 'y' '+'",
+				"afterErr: set(follow ERROR) = 'y'",
+			},
+		},
+		{
+			// No input consumes the whole file.
+			grammar: `
+%input sum no-eoi;
+%generate StartOfSum = set(first sum);
+%generate AfterSign = set(follow sign);
+sum : sign? 'x' | error 'y' ;
+sign : '+' ;
+`,
+			want: []string{
+				"StartOfSum: set(first sum) = 'x' '+' error",
+				"AfterSign: set(follow sign) = 'x'",
+				"afterErr: set(follow ERROR) = 'y'",
+			},
+		},
 	}
 	for _, tc := range tests {
 		g, err := Compile(t.Context(), "test.tm", pre+tc.grammar, Params{})

@@ -262,7 +262,7 @@ func (r *oneRule) accept(impl *Expr) {
 	}
 }
 
-// rules extracts the subset of the grammar reachable via the first input as production rules.
+// rules extracts the subset of the grammar reachable via its inputs as production rules.
 func rules(m *Model) []oneRule {
 	seen := make(map[int]bool)
 	var queue []int
@@ -274,10 +274,7 @@ func rules(m *Model) []oneRule {
 		}
 	}
 	for _, inp := range m.Inputs {
-		if !inp.NoEoi {
-			enqueue(inp.Nonterm)
-			break
-		}
+		enqueue(inp.Nonterm)
 	}
 	var ret []oneRule
 	for len(queue) > 0 {
