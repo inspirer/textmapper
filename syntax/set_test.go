@@ -85,6 +85,10 @@ var setTests = []struct {
 		"a | b",
 		"a | b | c",
 	}},
+	{`%input A; %generate first_c = set(first C); Z: set(first_c | e); A: B+ C; B: a; C: b | d;`, []string{
+		"b | d",
+		"e | b | d",
+	}},
 	{`%input A; %generate cycle = set(cycle | a); Z: set(cycle | b); A: a b;`, []string{
 		"a",
 		"a | b",

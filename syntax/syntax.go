@@ -86,6 +86,15 @@ func (m *Model) ForEach(kind ExprKind, consumer func(container *Nonterm, expr *E
 	}
 }
 
+// forEachSet visits all token sets and their parts. A named set can be a part of several other sets
+// but is visited only once.
+func (m *Model) forEachSet(consumer func(ts *TokenSet)) {
+	seen := make(map[*TokenSet]bool)
+	for _, set := range m.Sets {
+		set.forEach(seen, consumer)
+	}
+}
+
 // Rearrange reorders nonterminals using a given permutation.
 func (m *Model) Rearrange(perm []int) {
 	out := make([]*Nonterm, len(m.Nonterms))
@@ -115,13 +124,11 @@ func (m *Model) Rearrange(perm []int) {
 			}
 		}
 	})
-	for _, set := range m.Sets {
-		set.ForEach(func(ts *TokenSet) {
-			if nt := ts.Symbol - terms; nt >= 0 {
-				ts.Symbol = terms + perm[nt]
-			}
-		})
-	}
+	m.forEachSet(func(ts *TokenSet) {
+		if nt := ts.Symbol - terms; nt >= 0 {
+			ts.Symbol = terms + perm[nt]
+		}
+	})
 	for i, input := range m.Inputs {
 		m.Inputs[i].Nonterm = perm[input.Nonterm]
 	}
@@ -459,7 +466,11 @@ type TokenSet struct {
 
 // ForEach visits all token set expressions in the tree.
 func (ts *TokenSet) ForEach(consumer func(ts *TokenSet)) {
-	seen := make(map[*TokenSet]bool)
+	ts.forEach(make(map[*TokenSet]bool), consumer)
+}
+
+// forEach visits all sets that are not in "seen" yet.
+func (ts *TokenSet) forEach(seen map[*TokenSet]bool, consumer func(ts *TokenSet)) {
 	var visit func(ts *TokenSet)
 	visit = func(t *TokenSet) {
 		if seen[t] {
@@ -692,8 +703,9 @@ func Check(m *Model) error {
 			return err
 		}
 	}
+	visited := make(map[*TokenSet]bool)
 	for _, set := range m.Sets {
-		if err := checkSet(m, set, make(map[*TokenSet]bool)); err != nil {
+		if err := checkSet(m, set, visited); err != nil {
 			return err
 		}
 	}
