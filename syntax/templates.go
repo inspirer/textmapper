@@ -191,7 +191,7 @@ func entryPoints(expr *Expr, consumer func(ref *Expr)) bool {
 	case List:
 		ret := entryPoints(expr.Sub[0], consumer)
 		return ret && expr.ListFlags&OneOrMore != 0
-	case Assign, Append, Arrow, Conditional, Prec:
+	case Assign, Append, Arrow, Conditional, Prec, Shift, Reduce:
 		return entryPoints(expr.Sub[0], consumer)
 	case Choice:
 		ret := len(expr.Sub) > 0

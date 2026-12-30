@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/inspirer/textmapper/parsers/tm/selector"
 	"github.com/inspirer/textmapper/status"
 	"github.com/inspirer/textmapper/syntax"
+	"github.com/inspirer/textmapper/util/container"
 	"github.com/inspirer/textmapper/util/ident"
 )
 
@@ -138,7 +140,7 @@ func longestPhrase(m *syntax.Model, expr *syntax.Expr, memo map[int]int) (int, b
 	case syntax.List:
 		// Lists are always unbounded.
 		return 0, false
-	case syntax.Assign, syntax.Append, syntax.Arrow, syntax.Prec, syntax.Optional:
+	case syntax.Assign, syntax.Append, syntax.Arrow, syntax.Prec, syntax.Shift, syntax.Reduce, syntax.Optional:
 		return longestPhrase(m, expr.Sub[0], memo)
 	case syntax.Choice:
 		var ret int
@@ -392,6 +394,18 @@ type genOptions struct {
 	lalrOpts lalr.Options
 }
 
+// markerTokens returns the tokens of a %shift or %reduce marker. It leaves out eoi and all (space)
+// tokens as there is nothing to resolve: the input ends at eoi and the parser never sees the others.
+func markerTokens(set *syntax.TokenSet, syms []grammar.Symbol) []lalr.Sym {
+	var ret []lalr.Sym
+	for _, t := range set.Sub {
+		if sym := lalr.Sym(t.Symbol); sym != lalr.EOI && !syms[sym].Space {
+			ret = append(ret, sym)
+		}
+	}
+	return ret
+}
+
 func generateTables(source *syntax.Model, out *grammar.Grammar, opts genOptions, origin status.SourceNode) error {
 	var s status.Status
 	parser := out.Parser
@@ -430,6 +444,27 @@ func generateTables(source *syntax.Model, out *grammar.Grammar, opts genOptions,
 	// The very first action is a no-op.
 	parser.Actions = append(parser.Actions, grammar.SemanticAction{})
 	var rules []*grammar.Rule
+	used := source.UsedNonterms()
+	badMarkers := make(map[status.SourceNode]bool)
+	checkMarker := func(marker *syntax.Expr, tokens, other []lalr.Sym) {
+		overlap := slices.IndexFunc(tokens, func(sym lalr.Sym) bool {
+			_, ok := slices.BinarySearch(other, sym)
+			return ok
+		})
+		var msg string
+		switch {
+		case overlap >= 0:
+			msg = fmt.Sprintf("conflicting %%shift and %%reduce for %v", out.Syms[tokens[overlap]].Name)
+		case len(source.Sets[marker.SetIndex].Sub) == 0:
+			msg = "empty token set"
+		case len(tokens) == 0:
+			msg = "%shift and %reduce have no effect on eoi and (space) tokens"
+		}
+		if msg != "" && !badMarkers[marker.Origin] {
+			badMarkers[marker.Origin] = true // can be a part of many rules
+			s.Errorf(marker.Origin, "%v", msg)
+		}
+	}
 	midrule := newCommandExtractor(source, len(out.Syms))
 	for self, nt := range source.Nonterms {
 		if nt.Value.Kind == syntax.Lookahead {
@@ -468,21 +503,37 @@ func generateTables(source *syntax.Model, out *grammar.Grammar, opts genOptions,
 			log.Fatalf("%v is not properly instantiated: %v", nt.Name, nt.Value)
 		}
 		for _, expr := range nt.Value.Sub {
+			rule := lalr.Rule{
+				LHS:  lalr.Sym(g.Terminals + self),
+				Type: -1,
+			}
+			exprWithPrec := expr
+			var shift, reduce *syntax.Expr
+			for expr.Kind == syntax.Prec || expr.Kind == syntax.Shift || expr.Kind == syntax.Reduce {
+				switch expr.Kind {
+				case syntax.Prec:
+					rule.Precedence = lalr.Sym(expr.Symbol)
+				case syntax.Shift:
+					shift = expr
+					rule.Shift = markerTokens(source.Sets[expr.SetIndex], out.Syms)
+				case syntax.Reduce:
+					reduce = expr
+					rule.Reduce = markerTokens(source.Sets[expr.SetIndex], out.Syms)
+				}
+				expr = expr.Sub[0]
+			}
+			// Note: sets in unused rules can be incomplete.
+			if shift != nil && used.Get(self) {
+				checkMarker(shift, rule.Shift, nil)
+			}
+			if reduce != nil && used.Get(self) {
+				checkMarker(reduce, rule.Reduce, rule.Shift)
+			}
 			pure := expr
 			for pure.Kind == syntax.Arrow && len(pure.Sub) == 1 {
 				pure = pure.Sub[0]
 			}
-
-			rule := lalr.Rule{
-				LHS:    lalr.Sym(g.Terminals + self),
-				Type:   -1,
-				Origin: pure.Origin, // without arrows
-			}
-			exprWithPrec := expr
-			if expr.Kind == syntax.Prec {
-				rule.Precedence = lalr.Sym(expr.Symbol)
-				expr = expr.Sub[0]
-			}
+			rule.Origin = pure.Origin // without arrows or precedence markers
 			var report []grammar.Range
 			var command string
 			var args *syntax.CmdArgs
@@ -687,7 +738,56 @@ func generateTables(source *syntax.Model, out *grammar.Grammar, opts genOptions,
 
 	tables, err := lalr.Compile(g, opts.lalrOpts)
 	parser.Tables = tables
-	return err
+	s.AddError(err)
+	checkUnusedMarkers(parser, used, &s)
+	return s.Err()
+}
+
+// checkUnusedMarkers reports %shift and %reduce markers that do not resolve any conflicts. Templates
+// and optional symbols turn one rule into many, and it is enough if one of them needs the marker.
+func checkUnusedMarkers(p *grammar.Parser, usedNonterms container.BitSet, s *status.Status) {
+	var markers []*syntax.Expr
+	needed := make(map[status.SourceNode]bool)
+	add := func(rule *syntax.Expr, shift, reduce bool) {
+		for expr := rule; ; expr = expr.Sub[0] {
+			switch expr.Kind {
+			case syntax.Prec:
+				continue
+			case syntax.Shift:
+				needed[expr.Origin] = needed[expr.Origin] || shift
+			case syntax.Reduce:
+				needed[expr.Origin] = needed[expr.Origin] || reduce
+			default:
+				return
+			}
+			markers = append(markers, expr)
+		}
+	}
+	for i, rule := range p.Rules {
+		if len(rule.Shift)+len(rule.Reduce) == 0 || !usedNonterms.Get(int(rule.LHS)-p.NumTerminals) {
+			continue
+		}
+		shift, reduce := p.Tables.UsedShift.Get(i), p.Tables.UsedReduce.Get(i)
+		if len(rule.Value.Merged) > 0 {
+			// If we remove one of the markers, these empty rules will conflict with each other.
+			shift, reduce = true, true
+		}
+		add(rule.Value, shift, reduce)
+		for _, expr := range rule.Value.Merged {
+			add(expr, shift, reduce)
+		}
+	}
+	for _, marker := range markers {
+		if needed[marker.Origin] {
+			continue
+		}
+		needed[marker.Origin] = true // report it only once
+		name := "%shift"
+		if marker.Kind == syntax.Reduce {
+			name = "%reduce"
+		}
+		s.Errorf(marker.Origin, "%v does not resolve any conflicts", name)
+	}
 }
 
 // addTypes updates the `Types` field of the given action variables using the type information

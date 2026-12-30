@@ -25,7 +25,7 @@ shift/reduce conflict (next: 'e')
     s : 'i' s
         followed by: s: 'i' s 'e' _ s
 
-Resolved by precedence:
+Resolved by precedence and markers:
 debug_conflicts.tm:14:12: input: expr '+' expr
 resolved as reduce conflict (next: '+')
     expr : expr '+' expr

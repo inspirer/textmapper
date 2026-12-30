@@ -1,9 +1,12 @@
 package lalr
 
 import (
+	"fmt"
 	"math"
+	"strings"
 
 	"github.com/inspirer/textmapper/status"
+	"github.com/inspirer/textmapper/util/container"
 )
 
 // Sym represents all terminal and non-terminal symbols in a grammar.
@@ -41,10 +44,42 @@ type Rule struct {
 	LHS        Sym
 	RHS        []Sym
 	Precedence Sym
+	Shift      []Sym // before these terminals, shift instead of reducing the rule (never on EOI)
+	Reduce     []Sym // before these terminals, reduce the rule instead of shifting (never on EOI)
 	Action     int
 	Type       int // index in Parser.RangeTypes; default node for the rule; -1 when unset
 	Flags      []string
 	Origin     status.SourceNode
+}
+
+// MarkersString returns the %shift and %reduce markers of the rule. Only the first few tokens of a
+// long list are included.
+func (r *Rule) MarkersString(name func(sym Sym) string) string {
+	var sb strings.Builder
+	write := func(marker string, terms []Sym) {
+		switch len(terms) {
+		case 0:
+			return
+		case 1:
+			fmt.Fprintf(&sb, " %v %v", marker, name(terms[0]))
+			return
+		}
+		fmt.Fprintf(&sb, " %v set(", marker)
+		for i, term := range terms {
+			if i > 0 {
+				sb.WriteString(" | ")
+			}
+			if i == 8 {
+				sb.WriteString("...")
+				break
+			}
+			sb.WriteString(name(term))
+		}
+		sb.WriteByte(')')
+	}
+	write("%shift", r.Shift)
+	write("%reduce", r.Reduce)
+	return sb.String()
 }
 
 // Associativity decides on grouping of repeated operators.
@@ -117,6 +152,9 @@ type Tables struct {
 	UsedLADepth int      // maximum LALR(k) lookahead depth used (0 means pure LALR(1))
 	SR, RR      int      // number of shift/reduce and reduce/reduce conflicts
 	DebugInfo   []string // per state
+
+	// Rules that have a shift/reduce conflict on one of their Shift (or Reduce) terminals.
+	UsedShift, UsedReduce container.BitSet
 }
 
 // DefaultEnc is a compact representation of the parser tables.

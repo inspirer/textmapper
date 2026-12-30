@@ -685,11 +685,37 @@ func (p *parser) parseRule() *syntax.Expr {
 	}
 
 	ret := p.parseParts()
-	if p.consumeIf(token.REM) {
+	for p.consumeIf(token.REM) {
 		switch p.lexer.Text() {
 		case "prec":
 			p.next()
 			chain = append(chain, &syntax.Expr{Kind: syntax.Prec, Symbol: p.parseTermRef(), Model: p.out})
+		case "shift", "reduce":
+			kind := syntax.Shift
+			if p.lexer.Text() == "reduce" {
+				kind = syntax.Reduce
+			}
+			p.next()
+			var pos int
+			if p.curr == token.SET {
+				p.next()
+				pos = len(p.out.Sets)
+				p.out.Sets = append(p.out.Sets, p.parseSet())
+			} else {
+				sym := p.parseTermRef()
+				pos = -1
+				for i, existing := range p.out.Sets {
+					if existing.Kind == syntax.Any && existing.Symbol == sym && len(existing.Args) == 0 {
+						pos = i
+						break
+					}
+				}
+				if pos == -1 {
+					pos = len(p.out.Sets)
+					p.out.Sets = append(p.out.Sets, &syntax.TokenSet{Kind: syntax.Any, Symbol: sym})
+				}
+			}
+			chain = append(chain, &syntax.Expr{Kind: kind, SetIndex: pos, Model: p.out})
 		default:
 			p.errorf("%%%s is not supported", p.lexer.Text())
 		}

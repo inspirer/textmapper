@@ -43,7 +43,7 @@ func isNullable(expr *Expr, nullable container.BitSet) bool {
 			return true
 		}
 		fallthrough
-	case Assign, Append, Arrow, Prec:
+	case Assign, Append, Arrow, Prec, Shift, Reduce:
 		return isNullable(expr.Sub[0], nullable)
 	case Choice:
 		for _, c := range expr.Sub {

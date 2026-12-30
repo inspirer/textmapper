@@ -66,6 +66,11 @@ var typesTests = []struct {
 		"B: ",
 		"C: ",
 	}},
+	{`%input A; A: B -> A; B: b C -> B; C: c %shift c -> C | d %reduce d -> C;`, []string{
+		"A: B",
+		"B: C",
+		"C: ",
+	}},
 
 	// Cycles.
 	{`%input A; A: B -> A; B: C; C: B (c -> C);`, []string{

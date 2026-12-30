@@ -1,0 +1,75 @@
+language shift_reduce_unused(go);
+
+:: lexer
+
+a: /a/
+b: /b/
+c: /c/
+d: /d/
+'0': /0/
+'1': /1/
+'2': /2/
+'3': /3/
+'4': /4/
+'5': /5/
+'6': /6/
+'7': /7/
+'8': /8/
+'9': /9/
+'+': /\+/
+'-': /-/
+'*': /\*/
+'/': /\//
+
+:: parser
+
+%flag Long;
+
+input : '1' token b | '2' wrong d
+      | '3' set1 b | '4' set2 d
+      | '5' both b
+      | '6' opt1 b | '7' opt2 d
+      | '8' templ1<+Long> b | '9' templ1<~Long> b
+      | '+' templ2<+Long> b | '-' templ2<~Long> b
+      | '*' empty1 a | '/' empty2 a | '0' empty3 a
+      | (?= ahead) c a | (?= !ahead) c b ;
+
+token : a %shift b | a b ;
+
+wrong : a «%shift c» | a b | b «%reduce b» | b b ;
+# err: %shift does not resolve any conflicts
+# err: %reduce does not resolve any conflicts
+
+# It is enough if one of the tokens has a conflict.
+set1 : a %shift set(~a) | a b ;
+
+set2 : a «%shift set(b | c)» | a b ;
+# err: %shift does not resolve any conflicts
+
+both : a %shift b «%reduce set(a | c)» | a b | b %prec a «%shift set(~b)» %reduce b | b b ;
+# err: %reduce does not resolve any conflicts
+# err: %shift does not resolve any conflicts
+
+# It is enough if one of the expanded rules has a conflict.
+opt1 : a b? %shift b ;
+
+opt2 : a b? c? «%shift b» ;
+# err: %shift does not resolve any conflicts
+
+templ1<Long> : a %shift b | [Long] a b ;
+
+templ2<Long> : a «%shift a» %reduce b | [Long] a b ;
+# err: %shift does not resolve any conflicts
+
+# There is only one empty rule. It has a conflict, unlike the other two rules with these markers.
+empty1 : b? %shift a | c? %shift a | a a ;
+
+# Both alternatives can be empty. This is fine as long as they have the same markers.
+empty2 : b? %shift d | c? %shift d ;
+
+empty3 : (b? | c?) «%shift d» ;
+# err: %shift does not resolve any conflicts
+
+# This one is used only as a lookahead.
+ahead : c a «%shift b» ;
+# err: %shift does not resolve any conflicts

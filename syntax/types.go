@@ -339,7 +339,7 @@ func (c *typeCollector) exprPhrase(expr *Expr) phrase {
 			rt := c.tokenTypes[expr.Symbol]
 			return newTermPhrase(c.out.RangeTypes[rt].Name, expr)
 		}
-	case Prec:
+	case Prec, Shift, Reduce:
 		return c.exprPhrase(expr.Sub[0])
 	case Optional, List:
 		p := c.exprPhrase(expr.Sub[0])
@@ -571,7 +571,7 @@ func (c *typeCollector) resolveCategories() {
 			if c.reportTokens.Get(expr.Symbol) {
 				target.Include(closure.Add([]int{c.tokenTypes[expr.Symbol]}))
 			}
-		case Prec, Assign, Append:
+		case Prec, Shift, Reduce, Assign, Append:
 			return dfs(expr.Sub[0])
 		case Optional, List:
 			ret := dfs(expr.Sub[0])

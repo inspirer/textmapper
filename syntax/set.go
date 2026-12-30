@@ -17,13 +17,16 @@ func ResolveSets(m *Model) error {
 	}
 
 	nullable := Nullable(m)
-	rules := rules(m)
+	rules, used := rules(m)
 
 	// Create a reverse index of the rules' content.
 	index := make(map[lalr.Sym][]usage)
 	defs := make(map[lalr.Sym][]int) // sym -> rules
 	for rule, r := range rules {
 		defs[r.lhs] = append(defs[r.lhs], rule)
+		if rule >= used {
+			continue // does not affect "precede" and "follow"
+		}
 		for pos, sym := range r.rhs {
 			index[sym] = append(index[sym], usage{rule, pos})
 		}
@@ -240,9 +243,10 @@ type usage struct {
 }
 
 type oneRule struct {
-	lhs lalr.Sym
-	rhs []lalr.Sym
-	set int
+	lhs     lalr.Sym
+	rhs     []lalr.Sym
+	set     int
+	markers []int // sets of the %shift and %reduce markers
 }
 
 func (r *oneRule) accept(impl *Expr) {
@@ -255,6 +259,9 @@ func (r *oneRule) accept(impl *Expr) {
 		}
 	case Reference:
 		r.rhs = append(r.rhs, lalr.Sym(impl.Symbol))
+	case Shift, Reduce:
+		r.markers = append(r.markers, impl.SetIndex)
+		r.accept(impl.Sub[0])
 	case Arrow, Assign, Append, Prec:
 		r.accept(impl.Sub[0])
 	default:
@@ -262,9 +269,38 @@ func (r *oneRule) accept(impl *Expr) {
 	}
 }
 
-// rules extracts the subset of the grammar reachable via its inputs as production rules.
-func rules(m *Model) []oneRule {
+// rules extracts the subset of the grammar reachable via its inputs as production rules. The rules of
+// nonterminals that are mentioned only in %shift and %reduce come last, after the first "used" ones.
+func rules(m *Model) (ret []oneRule, used int) {
 	seen := make(map[int]bool)
+	for _, inp := range m.Inputs {
+		ret = appendRules(ret, m, inp.Nonterm, seen)
+	}
+	used = len(ret)
+	for i := 0; i < len(ret); i++ {
+		for _, set := range ret[i].markers {
+			m.Sets[set].forEachNonterm(m, func(nonterm int) {
+				ret = appendRules(ret, m, nonterm, seen)
+			})
+		}
+	}
+	return ret, used
+}
+
+// forEachNonterm visits all nonterminals that are mentioned in the set.
+func (ts *TokenSet) forEachNonterm(m *Model, consumer func(nonterm int)) {
+	ts.ForEach(func(ts *TokenSet) {
+		switch ts.Kind {
+		case Any, First, Last, Precede, Follow:
+			if nt := ts.Symbol - len(m.Terminals); nt >= 0 {
+				consumer(nt)
+			}
+		}
+	})
+}
+
+// appendRules adds the rules of all nonterminals that are reachable via "nonterm" and not in "seen".
+func appendRules(ret []oneRule, m *Model, nonterm int, seen map[int]bool) []oneRule {
 	var queue []int
 
 	enqueue := func(nonterm int) {
@@ -273,10 +309,7 @@ func rules(m *Model) []oneRule {
 			queue = append(queue, nonterm)
 		}
 	}
-	for _, inp := range m.Inputs {
-		enqueue(inp.Nonterm)
-	}
-	var ret []oneRule
+	enqueue(nonterm)
 	for len(queue) > 0 {
 		nt := queue[len(queue)-1]
 		queue = queue[:len(queue)-1]
@@ -298,11 +331,7 @@ func rules(m *Model) []oneRule {
 			ret = append(ret, oneRule{lhs: lalr.Sym(nt + len(m.Terminals)), set: val.SetIndex})
 
 			// Note: some nonterminals can be reachable via set expressions. Pull in their rules.
-			m.Sets[val.SetIndex].ForEach(func(ts *TokenSet) {
-				if ts.Symbol >= len(m.Terminals) {
-					enqueue(ts.Symbol - len(m.Terminals))
-				}
-			})
+			m.Sets[val.SetIndex].forEachNonterm(m, enqueue)
 		case Choice:
 			for _, expr := range val.Sub {
 				rule := oneRule{lhs: lalr.Sym(nt + len(m.Terminals)), set: -1}

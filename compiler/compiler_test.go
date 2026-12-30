@@ -42,6 +42,9 @@ var testFiles = []string{
 	"max_la.tmerr",
 	"disabled_syntax.tmerr",
 	"expansion_limit.tmerr",
+	"shift_reduce.tmerr",
+	"shift_reduce_tokens.tmerr",
+	"shift_reduce_unused.tmerr",
 }
 
 func TestErrors(t *testing.T) {
@@ -1114,5 +1117,257 @@ r2 {float}: 'x' ; // same cast int -> float
 				t.Errorf("DFA minimization ON mismatch:\n--- want\n+++ got\n%v\n%v", tc.wantOn, onOutput)
 			}
 		})
+	}
+}
+
+func TestShiftReduce(t *testing.T) {
+	tests := []struct {
+		name      string
+		grammar   string
+		wantErr   string
+		wantDebug []string
+	}{
+		{
+			name: "token name",
+			grammar: `
+language test(go);
+:: lexer
+'i': /if/
+'e': /else/
+'x': /x/
+:: parser
+input : stmt ;
+stmt : 'i' stmt %shift 'e'
+     | 'i' stmt 'e' stmt
+     | 'x' ;
+`,
+			wantDebug: []string{"resolved as shift conflict (next: 'e')"},
+		},
+		{
+			name: "named token set and set expression",
+			grammar: `
+language test(go);
+:: lexer
+'x': /x/
+'+': /\+/
+'-': /-/
+'*': /\*/
+'/': /\//
+:: parser
+%generate addOps = set('+' | '-');
+%generate mulOps = set('*' | '/');
+input : expr ;
+expr : 'x'
+     | expr '+' expr %reduce addOps %shift mulOps
+     | expr '-' expr %reduce addOps %shift set('*' | '/')
+     | expr '*' expr %reduce set(addOps | mulOps)
+     | expr '/' expr %reduce set(addOps | '*' | '/') ;
+`,
+			wantDebug: []string{
+				"resolved as reduce conflict (next: '+', '-')",
+				"resolved as shift conflict (next: '*', '/')",
+				"resolved as reduce conflict (next: '+', '-', '*', '/')",
+			},
+		},
+		{
+			name: "set expression with first operator and soft keyword reduce",
+			grammar: `
+language test(go);
+:: lexer
+'a': /a/
+'b': /b/
+'c': /c/
+:: parser
+input : reduce tail? ;
+reduce : 'a' %shift set(first tail)
+       | 'a' tail ;
+tail : 'b' | 'c' ;
+`,
+			wantDebug: []string{"resolved as shift conflict (next: 'b', 'c')"},
+		},
+		{
+			name: "overrides operator precedence",
+			grammar: `
+language test(go);
+:: lexer
+'x': /x/
+'+': /\+/
+:: parser
+%left '+';
+input : expr ;
+expr : 'x' | expr '+' expr %shift '+' ;
+`,
+			wantDebug: []string{"resolved as shift conflict (next: '+')"},
+		},
+		{
+			name: "set of a nonterminal used only by the marker",
+			grammar: `
+language test(go);
+:: lexer
+'x': /x/
+'+': /\+/
+:: parser
+%left '+';
+input : expr ;
+expr : 'x' | expr '+' expr %shift set(first tail) ;
+tail : '+' expr ;
+`,
+			wantDebug: []string{"resolved as shift conflict (next: '+')"},
+		},
+		{
+			name: "set in a no-eoi input",
+			grammar: `
+language test(go);
+:: lexer
+'x': /x/
+'+': /\+/
+:: parser
+%input expr no-eoi;
+%left '+';
+expr : 'x' | expr '+' expr %shift set(first tail) | expr tail ;
+tail : '+' '+' ;
+`,
+			wantDebug: []string{"resolved as shift conflict (next: '+')"},
+		},
+		{
+			name: "named set inside another set",
+			grammar: `
+language test(go);
+:: lexer
+'x': /x/
+'y': /y/
+'+': /\+/
+'-': /-/
+:: parser
+%left '+' '-';
+%generate startOfTail = set(first tail);
+input : 'y'+ expr tail? ;
+expr : 'x' | expr '+' expr %shift set(startOfTail | '-') | expr '-' expr ;
+tail : '+' ;
+`,
+			wantDebug: []string{"resolved as shift conflict (next: '+', '-')"},
+		},
+		{
+			name: "equal markers on empty rules",
+			grammar: `
+language test(go);
+:: lexer
+'x': /x/
+'y': /y/
+'z': /z/
+:: parser
+input : opt 'z' ;
+opt : 'x'? %shift set('x' | 'y')
+    | 'y'? %shift set('x' | 'y') ;
+`,
+		},
+		{
+			name: "unused nonterminals",
+			grammar: `
+language test(go);
+:: lexer
+'a': /a/
+'b': /b/
+:: parser
+input : 'a' ;
+unused : 'a' %shift set(first helper) | 'a' 'b' | 'b' %shift 'a' ;
+helper : 'b' ;
+`,
+		},
+		{
+			name: "eoi is never resolved",
+			grammar: `
+language test(go);
+:: lexer
+'a': /a/
+'b': /b/
+:: parser
+input : 'a' | T ;
+T : input %reduce set(~'a') ;
+`,
+			wantErr: "shift/reduce conflict (next: eoi)\n    T : input %reduce set(invalid_token | 'b')",
+		},
+		{
+			name: "fail closed on unlisted token",
+			grammar: `
+language test(go);
+:: lexer
+'x': /x/
+'+': /\+/
+'*': /\*/
+:: parser
+input : expr ;
+expr : 'x'
+     | expr '+' expr %shift '*'
+     | expr '*' expr %reduce set('+' | '*') ;
+`,
+			wantErr: "shift/reduce conflict (next: '+')",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			g, err := Compile(t.Context(), tc.name+".tm", tc.grammar, Params{DebugConflicts: true})
+			if tc.wantErr != "" {
+				if err == nil {
+					t.Fatalf("expected error containing %q, got nil", tc.wantErr)
+				}
+				if !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("expected error containing %q, got %v", tc.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Compile failed: %v", err)
+			}
+			debug := strings.Join(g.Parser.Tables.DebugInfo, "\n")
+			for _, want := range tc.wantDebug {
+				if !strings.Contains(debug, want) {
+					t.Errorf("expected debug conflicts to contain %q, got:\n%s", want, debug)
+				}
+			}
+		})
+	}
+}
+
+func TestMarkersInComments(t *testing.T) {
+	const input = `
+language test(go);
+:: lexer
+a: /a/
+b: /b/
+c: /c/
+d: /d/
+e: /e/
+f: /f/
+g: /g/
+h: /h/
+i: /i/
+ws: / / (space)
+:: parser
+%left b;
+input : (x | y) (a | b | c) | z c ;
+x : a %shift b | a b ;
+y : b %reduce set(b | c | ws) %prec b %shift set(eoi | a) | b a | b b ;
+z : c? %shift set(~a) | c c ;
+`
+	g, err := Compile(t.Context(), "test.tm", input, Params{})
+	if err != nil {
+		t.Fatalf("Compile failed: %v", err)
+	}
+	var got []string
+	for _, rule := range g.Parser.Rules {
+		if markers := g.BisonMarkers(rule); markers != "" {
+			got = append(got, g.RuleString(*rule), g.ExprString(rule.Value)+markers)
+		}
+	}
+	want := []string{
+		"x : a %shift b", "A /* %shift B */",
+		"y : b %prec b %shift a %reduce set(b | c)", "B %prec B /* %shift A %reduce set(B | C) */",
+		"z : c %shift set(invalid_token | b | c | d | e | f | g | h | ...)", "C /* %shift set(INVALID_TOKEN | B | C | D | E | F | G | H | ...) */",
+		"z : %shift set(invalid_token | b | c | d | e | f | g | h | ...)", "%empty /* %shift set(INVALID_TOKEN | B | C | D | E | F | G | H | ...) */",
+	}
+	if diff := dump.Diff(want, got); diff != "" {
+		t.Errorf("rules diff (-want +got):\n%v", diff)
 	}
 }

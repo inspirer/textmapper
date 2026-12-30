@@ -1,0 +1,37 @@
+language shift_reduce(go);
+
+:: lexer
+
+a: /a/
+b: /b/
+
+:: parser
+
+%generate mySet = set(a | b);
+
+input : r1 | r2 | r3 | r4 | r5 | r6 | r7 ;
+
+r1 : a %shift a «%shift b» ;
+# err: duplicate %shift marker
+
+r2 : a %reduce a «%reduce b» ;
+# err: duplicate %reduce marker
+
+r3 : (a «%shift b» a | b «%reduce a» b) ;
+# err: %shift markers are only allowed in the top level rules
+# err: %reduce markers are only allowed in the top level rules
+
+r4 : a %shift «r1» | b %reduce «r2» ;
+# err: terminal or token set is expected
+# err: terminal or token set is expected
+
+r5 : a %shift «unknown1» | b %reduce «unknown2» ;
+# err: unresolved reference 'unknown1'
+# err: unresolved reference 'unknown2'
+
+r6 : a %shift a «b» b | b %reduce b { action } %prec a .marker | %reduce set(a | b) «(a | b)» ;
+# err: %shift and %reduce must follow all symbols of the rule; use set(...) to list several tokens
+# err: %shift and %reduce must follow all symbols of the rule; use set(...) to list several tokens
+
+r7 : %shift a «%empty» | %empty %shift a %reduce b ;
+# err: %shift and %reduce must follow all symbols of the rule; use set(...) to list several tokens

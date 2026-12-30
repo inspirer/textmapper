@@ -179,7 +179,7 @@ func (g *Grammar) ExprString(e *syntax.Expr) string {
 		return "%empty"
 	case syntax.Prec:
 		return g.ExprString(e.Sub[0]) + " %prec " + g.Syms[e.Symbol].ID
-	case syntax.Assign, syntax.Append, syntax.Arrow:
+	case syntax.Assign, syntax.Append, syntax.Arrow, syntax.Shift, syntax.Reduce:
 		return g.ExprString(e.Sub[0])
 	case syntax.Sequence:
 		var buf strings.Builder
@@ -209,6 +209,16 @@ func (g *Grammar) ExprString(e *syntax.Expr) string {
 	}
 }
 
+// BisonMarkers returns a comment with the %shift and %reduce markers of a rule. Bison cannot resolve
+// conflicts on individual tokens.
+func (g *Grammar) BisonMarkers(r *Rule) string {
+	markers := r.MarkersString(func(sym lalr.Sym) string { return g.Syms[sym].ID })
+	if markers == "" {
+		return ""
+	}
+	return " /*" + markers + " */"
+}
+
 // RuleString returns a user-friendly rendering of a given rule.
 func (g *Grammar) RuleString(r Rule) string {
 	var sb strings.Builder
@@ -226,6 +236,7 @@ func (g *Grammar) RuleString(r Rule) string {
 		sb.WriteString(" %prec ")
 		sb.WriteString(g.Syms[r.Precedence].Name)
 	}
+	sb.WriteString(r.MarkersString(func(sym lalr.Sym) string { return g.Syms[sym].Name }))
 	return sb.String()
 }
 

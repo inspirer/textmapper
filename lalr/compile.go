@@ -700,6 +700,8 @@ func (c *compiler) populateTables(debugConflicts bool) {
 	reuse := make([]int, c.grammar.Terminals)
 
 	c.out.Action = make([]int, len(c.states))
+	c.out.UsedShift = container.NewBitSet(len(c.grammar.Rules))
+	c.out.UsedReduce = container.NewBitSet(len(c.grammar.Rules))
 	for _, state := range c.states {
 		if state.lr0 {
 			switch {
@@ -738,6 +740,9 @@ func (c *compiler) populateTables(debugConflicts bool) {
 		}
 
 		for _, conflict := range conflicts.merge(c.grammar, state.index, c.states) {
+			if conflict.CanShift {
+				c.trackMarkers(conflict)
+			}
 			if !conflict.Resolved || debugConflicts {
 				c.conflicts = append(c.conflicts, conflict)
 			}
@@ -1005,7 +1010,7 @@ func (c *compiler) reportConflicts(verbose bool, includeResolved bool) {
 
 	report(unresolved, "Unresolved conflicts:")
 	if includeResolved {
-		report(resolved, "Resolved by precedence:")
+		report(resolved, "Resolved by precedence and markers:")
 	}
 
 	msgSummary := fmt.Sprintf("conflicts: %v shift/reduce and %v reduce/reduce", c.sr, c.rr)
@@ -1019,9 +1024,25 @@ func (c *compiler) reportConflicts(verbose bool, includeResolved bool) {
 }
 
 func (c *compiler) resolvePrec(rule int, term Sym) resolution {
-	rulePrec := c.grammar.Rules[rule].Precedence
+	if term == EOI {
+		// A parser that reduces the rule instead of accepting the input might never stop.
+		return conflict
+	}
+	r := c.grammar.Rules[rule]
+	inShift := slices.Contains(r.Shift, term)
+	inReduce := slices.Contains(r.Reduce, term)
+	if inShift && inReduce {
+		return conflict
+	}
+	if inShift {
+		return doShift
+	}
+	if inReduce {
+		return doReduce
+	}
+	rulePrec := r.Precedence
 	if rulePrec == 0 {
-		rhs := c.grammar.Rules[rule].RHS
+		rhs := r.RHS
 		for i := len(rhs) - 1; i >= 0; i-- {
 			if sym := rhs[i]; sym > 0 && sym < Sym(c.grammar.Terminals) {
 				rulePrec = sym
@@ -1029,7 +1050,7 @@ func (c *compiler) resolvePrec(rule int, term Sym) resolution {
 			}
 		}
 	}
-	if rulePrec == 0 || term == 0 {
+	if rulePrec == 0 {
 		return conflict
 	}
 	reduce, ok1 := c.precGroup[rulePrec]
@@ -1051,6 +1072,19 @@ func (c *compiler) resolvePrec(rule int, term Sym) resolution {
 		return doError
 	}
 	return conflict
+}
+
+// trackMarkers remembers which rules of a shift/reduce conflict need their %shift or %reduce.
+func (c *compiler) trackMarkers(conflict *Conflict) {
+	inConflict := func(term Sym) bool { return term != EOI && slices.Contains(conflict.Next, term) }
+	for _, rule := range conflict.Rules {
+		if slices.ContainsFunc(c.grammar.Rules[rule].Shift, inConflict) {
+			c.out.UsedShift.Set(rule)
+		}
+		if slices.ContainsFunc(c.grammar.Rules[rule].Reduce, inConflict) {
+			c.out.UsedReduce.Set(rule)
+		}
+	}
 }
 
 func (c *compiler) ruleAction(action int, term Sym, rule int, b *conflictBuilder) int {

@@ -283,6 +283,76 @@ var stateTests = []struct {
 		`11 (from 0, S): EOI -> 12;`,
 		`12 (from 11, EOI):`,
 	}},
+	// Explicit %shift and %reduce.
+	{`S -> E; E -> c; E -> EaE %R a %S b; E -> EbE %R ab`, []string{
+		`0: c -> 1; S -> 7; E -> 2;`,
+		`1 (from 0, c): E: c _;`,
+		`2 (from 0, E, LA): S: E _; E: E _ a E; E: E _ b E; a -> 3; b -> 4; reduce S [EOI]; resolved: a->shift b->shift EOI->{S: E};`,
+		`3 (from 2, a): E: E a _ E; c -> 1; E -> 5;`,
+		`4 (from 2, b): E: E b _ E; c -> 1; E -> 6;`,
+		`5 (from 3, E, LA): E: E _ a E; E: E a E _; E: E _ b E; a -> 3; b -> 4; reduce E [EOI,a,b]; resolved: a->{E: E a E} b->shift EOI->{E: E a E};`,
+		`6 (from 4, E, LA): E: E _ a E; E: E _ b E; E: E b E _; a -> 3; b -> 4; reduce E [EOI,a,b]; resolved: a->{E: E b E} b->{E: E b E} EOI->{E: E b E};`,
+		`7 (from 0, S): EOI -> 8;`,
+		`8 (from 7, EOI):`,
+	}},
+	// %shift is fail-closed: unlisted terminals still report conflicts.
+	{`S -> E; E -> c; E -> EaE %S b; E -> EbE %R ab`, []string{
+		`0: c -> 1; S -> 7; E -> 2;`,
+		`1 (from 0, c): E: c _;`,
+		`2 (from 0, E, LA): S: E _; E: E _ a E; E: E _ b E; a -> 3; b -> 4; reduce S [EOI]; resolved: a->shift b->shift EOI->{S: E};`,
+		`3 (from 2, a): E: E a _ E; c -> 1; E -> 5;`,
+		`4 (from 2, b): E: E b _ E; c -> 1; E -> 6;`,
+		`5 (from 3, E, LA): E: E _ a E; E: E a E _; E: E _ b E; a -> 3; b -> 4; reduce E [EOI,a,b]; resolved: a->shift b->shift EOI->{E: E a E};`,
+		`6 (from 4, E, LA): E: E _ a E; E: E _ b E; E: E b E _; a -> 3; b -> 4; reduce E [EOI,a,b]; resolved: a->{E: E b E} b->{E: E b E} EOI->{E: E b E};`,
+		`7 (from 0, S): EOI -> 8;`,
+		`8 (from 7, EOI):`,
+
+		`input:2:0: input: E a E`,
+		`shift/reduce conflict (next: a)`,
+		`    E : E a E %shift b`,
+		`        followed by: E: E a _ E`,
+		``,
+		`input:0:0: conflicts: 1 shift/reduce and 0 reduce/reduce`,
+	}},
+	// %shift and %reduce override operator precedence.
+	{`%L a; %R b; S -> E; E -> c; E -> EaE %S a; E -> EbE %R b`, []string{
+		`0: c -> 1; S -> 7; E -> 2;`,
+		`1 (from 0, c): E: c _;`,
+		`2 (from 0, E, LA): S: E _; E: E _ a E; E: E _ b E; a -> 3; b -> 4; reduce S [EOI]; resolved: a->shift b->shift EOI->{S: E};`,
+		`3 (from 2, a): E: E a _ E; c -> 1; E -> 5;`,
+		`4 (from 2, b): E: E b _ E; c -> 1; E -> 6;`,
+		`5 (from 3, E, LA): E: E _ a E; E: E a E _; E: E _ b E; a -> 3; b -> 4; reduce E [EOI,a,b]; resolved: a->shift b->shift EOI->{E: E a E};`,
+		`6 (from 4, E, LA): E: E _ a E; E: E _ b E; E: E b E _; a -> 3; b -> 4; reduce E [EOI,a,b]; resolved: a->{E: E b E} b->{E: E b E} EOI->{E: E b E};`,
+		`7 (from 0, S): EOI -> 8;`,
+		`8 (from 7, EOI):`,
+	}},
+	// Conflicts on EOI are never resolved.
+	{`S -> a; S -> T; T -> S %R $`, []string{
+		`0: a -> 1; S -> 2; T -> 3;`,
+		`1 (from 0, a): S: a _;`,
+		`2 (from 0, S, LA): T: S _; EOI -> 4; reduce T [EOI]; resolved: EOI->shift;`,
+		`3 (from 0, T): S: T _;`,
+		`4 (from 2, EOI):`,
+
+		`input:2:0: input: S`,
+		`shift/reduce conflict (next: EOI)`,
+		`    T : S %reduce EOI`,
+		``,
+		`input:0:0: conflicts: 1 shift/reduce and 0 reduce/reduce`,
+	}},
+	{`S -> a; S -> T; T -> S %S $`, []string{
+		`0: a -> 1; S -> 2; T -> 3;`,
+		`1 (from 0, a): S: a _;`,
+		`2 (from 0, S, LA): T: S _; EOI -> 4; reduce T [EOI]; resolved: EOI->shift;`,
+		`3 (from 0, T): S: T _;`,
+		`4 (from 2, EOI):`,
+
+		`input:2:0: input: S`,
+		`shift/reduce conflict (next: EOI)`,
+		`    T : S %shift EOI`,
+		``,
+		`input:0:0: conflicts: 1 shift/reduce and 0 reduce/reduce`,
+	}},
 }
 
 func TestStates(t *testing.T) {
@@ -391,7 +461,49 @@ func TestStates(t *testing.T) {
 	}
 }
 
-var ruleRE = regexp.MustCompile(`^([A-Z])\s+->(?:\s+([a-zA-Z]*))?(?:\s+%P\s+([a-z]))?$`)
+func TestUsedMarkers(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  string
+	}{
+		{`S -> E; E -> c; E -> EaE %R a %S b; E -> EbE %R ab`, "E->EaE:shift E->EaE:reduce E->EbE:reduce"},
+		// It is enough if one of the tokens has a conflict.
+		{`S -> Ac; S -> Ab; A -> a %S abc; A -> ab`, "A->a:shift"},
+		{`S -> Ac; S -> Ab; A -> a %R a %S c; A -> ab`, ""},
+		// The conflict is not resolved because of A.
+		{`S -> Aa; S -> Ba; S -> xa; A -> x; B -> x %S a`, "B->x:shift"},
+		{`S -> Aa; S -> Ba; S -> xa; A -> x %R a; B -> x %R a`, "A->x:reduce B->x:reduce"},
+		// Markers do nothing for reduce/reduce conflicts and never resolve conflicts on EOI.
+		{`S -> Aa; S -> Ba; A -> x %R a; B -> x %S a`, ""},
+		{`S -> a; S -> T; T -> S %R $`, ""},
+		{`S -> a; S -> T; T -> S %S $`, ""},
+	} {
+		g, err := parseGrammar(tc.input)
+		if err != nil {
+			t.Errorf("parseGrammar(%v) failed with %v", tc.input, err)
+			continue
+		}
+		tables, _ := Compile(g, Options{})
+		var got []string
+		for i, rule := range g.Rules {
+			text := g.Symbols[rule.LHS] + "->"
+			for _, sym := range rule.RHS {
+				text += g.Symbols[sym]
+			}
+			if tables.UsedShift.Get(i) {
+				got = append(got, text+":shift")
+			}
+			if tables.UsedReduce.Get(i) {
+				got = append(got, text+":reduce")
+			}
+		}
+		if got := strings.Join(got, " "); got != tc.want {
+			t.Errorf("used markers in %v = %q, want: %q", tc.input, got, tc.want)
+		}
+	}
+}
+
+var ruleRE = regexp.MustCompile(`^([A-Z])\s+->(?:\s+([a-zA-Z]*))?(?:\s+%P\s+([a-z]))?(?:\s+%R\s+([a-z$]+))?(?:\s+%S\s+([a-z$]+))?$`)
 var precRE = regexp.MustCompile(`^%(L|R|NA)\s+([a-z]+)$`)
 
 type node int
@@ -406,6 +518,9 @@ func parseGrammar(input string) (*Grammar, error) {
 	index[0] = EOI
 	symbols = append(symbols, "EOI")
 	sym := func(r rune) Sym {
+		if r == '$' {
+			return EOI
+		}
 		if _, ok := index[r]; !ok {
 			index[r] = Sym(len(index))
 			symbols = append(symbols, fmt.Sprintf("%c", r))
@@ -439,6 +554,12 @@ func parseGrammar(input string) (*Grammar, error) {
 			}
 			for _, r := range match[3] {
 				rule.Precedence = sym(r)
+			}
+			for _, r := range match[4] {
+				rule.Reduce = append(rule.Reduce, sym(r))
+			}
+			for _, r := range match[5] {
+				rule.Shift = append(rule.Shift, sym(r))
 			}
 			ret.Rules = append(ret.Rules, rule)
 			continue

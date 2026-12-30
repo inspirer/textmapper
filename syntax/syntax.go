@@ -5,10 +5,12 @@ package syntax
 import (
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/inspirer/textmapper/status"
+	"github.com/inspirer/textmapper/util/container"
 )
 
 // Terminal is a terminal symbol used in a grammar.
@@ -84,6 +86,31 @@ func (m *Model) ForEach(kind ExprKind, consumer func(container *Nonterm, expr *E
 	for _, nt := range m.Nonterms {
 		visit(nt, nt.Value)
 	}
+}
+
+// UsedNonterms returns the nonterminals that are reachable from the inputs.
+//
+// Note: the function is expected to work on a grammar with resolved sets.
+func (m *Model) UsedNonterms() container.BitSet {
+	ret := container.NewBitSet(len(m.Nonterms))
+	var queue []int
+	use := func(nonterm int) {
+		if nonterm >= 0 && !ret.Get(nonterm) {
+			ret.Set(nonterm)
+			queue = append(queue, nonterm)
+		}
+	}
+	for _, inp := range m.Inputs {
+		use(inp.Nonterm)
+	}
+	for len(queue) > 0 {
+		nt := queue[len(queue)-1]
+		queue = queue[:len(queue)-1]
+		m.Nonterms[nt].Value.ForEach(Reference, func(ref *Expr) {
+			use(ref.Symbol - len(m.Terminals))
+		})
+	}
+	return ret
 }
 
 // forEachSet visits all token sets and their parts. A named set can be a part of several other sets
@@ -198,6 +225,10 @@ type Expr struct {
 	CmdArgs    *CmdArgs
 	Origin     status.SourceNode
 	Model      *Model // Kept for some kinds for debugging. TODO error-prone, get rid of
+
+	// Merged contains equal empty rules from other alternatives that were removed in favor of this one.
+	// It is set only for rules with %shift or %reduce.
+	Merged []*Expr
 }
 
 // ForEach visits all the Exprs of a given kind under `expr`. If `kind` is -1, all Expr kinds are
@@ -256,6 +287,8 @@ func (e *Expr) Equal(oth *Expr) bool {
 		return e.Name == oth.Name && sliceEqual(e.ArrowFlags, oth.ArrowFlags) && e.Sub[0].Equal(oth.Sub[0])
 	case Prec:
 		return e.Symbol == oth.Symbol && e.Sub[0].Equal(oth.Sub[0])
+	case Shift, Reduce:
+		return e.SetIndex == oth.SetIndex && e.Sub[0].Equal(oth.Sub[0])
 	case StateMarker, Command:
 		return e.Name == oth.Name
 	case Set:
@@ -287,6 +320,23 @@ func (e *Expr) String() string {
 			sym = strconv.Itoa(e.Symbol)
 		}
 		return fmt.Sprintf("%v %%prec %v", parenthesize(e.Kind, e.Sub[0]), sym)
+	case Shift, Reduce:
+		kw := "%shift"
+		if e.Kind == Reduce {
+			kw = "%reduce"
+		}
+		var arg string
+		if e.Model != nil {
+			ts := e.Model.Sets[e.SetIndex]
+			if ts.Kind == Any && ts.Symbol < len(e.Model.Terminals) {
+				arg = e.Model.Terminals[ts.Symbol].Name
+			} else {
+				arg = fmt.Sprintf("set(%v)", ts.String(e.Model))
+			}
+		} else {
+			arg = fmt.Sprintf("set(%v)", e.SetIndex)
+		}
+		return fmt.Sprintf("%v %v %v", parenthesize(e.Kind, e.Sub[0]), kw, arg)
 	case Conditional:
 		return fmt.Sprintf("[%v] %v", e.Predicate.String(e.Model), e.Sub[0])
 	case List:
@@ -364,7 +414,7 @@ func parenthesize(outer ExprKind, sub *Expr) string {
 	case Choice:
 		paren = true
 	case Sequence:
-		paren = outer != Arrow && outer != Prec && outer != Choice
+		paren = outer != Arrow && outer != Prec && outer != Shift && outer != Reduce && outer != Choice
 	case Arrow:
 		paren = outer != Arrow && outer != Choice
 	default:
@@ -409,6 +459,8 @@ const (
 	// in one another).
 	Conditional // [{Predicate}] {Sub0}
 	Prec        // {Sub0} %prec {Symbol}
+	Shift       // {Sub0} %shift set({SetIndex})
+	Reduce      // {Sub0} %reduce set({SetIndex})
 )
 
 var kindStr = map[ExprKind]string{
@@ -427,6 +479,8 @@ var kindStr = map[ExprKind]string{
 	LookaheadNot: "LookaheadNot",
 	Conditional:  "Conditional",
 	Prec:         "Prec",
+	Shift:        "Shift",
+	Reduce:       "Reduce",
 	List:         "List",
 }
 
@@ -462,6 +516,21 @@ type TokenSet struct {
 	Args   []Arg
 	Sub    []*TokenSet
 	Origin status.SourceNode
+}
+
+// Equal returns true if both sets are described in the same way.
+func (ts *TokenSet) Equal(oth *TokenSet) bool {
+	seen := make(map[[2]*TokenSet]bool) // named sets can be recursive
+	var equal func(a, b *TokenSet) bool
+	equal = func(a, b *TokenSet) bool {
+		key := [2]*TokenSet{a, b}
+		if a == b || seen[key] {
+			return true
+		}
+		seen[key] = true
+		return a.Kind == b.Kind && a.Symbol == b.Symbol && slices.EqualFunc(a.Args, b.Args, Arg.equal) && slices.EqualFunc(a.Sub, b.Sub, equal)
+	}
+	return equal(ts, oth)
 }
 
 // ForEach visits all token set expressions in the tree.

@@ -88,6 +88,15 @@ var setTests = []struct {
 		"b",
 	}},
 
+	// productions mentioned in markers only
+	{`%input A; %generate first_c = set(first C); %generate follow_b = set(follow b); A: a %shift set(first_c) | a b e; C: b d;`, []string{
+		"b",
+		"e",
+	}},
+	{`%input A; %generate first_c = set(first C); A: a %reduce set(first D); D: d %shift set(first_c) | d c; C: b | c;`, []string{
+		"c | b",
+	}},
+
 	// intersection
 	{`%input A; Z: set(B & C); A: B a C; B: c d | A; C: x y z;`, []string{
 		"x | y | z",
@@ -231,6 +240,33 @@ func TestLongSets(t *testing.T) {
 		}
 		if !strings.HasPrefix(name, "setof_a_") || strings.Contains(name, "__") || strings.HasSuffix(name, "_") {
 			t.Errorf("#%v: the name is not cut off properly: %v", i, name[len(name)-100:])
+		}
+	}
+}
+
+func TestSetEqual(t *testing.T) {
+	const input = `%flag F; %input A; A: a B<F=true>; B<F>: b;
+		%generate s0 = set(a | first B<F=true>);
+		%generate s1 = set(a | first B<F=true>);
+		%generate s2 = set(a | first B<F=false>);
+		%generate s3 = set(a | last B<F=true>);
+		%generate s4 = set(a & first B<F=true>);
+		%generate s5 = set(b | first B<F=true>);
+		%generate s6 = set(a);
+		%generate s7 = set(s7 | a);
+		%generate s8 = set(s8 | a);
+		%generate s9 = set(s9 | b);`
+	model, err := parse(input)
+	if err != nil {
+		t.Fatalf("cannot parse %q: %v", input, err)
+	}
+	sets := model.Sets[:10]
+	for i, a := range sets {
+		for k, b := range sets {
+			want := i == k || i+k == 1 || i+k == 15 && i > 6 && k > 6 // s0 = s1, s7 = s8
+			if got := a.Equal(b); got != want {
+				t.Errorf("s%v.Equal(s%v) = %v, want %v", i, k, got, want)
+			}
 		}
 	}
 }

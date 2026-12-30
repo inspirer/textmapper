@@ -19,7 +19,7 @@
 {{ end -}}
 {{ .Nonterm.Name}} :
 {{- range $i, $rule := .Rules}}
-{{ if eq $i 0}}  {{else}}| {{end}}{{if eq $rule.Value.Kind 11}}%empty{{else}}{{$.ExprString $rule.Value}}{{end}}
+{{ if eq $i 0}}  {{else}}| {{end}}{{if eq $rule.Value.Kind 11}}%empty{{else}}{{$.ExprString $rule.Value}}{{$.BisonMarkers $rule}}{{end}}
 {{- $act := index $.Parser.Actions $rule.Action }}
 {{- if $act.Code }}
 			{{bison_parser_action $act.Code $act.Vars $act.Origin}}

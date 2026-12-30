@@ -453,21 +453,22 @@ func (e *expander) expandRule(rule *Expr, opts *ExpandOptions) (expanded []*Expr
 		}
 	}()
 
-	if rule.Kind == Prec {
-		ret := e.expandExpr(rule.Sub[0])
-		for i, val := range ret {
-			ret[i] = &Expr{
-				Kind:   Prec,
-				Sub:    []*Expr{val},
-				Symbol: rule.Symbol,
-				Origin: rule.Origin,
-				Model:  rule.Model,
-			}
-		}
-		return ret, nil
+	var wrappers []*Expr
+	for rule.Kind == Prec || rule.Kind == Shift || rule.Kind == Reduce {
+		wrappers = append(wrappers, rule)
+		rule = rule.Sub[0]
 	}
 
-	return e.expandExpr(rule), nil
+	ret := e.expandExpr(rule)
+	for i := len(wrappers) - 1; i >= 0; i-- {
+		w := wrappers[i]
+		for j, val := range ret {
+			cp := *w
+			cp.Sub = []*Expr{val}
+			ret[j] = &cp
+		}
+	}
+	return ret, nil
 }
 
 func (e *expander) expandExpr(expr *Expr) []*Expr {
@@ -587,17 +588,20 @@ func multiConcat(origin status.SourceNode, a, b []*Expr) []*Expr {
 }
 
 // collapseEmpty removes repeated empty rules, which would otherwise conflict with each other. Rules
-// that differ in their %prec are not the same.
+// that differ in their %prec, %shift, or %reduce are not the same.
 func collapseEmpty(list []*Expr) []*Expr {
 	var seen []*Expr
 	out := list[:0]
 	for _, r := range list {
 		val := r
-		for val.Kind == Prec {
+		for val.Kind == Prec || val.Kind == Shift || val.Kind == Reduce {
 			val = val.Sub[0]
 		}
 		if val.Kind == Empty {
-			if slices.ContainsFunc(seen, r.Equal) {
+			if i := slices.IndexFunc(seen, r.Equal); i != -1 {
+				if (r.Kind == Shift || r.Kind == Reduce) && r.Origin != seen[i].Origin {
+					seen[i].Merged = append(seen[i].Merged, r)
+				}
 				continue
 			}
 			seen = append(seen, r)

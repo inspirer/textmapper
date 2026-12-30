@@ -18,6 +18,7 @@ var nullableTests = []struct {
 	{`A: B; B: C D; C:; D: a A; `, []string{"C"}},
 	{`A: set(a); B: A+; C: A*;`, []string{"C"}},
 	{`A: a %prec a; B: a? %prec a;`, []string{"B"}},
+	{`A: a %shift a; B: a? %shift a; C: a? %reduce a;`, []string{"B", "C"}},
 	{`A: set(a); B: (A separator a)+; C: (A separator b)*;`, []string{"C"}},
 	// Approximation: conditionals are never nullable.
 	{`%flag Foo; A: a?; B<Foo>: [Foo] a?;`, []string{"A"}},

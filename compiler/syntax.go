@@ -1001,13 +1001,20 @@ func (c *syntaxLoader) convertPart(p ast.RhsPart, nonterm *syntax.Nonterm, under
 func (c *syntaxLoader) convertSequence(parts []ast.RhsPart, nonterm *syntax.Nonterm, topLevel, underOpts bool, origin status.SourceNode) *syntax.Expr {
 	var subs []*syntax.Expr
 	var empty *ast.RhsEmpty
-	var nonEmpty bool
+	var nonEmpty, afterMarker bool
+	checkMarkers := func(p ast.RhsPart) {
+		if afterMarker {
+			c.Errorf(p.TmNode(), "%%shift and %%reduce must follow all symbols of the rule; use set(...) to list several tokens")
+			afterMarker = false // report once
+		}
+	}
 	for _, p := range parts {
 		switch p := p.(type) {
 		case *ast.RhsEmpty:
 			if empty != nil {
 				c.Errorf(p, "duplicate %%empty marker")
 			}
+			checkMarkers(p)
 			empty = p
 			continue
 		case *ast.RhsPrec:
@@ -1015,10 +1022,23 @@ func (c *syntaxLoader) convertSequence(parts []ast.RhsPart, nonterm *syntax.Nont
 				c.Errorf(p, "precedence markers are only allowed in the top level rules")
 			}
 			continue
+		case *ast.RhsShift:
+			if !topLevel {
+				c.Errorf(p, "%%shift markers are only allowed in the top level rules")
+			}
+			afterMarker = topLevel
+			continue
+		case *ast.RhsReduce:
+			if !topLevel {
+				c.Errorf(p, "%%reduce markers are only allowed in the top level rules")
+			}
+			afterMarker = topLevel
+			continue
 		case *ast.Command, *ast.StateMarker:
 			// ok
 		default:
 			nonEmpty = true
+			checkMarkers(p)
 		}
 
 		out := c.convertPart(p, nonterm, underOpts)
@@ -1096,6 +1116,8 @@ func (c *syntaxLoader) convertRules(rules []ast.Rule0, nonterm *syntax.Nonterm, 
 
 		c.pushRule(topLevel)
 		var prec *ast.RhsPrec
+		var shift *ast.RhsShift
+		var reduce *ast.RhsReduce
 		for _, p := range rule.RhsPart() {
 			switch p := p.(type) {
 			case *ast.RhsPrec:
@@ -1104,6 +1126,18 @@ func (c *syntaxLoader) convertRules(rules []ast.Rule0, nonterm *syntax.Nonterm, 
 					break
 				}
 				prec = p
+			case *ast.RhsShift:
+				if shift != nil {
+					c.Errorf(p, "duplicate %%shift marker")
+					break
+				}
+				shift = p
+			case *ast.RhsReduce:
+				if reduce != nil {
+					c.Errorf(p, "duplicate %%reduce marker")
+					break
+				}
+				reduce = p
 			}
 		}
 
@@ -1116,6 +1150,20 @@ func (c *syntaxLoader) convertRules(rules []ast.Rule0, nonterm *syntax.Nonterm, 
 				expr = &syntax.Expr{Kind: syntax.Prec, Symbol: sym, Sub: []*syntax.Expr{expr}, Model: c.out, Origin: prec}
 			} else {
 				c.Errorf(prec.Symref(), "terminal is expected")
+			}
+		}
+		if shift != nil && topLevel {
+			ref, hasRef := shift.Symref()
+			rhsSet, hasSet := shift.RhsSet()
+			if setIndex, ok := c.resolveTokenSetArg(ref, hasRef, rhsSet, hasSet); ok {
+				expr = &syntax.Expr{Kind: syntax.Shift, SetIndex: setIndex, Sub: []*syntax.Expr{expr}, Model: c.out, Origin: shift}
+			}
+		}
+		if reduce != nil && topLevel {
+			ref, hasRef := reduce.Symref()
+			rhsSet, hasSet := reduce.RhsSet()
+			if setIndex, ok := c.resolveTokenSetArg(ref, hasRef, rhsSet, hasSet); ok {
+				expr = &syntax.Expr{Kind: syntax.Reduce, SetIndex: setIndex, Sub: []*syntax.Expr{expr}, Model: c.out, Origin: reduce}
 			}
 		}
 		if pred, ok := rule.Predicate(); ok {
@@ -1139,6 +1187,53 @@ func (c *syntaxLoader) convertRules(rules []ast.Rule0, nonterm *syntax.Nonterm, 
 		Sub:    subs,
 		Origin: origin,
 	}
+}
+
+// resolveTokenSetArg returns the index of the token set that is used as an argument of a marker.
+func (c *syntaxLoader) resolveTokenSetArg(ref ast.Symref, hasRef bool, rhsSet ast.RhsSet, hasSet bool) (int, bool) {
+	// Note: equal markers share one set, so that the rules that have them can be compared.
+	addSet := func(set *syntax.TokenSet) int {
+		index := slices.IndexFunc(c.out.Sets, set.Equal)
+		if index == -1 {
+			index = len(c.out.Sets)
+			c.out.Sets = append(c.out.Sets, set)
+		}
+		return index
+	}
+	if hasSet {
+		c.pushRule(true /*topLevel*/)
+		set := c.convertSet(rhsSet.Expr())
+		c.popRule()
+		return addSet(set), true
+	}
+	if !hasRef {
+		return 0, false
+	}
+	name := ref.Name()
+	text := name.Text()
+	if sym, ok := c.resolver.syms[text]; ok && sym < c.resolver.NumTokens {
+		return addSet(&syntax.TokenSet{Kind: syntax.Any, Symbol: sym, Origin: ref}), true
+	}
+	if index, ok := c.namedSets[text]; ok {
+		return index, true
+	}
+	if _, ok := c.nonterms[text]; ok {
+		c.Errorf(ref, "terminal or token set is expected")
+		return 0, false
+	}
+	if c.optSuffix != "" && len(text) > len(c.optSuffix) && strings.HasSuffix(text, c.optSuffix) {
+		target := text[:len(text)-len(c.optSuffix)]
+		if _, ok := c.resolver.syms[target]; ok {
+			c.Errorf(ref, "terminal or token set is expected")
+			return 0, false
+		}
+		if _, ok := c.nonterms[target]; ok {
+			c.Errorf(ref, "terminal or token set is expected")
+			return 0, false
+		}
+	}
+	c.Errorf(name, "unresolved reference '%v'", text)
+	return 0, false
 }
 
 func (c *syntaxLoader) load(p ast.ParserSection, header status.SourceNode) {

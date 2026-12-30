@@ -1,0 +1,53 @@
+language shift_reduce_tokens(go);
+
+:: lexer
+
+a: /a/
+b: /b/
+c: /c/
+'+': /\+/
+ws: /[ \t]+/ (space)
+comment: /#.*/ (space)
+
+:: parser
+
+%input input, second;
+
+%generate ab = set(a | b);
+
+input : r1 | r2 | r3 | r4 | r5 | r6 | r7 | r8 ;
+
+second : a «%shift set(first nothing)» ;
+# err: empty token set
+
+r1 : a %shift a «%reduce a» ;
+# err: conflicting %shift and %reduce for a
+
+r2 : b? %shift ab «%reduce b» ;
+# err: conflicting %shift and %reduce for b
+
+r3 : c %shift set(a | c) «%reduce set(b | c)» ;
+# err: conflicting %shift and %reduce for c
+
+r4 : b? c c «%shift set(a & b)» «%reduce set(first nothing)» ;
+# err: empty token set
+# err: empty token set
+
+nothing : %empty ;
+
+r5 : '+' «%reduce '+'» %shift set('+' | a) ;
+# err: conflicting %shift and %reduce for '+'
+
+r6 : a a «%shift eoi» | a b «%reduce set(eoi)» | a c «%reduce ws» | a '+' «%shift set(ws | comment | eoi)» ;
+# err: %shift and %reduce have no effect on eoi and (space) tokens
+# err: %shift and %reduce have no effect on eoi and (space) tokens
+# err: %shift and %reduce have no effect on eoi and (space) tokens
+# err: %shift and %reduce have no effect on eoi and (space) tokens
+
+# These sets have other tokens too.
+r7 : b b %shift set(~a) | b c %reduce set(eoi | ws | b) | b '+' %shift invalid_token ;
+
+# We do not know the sets of nonterminals that are not a part of the grammar.
+r8 : c a ;
+unused1 : a %shift b %reduce set(~first unused2) | b %shift set(follow unused2) ;
+unused2 : b ;

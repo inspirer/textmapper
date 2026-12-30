@@ -56,6 +56,7 @@ func (c *Conflict) String() string {
 			sb.WriteString(" %prec ")
 			sb.WriteString(g.Symbols[rule.Precedence])
 		}
+		sb.WriteString(rule.MarkersString(func(sym Sym) string { return g.Symbols[sym] }))
 		sb.WriteByte('\n')
 		if len(c.FollowedBy) <= i {
 			continue
