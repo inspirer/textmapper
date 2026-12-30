@@ -449,8 +449,68 @@ var stateTests = []struct {
 	}},
 }
 
+// The "^" character stands for the .greedy marker.
+var greedyTests = []struct {
+	input string
+	want  []string
+}{
+	// The second rule is dropped after a.
+	{`S -> a^bC; S -> ab; C -> c; C ->`, []string{
+		`0: a -> 1; S -> 5;`,
+		`1 (from 0, a): S: a .greedy _ b C; b -> 2;`,
+		`2 (from 1, b, LA): S: a .greedy b _ C; c -> 3; C -> 4; reduce C [EOI]; resolved: c->shift EOI->{C:};`,
+		`3 (from 2, c): C: c _;`,
+		`4 (from 2, C): S: a .greedy b C _;`,
+		`5 (from 0, S): EOI -> 6;`,
+		`6 (from 5, EOI):`,
+	}},
+	// Only b can follow X. C cannot be empty, because its first rule is dropped after B, and so A
+	// cannot be empty either.
+	{`S -> Uc; U -> XA; X -> a; X -> ac; A -> C; C -> B; C -> B^b; B ->`, []string{
+		`0: a -> 1; S -> 10; U -> 2; X -> 3;`,
+		`1 (from 0, a, LA): X: a _; X: a _ c; c -> 4; reduce X [b]; resolved: c->shift b->{X: a};`,
+		`2 (from 0, U): S: U _ c; c -> 5;`,
+		`3 (from 0, X): U: X _ A; A -> 6; C -> 7; B -> 8;`,
+		`4 (from 1, c): X: a c _;`,
+		`5 (from 2, c): S: U c _;`,
+		`6 (from 3, A): U: X A _;`,
+		`7 (from 3, C): A: C _;`,
+		`8 (from 3, B): C: B .greedy _ b; b -> 9;`,
+		`9 (from 8, b): C: B .greedy b _;`,
+		`10 (from 0, S): EOI -> 11;`,
+		`11 (from 10, EOI):`,
+	}},
+	// A cannot be empty after X, but it can be empty after Y. Only Y has a conflict.
+	{`S -> aXAc; S -> aXB^b; S -> bYAc; A -> B; B ->; X -> d; X -> dc; Y -> d; Y -> dc`, []string{
+		`0: a -> 1; b -> 2; S -> 16;`,
+		`1 (from 0, a): S: a _ X A c; S: a _ X B .greedy b; d -> 3; X -> 4;`,
+		`2 (from 0, b): S: b _ Y A c; d -> 5; Y -> 6;`,
+		`3 (from 1, d, LA): X: d _; X: d _ c; c -> 7; reduce X [b]; resolved: c->shift b->{X: d};`,
+		`4 (from 1, X): S: a X _ A c; S: a X _ B .greedy b; A -> 8; B -> 9;`,
+		`5 (from 2, d, LA): Y: d _; Y: d _ c; c -> 10; reduce Y [c]; resolved: c->shift;`,
+		`6 (from 2, Y): S: b Y _ A c; A -> 11; B -> 12;`,
+		`7 (from 3, c): X: d c _;`,
+		`8 (from 4, A): S: a X A _ c; c -> 13;`,
+		`9 (from 4, B): S: a X B .greedy _ b; b -> 14;`,
+		`10 (from 5, c): Y: d c _;`,
+		`11 (from 6, A): S: b Y A _ c; c -> 15;`,
+		`12 (from 6, B): A: B _;`,
+		`13 (from 8, c): S: a X A c _;`,
+		`14 (from 9, b): S: a X B .greedy b _;`,
+		`15 (from 11, c): S: b Y A c _;`,
+		`16 (from 0, S): EOI -> 17;`,
+		`17 (from 16, EOI):`,
+		`input:7:0: input: b d`,
+		`shift/reduce conflict (next: c)`,
+		`    Y : d`,
+		`        followed by: S: b Y A c _`,
+		``,
+		`input:0:0: conflicts: 1 shift/reduce and 0 reduce/reduce`,
+	}},
+}
+
 func TestStates(t *testing.T) {
-	for _, tc := range stateTests {
+	for _, tc := range slices.Concat(stateTests, greedyTests) {
 		g, err := parseGrammar(tc.input)
 		if err != nil {
 			t.Errorf("parseGrammar(%v) failed with %v", tc.input, err)
@@ -467,6 +527,7 @@ func TestStates(t *testing.T) {
 		c.computeEmpty()
 		c.computeSets()
 		c.computeStates()
+		c.computeNonEmpty()
 
 		c.initLalr()
 		c.buildLA(false /*useTransitions*/, true /*stats*/)
@@ -645,7 +706,7 @@ func TestCountConflicts(t *testing.T) {
 	}
 }
 
-var ruleRE = regexp.MustCompile(`^([A-Z])\s+->(?:\s+([a-zA-Z]*))?(?:\s+%P\s+([a-z]))?(?:\s+%R\s+([a-z$]+))?(?:\s+%S\s+([a-z$]+))?$`)
+var ruleRE = regexp.MustCompile(`^([A-Z])\s+->(?:\s+([a-zA-Z^]*))?(?:\s+%P\s+([a-z]))?(?:\s+%R\s+([a-z$]+))?(?:\s+%S\s+([a-z$]+))?$`)
 var precRE = regexp.MustCompile(`^%(L|R|NA)\s+([a-z]+)$`)
 
 type node int
@@ -692,6 +753,11 @@ func parseGrammar(input string) (*Grammar, error) {
 			}
 			action++
 			for _, r := range match[2] {
+				if r == '^' {
+					ret.Markers = []string{"greedy"}
+					rule.RHS = append(rule.RHS, Marker(0))
+					continue
+				}
 				rule.RHS = append(rule.RHS, sym(r))
 			}
 			for _, r := range match[3] {

@@ -41,6 +41,7 @@ func Compile(grammar *Grammar, opts Options) (*Tables, error) {
 	c.computeEmpty()
 	c.computeSets()
 	c.computeStates()
+	c.computeNonEmpty()
 	c.checkLR0()
 
 	c.initLalr()
@@ -80,6 +81,10 @@ type compiler struct {
 	empty   container.BitSet
 	markers map[int][]int // index in "right" -> markers
 
+	// nonEmpty contains exceptions from "empty": nonterminals that cannot be empty in some state,
+	// because .greedy drops the rules that they would need for that.
+	nonEmpty map[stateSym]bool
+
 	rules  []container.BitSet // nonterminal -> LR(0) items
 	shifts [][]int            // symbol -> [<the number of symbol occurrences in "right">]int
 
@@ -99,6 +104,11 @@ type compiler struct {
 	sr, rr    int         // conflicts
 
 	planner lookaheadPlanner
+}
+
+type stateSym struct {
+	state int
+	sym   Sym
 }
 
 type state struct {
@@ -364,6 +374,59 @@ func (c *compiler) cloneState(s *state) *state {
 	return &ret
 }
 
+// computeNonEmpty finds out where .greedy prevents nonterminals from being empty.
+func (c *compiler) computeNonEmpty() {
+	rules := make(map[Sym][]int) // nonterminal -> rules that can be empty
+	for i, rule := range c.grammar.Rules {
+		if !slices.ContainsFunc(rule.RHS, func(sym Sym) bool { return !sym.IsStateMarker() && !c.empty.Get(int(sym)) }) {
+			rules[rule.LHS] = append(rules[rule.LHS], i)
+		}
+	}
+	if !slices.ContainsFunc(c.states, func(s *state) bool {
+		return slices.ContainsFunc(s.dropped, func(item int) bool {
+			rule := c.rule(item)
+			return slices.Contains(rules[c.grammar.Rules[rule].LHS], rule)
+		})
+	}) {
+		return
+	}
+
+	// Start with nothing being empty and remove all nonterminals that have a suitable rule.
+	c.nonEmpty = make(map[stateSym]bool)
+	for _, state := range c.states {
+		for _, target := range state.shifts {
+			if sym := c.states[target].symbol; c.empty.Get(int(sym)) {
+				c.nonEmpty[stateSym{state.index, sym}] = true
+			}
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for key := range c.nonEmpty {
+			if slices.ContainsFunc(rules[key.sym], func(rule int) bool { return c.canBeEmpty(key.state, c.index[rule]) }) {
+				delete(c.nonEmpty, key)
+				changed = true
+			}
+		}
+	}
+}
+
+// canBeEmpty returns true if a given item of a state does not need any more tokens to complete its
+// rule.
+func (c *compiler) canBeEmpty(state, item int) bool {
+	for ; c.right[item] >= 0; item++ {
+		sym := Sym(c.right[item])
+		if !c.empty.Get(int(sym)) || c.nonEmpty[stateSym{state, sym}] {
+			return false
+		}
+		state = c.nextState(state, item)
+		if state == -1 {
+			return false
+		}
+	}
+	return true
+}
+
 func (c *compiler) checkLR0() {
 	var states []int
 	for _, m := range c.out.Markers {
@@ -584,7 +647,7 @@ func (c *compiler) buildLA(useTransitions, stats bool) {
 				} else {
 					b.Add(int(sym))
 				}
-			} else if c.empty.Get(int(sym)) {
+			} else if c.empty.Get(int(sym)) && !c.nonEmpty[stateSym{to.index, sym}] {
 				empties[gt] = append(empties[gt], c.selectGoto(to.index, sym))
 			}
 		}
@@ -628,7 +691,7 @@ func (c *compiler) buildLA(useTransitions, stats bool) {
 
 			for ; c.right[i] >= 0; i++ {
 				states = append(states, curr)
-				curr = c.gotoState(curr, Sym(c.right[i]))
+				curr = c.nextState(curr, i)
 				if curr == -1 {
 					// This rule was pruned from the inner chain of transitions.
 					continue rules
@@ -648,7 +711,7 @@ func (c *compiler) buildLA(useTransitions, stats bool) {
 				}
 				// Inner rule's goto inherits outer follow set.
 				g[gt] = append(g[gt], c.selectGoto(curr, Sym(sym)))
-				if !c.empty.Get(sym) {
+				if !c.empty.Get(sym) || c.nonEmpty[stateSym{curr, Sym(sym)}] {
 					break
 				}
 			}
@@ -694,6 +757,15 @@ func (c *compiler) gotoState(state int, sym Sym) int {
 
 	// Note: this happens if we pruned some rules from the state.
 	return -1
+}
+
+// nextState returns the state after the symbol at a given item, or -1 if .greedy drops the rule there.
+func (c *compiler) nextState(state, item int) int {
+	next := c.gotoState(state, Sym(c.right[item]))
+	if next == -1 || slices.Contains(c.states[next].dropped, item+1) {
+		return -1
+	}
+	return next
 }
 
 func (c *compiler) selectGoto(state int, sym Sym) int {

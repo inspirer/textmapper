@@ -11,7 +11,7 @@ c: /c/
 
 :: parser
 
-input : N c M c O ;
+input : N c M c O c P ;
 
 N :
       a
@@ -42,4 +42,7 @@ O :
 
 elem:
       a | a .greedy b | b ;  # prefer shift over reduce
+
+P :
+      a .greedy b c? | a b ;  # the last rule is dropped but starts like the other two
 »
