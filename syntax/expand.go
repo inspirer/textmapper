@@ -3,6 +3,7 @@ package syntax
 import (
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 
@@ -585,24 +586,21 @@ func multiConcat(origin status.SourceNode, a, b []*Expr) []*Expr {
 	return ret
 }
 
+// collapseEmpty removes repeated empty rules, which would otherwise conflict with each other. Rules
+// that differ in their %prec are not the same.
 func collapseEmpty(list []*Expr) []*Expr {
-	var empties int
-	for _, r := range list {
-		if r.Kind == Empty {
-			empties++
-		}
-	}
-	if empties <= 1 {
-		return list
-	}
+	var seen []*Expr
 	out := list[:0]
-	var seen bool
 	for _, r := range list {
-		if r.Kind == Empty {
-			if seen {
+		val := r
+		for val.Kind == Prec {
+			val = val.Sub[0]
+		}
+		if val.Kind == Empty {
+			if slices.ContainsFunc(seen, r.Equal) {
 				continue
 			}
-			seen = true
+			seen = append(seen, r)
 		}
 		out = append(out, r)
 	}
