@@ -1,6 +1,7 @@
 package lalr
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/inspirer/textmapper/util/container"
@@ -15,6 +16,7 @@ func TestLALRk(t *testing.T) {
 		wantRR    int // expected reduce/reduce conflicts
 		wantSR    int // expected shift/reduce conflicts
 		wantLA    int // expected lookahead depth
+		wantRules int // expected number of rules that check something at runtime
 	}{
 		{
 			// LALR(2) grammar: S -> Aab | Bac; A -> e; B -> e
@@ -118,6 +120,39 @@ func TestLALRk(t *testing.T) {
 			wantRR:    0,
 			wantLA:    2,
 		},
+		{
+			// X and Y check what comes next at runtime, but E does not. The second token tells E from
+			// the others, and the third one tells X from Y.
+			name:      "lookaheads_not_resolved_at_2",
+			input:     `S -> aXbb; S -> aYbbb; S -> aEbc; X ->; Y ->; E ->`,
+			lookahead: 2,
+			wantRR:    1,
+			wantRules: 1,
+		},
+		{
+			name:      "lookaheads_resolved_at_3",
+			input:     `S -> aXbb; S -> aYbbb; S -> aEbc; X ->; Y ->; E ->`,
+			lookahead: 3,
+			wantRR:    0,
+			wantLA:    3,
+		},
+		{
+			// There is no way to choose between Y and Z at runtime, but the second token is enough.
+			name:      "ambiguous_lookaheads_resolved_at_2",
+			input:     `S -> aYbb; S -> aZba; S -> aEbc; Y ->; Z ->; E ->`,
+			lookahead: 2,
+			wantRR:    0,
+			wantLA:    2,
+		},
+		{
+			// The second token does not help before "b", so the parser still needs X and Y there.
+			name:      "lookaheads_resolved_for_one_token",
+			input:     `S -> aXbb; S -> aYbb; S -> aXca; S -> aYcb; S -> aEcc; X ->; Y ->; E ->`,
+			lookahead: 2,
+			wantRR:    0,
+			wantLA:    2,
+			wantRules: 1,
+		},
 	}
 
 	for _, tc := range tests {
@@ -127,6 +162,7 @@ func TestLALRk(t *testing.T) {
 				t.Fatalf("parseGrammar(%v) failed with %v", tc.input, err)
 			}
 			g.Inputs[0].Eoi = !tc.noEoi
+			addLookaheads(g)
 
 			tables, err := Compile(g, Options{
 				Lookahead: tc.lookahead,
@@ -137,10 +173,29 @@ func TestLALRk(t *testing.T) {
 			if tables.SR != tc.wantSR {
 				t.Errorf("shift/reduce conflicts: got %d, want %d\nerrors: %v", tables.SR, tc.wantSR, err)
 			}
+			if wantErr := tc.wantRR+tc.wantSR > 0; (err != nil) != wantErr {
+				t.Errorf("unexpected status: %v", err)
+			}
 			if tables.UsedLADepth != tc.wantLA {
 				t.Errorf("lookahead depth: got %d, want %d", tables.UsedLADepth, tc.wantLA)
 			}
+			if got := len(tables.Lookaheads); got != tc.wantRules {
+				t.Errorf("runtime rules: got %d, want %d", got, tc.wantRules)
+			}
 		})
+	}
+}
+
+// addLookaheads turns X into a lookahead nonterminal (?= S), and both Y and Z into (?= !S).
+func addLookaheads(g *Grammar) {
+	for i, name := range []string{"X", "Y", "Z"} {
+		if nt := slices.Index(g.Symbols, name); nt != -1 {
+			g.Lookaheads = append(g.Lookaheads, Lookahead{
+				Nonterminal: Sym(nt),
+				Predicates:  []Predicate{{Input: 0, Negated: i > 0}},
+				Origin:      g.Origin,
+			})
+		}
 	}
 }
 

@@ -53,6 +53,7 @@ func Compile(grammar *Grammar, opts Options) (*Tables, error) {
 	if c.lookahead > 1 {
 		c.resolveWithLookahead()
 	}
+	c.addLookaheadRules()
 	c.reportConflicts(opts.Verbose, opts.DebugConflicts)
 
 	if opts.Debug {
@@ -879,8 +880,10 @@ func (c *compiler) populateTables(debugConflicts bool) {
 		c.out.RuleLen = append(c.out.RuleLen, len)
 		c.out.RuleSymbol = append(c.out.RuleSymbol, int(rule.LHS))
 	}
+}
 
-	// Integrating runtime lookahead rules into the tables.
+// addLookaheadRules integrates runtime lookahead rules into the tables.
+func (c *compiler) addLookaheadRules() {
 	var mapping []int
 	var err error
 	c.out.Lookaheads, mapping, err = c.planner.compile()
@@ -923,37 +926,7 @@ func (c *compiler) resolveWithLookahead() {
 		var maxLA int
 
 		for _, term := range conflict.Next {
-			// Collect per-rule goto indices for this terminal from the state's la sets.
-			ruleGts := make(map[int][]int) // rule -> list of goto indices for this terminal
-
-			for i, rule := range state.reduce {
-				for _, gt := range state.la[i] {
-					if gt == c.allTokensMarker {
-						// This rule has "all terminals" in its follow set.
-						ruleGts[rule] = append(ruleGts[rule], gt)
-						continue
-					}
-					sym := c.states[c.out.FromTo[2*gt+1]].symbol
-					if sym == term {
-						ruleGts[rule] = append(ruleGts[rule], gt)
-					}
-				}
-			}
-
-			// Only include the conflicting rules.
-			filteredGts := make(map[int][]int)
-			for _, rule := range conflict.Rules {
-				if gts, ok := ruleGts[rule]; ok {
-					filteredGts[rule] = gts
-				}
-			}
-
-			if len(filteredGts) < 2 {
-				// No real conflict for this terminal among the listed rules.
-				continue
-			}
-
-			trie := builder.resolve(filteredGts, c.lookahead-1)
+			trie := builder.resolveConflict(state, term)
 			if trie == nil {
 				resolved = false
 				continue
@@ -972,6 +945,7 @@ func (c *compiler) resolveWithLookahead() {
 			base := -3 - action
 			for i := base; c.out.Lalr[i] >= 0; i += 2 {
 				if c.out.Lalr[i] == int(term) {
+					c.planner.dropRule(c.out.Lalr[i+1])
 					c.out.Lalr[i+1] = -3 - offset
 					break
 				}

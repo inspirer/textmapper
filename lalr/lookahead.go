@@ -58,9 +58,8 @@ func (b *lookaheadPlanner) addRule(prev, rule int) int {
 		refCount: 1,
 	}
 	if prev >= b.ruleBase {
-		existing := b.rules[prev-b.ruleBase]
-		existing.refCount--
-		ret.lookaheads = append(ret.lookaheads, existing.lookaheads...)
+		b.dropRule(prev)
+		ret.lookaheads = append(ret.lookaheads, b.rules[prev-b.ruleBase].lookaheads...)
 	} else {
 		ret.lookaheads = append(ret.lookaheads, b.index[prev])
 	}
@@ -68,6 +67,13 @@ func (b *lookaheadPlanner) addRule(prev, rule int) int {
 	ret.refRule = rule
 	b.rules = append(b.rules, ret)
 	return ret.index
+}
+
+// dropRule is called when "rule" is replaced in the tables. Unused lookahead rules are not compiled.
+func (b *lookaheadPlanner) dropRule(rule int) {
+	if rule >= b.ruleBase {
+		b.rules[rule-b.ruleBase].refCount--
+	}
 }
 
 func (b *lookaheadPlanner) compile() (ret []LookaheadRule, mapping []int, err error) {

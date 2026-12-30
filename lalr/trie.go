@@ -51,6 +51,21 @@ type trieEdge struct {
 	child    *trieNode // non-nil means "need more lookahead"
 }
 
+// resolveConflict tries to find out which rule of a given state to reduce before "term" by looking at
+// the tokens after it. Returns nil if the available lookahead is not enough.
+func (b *trieBuilder) resolveConflict(state *state, term Sym) *trieNode {
+	c := b.c
+	ruleGts := make(map[int][]int) // rule -> transitions on "term" that can follow it
+	for i, rule := range state.reduce {
+		for _, gt := range state.la[i] {
+			if gt == c.allTokensMarker || c.states[c.out.FromTo[2*gt+1]].symbol == term {
+				ruleGts[rule] = append(ruleGts[rule], gt)
+			}
+		}
+	}
+	return b.resolve(ruleGts, c.lookahead-1)
+}
+
 // resolve attempts to resolve a reduce/reduce conflict among the given rules
 // by building a lookahead trie up to maxDepth levels deep.
 //
