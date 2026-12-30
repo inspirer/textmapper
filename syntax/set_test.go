@@ -1,6 +1,7 @@
 package syntax_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/inspirer/textmapper/syntax"
@@ -94,6 +95,16 @@ var setTests = []struct {
 		"a | b",
 	}},
 
+	{`%input A; %generate even = set(a | odd); %generate odd = set(first B | even); Z: set(even & ~a); A: a B; B: b;`, []string{
+		"a | b",
+		"a | b",
+		"b",
+	}},
+	{`%flag F; %input A; %generate cycle = set(cycle | first B<F=true>); A: set(cycle | b) B<F=true>; B<F>: [F] a | [!F] c;`, []string{
+		"a",
+		"b | a",
+	}},
+
 	// complement
 	{`%input A; Z: set(~(last B | first C)); A: B b C; B: c d | a ; C : x? y;`, []string{
 		"EOI | b | c",
@@ -120,6 +131,10 @@ func TestSets(t *testing.T) {
 		model, err := parse(tc.input)
 		if err != nil {
 			t.Errorf("cannot parse %q: %v", tc.input, err)
+			continue
+		}
+		if err := syntax.Instantiate(model); err != nil {
+			t.Errorf("cannot instantiate %q: %v", tc.input, err)
 			continue
 		}
 		err = syntax.Expand(model, syntax.DefaultExpandOptions())
@@ -158,6 +173,50 @@ func TestSets(t *testing.T) {
 
 		if diff := dump.Diff(tc.want, got); diff != "" {
 			t.Errorf("ResolveSets(%v) produced diff (-want +got):\n%s", tc.input, diff)
+		}
+	}
+}
+
+// TestLongSets checks that names and descriptions of sets have a reasonable length. They repeat a
+// named set every time it is mentioned, and would otherwise grow exponentially.
+func TestLongSets(t *testing.T) {
+	a, b := &syntax.TokenSet{Symbol: 1}, &syntax.TokenSet{Symbol: 2}
+	set := func(kind syntax.SetOp, sub ...*syntax.TokenSet) *syntax.TokenSet {
+		return &syntax.TokenSet{Kind: kind, Sub: sub}
+	}
+	flat, union, intersection, mixed := set(syntax.Union), set(syntax.Union, a, b), set(syntax.Intersection, a, b), set(syntax.Union, a, b)
+	for range 3_000 {
+		flat.Sub = append(flat.Sub, a, b)
+	}
+	for range 15 {
+		union = set(syntax.Union, union, union)
+		intersection = set(syntax.Intersection, intersection, intersection)
+		mixed = set(syntax.Intersection, mixed, set(syntax.Complement, mixed))
+	}
+
+	for i, ts := range []*syntax.TokenSet{flat, union, intersection, mixed} {
+		model, err := parse(`%input Z; Z: a set(b) a;`)
+		if err != nil {
+			t.Fatalf("cannot parse the grammar: %v", err)
+		}
+		model.Sets[0] = ts
+		text := ts.String(model)
+		if err := syntax.Expand(model, syntax.DefaultExpandOptions()); err != nil {
+			t.Fatalf("cannot expand the grammar: %v", err)
+		}
+		name := model.Nonterms[len(model.Nonterms)-1].Name
+
+		if len(text) < 4_000 || len(text) > 50_000 {
+			t.Errorf("#%v: the description has %v characters", i, len(text))
+		}
+		if !strings.Contains(text, "...") || strings.Contains(text, "... | ...") || strings.Contains(text, "... & ...") {
+			t.Errorf("#%v: the description is not cut off properly: %v", i, text[len(text)-100:])
+		}
+		if len(name) < 4_000 || len(name) > 50_000 {
+			t.Errorf("#%v: the name has %v characters", i, len(name))
+		}
+		if !strings.HasPrefix(name, "setof_a_") || strings.Contains(name, "__") || strings.HasSuffix(name, "_") {
+			t.Errorf("#%v: the name is not cut off properly: %v", i, name[len(name)-100:])
 		}
 	}
 }

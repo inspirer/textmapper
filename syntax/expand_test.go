@@ -31,6 +31,7 @@ var nameTests = []struct {
 	{`%input Z; Z: set(precede Q); Q: c;`, "setof_precede_Q"},
 	{`%input Z; Z: set(~Q | follow b); Q: c;`, "setof_not_Q_or_follow_b"},
 	{`%input Z; Z: set(first A | last B)?; A: a; B: b;`, "setof_first_A_or_last_Bopt"},
+	{`%input Z; %generate cycle = set(cycle | a); Z: set(cycle & b);`, "setof_self_or_a_b"},
 
 	// lookaheads
 	{`%input Z; Z: (?= A & !B); A:; B:;`, "lookahead_A_notB"},

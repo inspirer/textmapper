@@ -286,6 +286,7 @@ type instantiator struct {
 	boundMap    map[boundParam]int
 	instances   []*instance
 	instanceMap *container.IntSliceMap[*instance] // [nonterm, boundParam #1, ...] ->
+	sets        map[*TokenSet]*TokenSet
 }
 
 func (i *instantiator) resolveInstance(context *instance, nonterm int, args []Arg) *instance {
@@ -321,23 +322,25 @@ func (i *instantiator) allocate(key []int) *instance {
 }
 
 func (i *instantiator) doSet(set *TokenSet) *TokenSet {
+	if ret, ok := i.sets[set]; ok {
+		return ret
+	}
+	ret := new(TokenSet)
+	i.sets[set] = ret // a named set can be a part of itself
+	*ret = *set
 	switch set.Kind {
 	case Any, First, Last, Precede, Follow:
 		if nt := set.Symbol - len(i.m.Terminals); nt >= 0 {
-			return &TokenSet{
-				Kind:   set.Kind,
-				Symbol: len(i.m.Terminals) + i.resolveInstance(nil, nt, set.Args).index,
-				Origin: set.Origin,
-			}
+			ret.Symbol = len(i.m.Terminals) + i.resolveInstance(nil, nt, set.Args).index
+			ret.Args = nil
 		}
-		return set
+		return ret
 	}
-	ret := *set
 	ret.Sub = make([]*TokenSet, 0, len(set.Sub))
 	for _, sub := range set.Sub {
 		ret.Sub = append(ret.Sub, i.doSet(sub))
 	}
-	return &ret
+	return ret
 }
 
 func (i *instantiator) check(context *instance, p *Predicate) bool {
@@ -478,7 +481,7 @@ func (i *instantiator) suffix(args []boundParam) string {
 }
 
 func newInstantiator(m, out *Model) *instantiator {
-	ret := &instantiator{m: m, out: out, boundMap: make(map[boundParam]int)}
+	ret := &instantiator{m: m, out: out, boundMap: make(map[boundParam]int), sets: make(map[*TokenSet]*TokenSet)}
 	ret.instanceMap = container.NewIntSliceMap(ret.allocate)
 	return ret
 }

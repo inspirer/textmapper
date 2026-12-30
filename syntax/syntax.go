@@ -485,14 +485,20 @@ func (ts *TokenSet) forEach(seen map[*TokenSet]bool, consumer func(ts *TokenSet)
 	visit(ts)
 }
 
+// maxSetParts limits names and descriptions of token sets. They repeat a named set every time it is
+// mentioned and would grow exponentially with the depth of nesting.
+const maxSetParts = 5_000
+
 func (ts *TokenSet) String(m *Model) string {
 	seen := make(map[*TokenSet]bool)
+	var parts int
 	var visit func(ts *TokenSet) string
 	visit = func(t *TokenSet) string {
 		if seen[t] {
 			// Cycle detected, return an empty terminal set.
 			return "EOI & ~EOI"
 		}
+		parts++
 		seen[t] = true
 		defer delete(seen, t)
 
@@ -517,6 +523,10 @@ func (ts *TokenSet) String(m *Model) string {
 						buf.WriteString(" & ")
 					} else {
 						buf.WriteString(" | ")
+					}
+					if parts >= maxSetParts {
+						buf.WriteString("...")
+						break
 					}
 				}
 
