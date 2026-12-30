@@ -104,6 +104,7 @@ type compiler struct {
 type state struct {
 	index       int
 	symbol      Sym
+	copyOf      *state // a state with the same core, or nil
 	sourceState int
 	core        []int
 	shifts      []int // slice of target state indices sorted by state.symbol
@@ -311,7 +312,7 @@ func (c *compiler) computeStates() {
 			c.states = append(c.states, last)
 			c.addShift(c.states[i], last)
 		}
-
+		c.detach(last, i)
 		finalStates[i] = last.index
 	}
 	for i, inp := range c.grammar.Inputs {
@@ -327,6 +328,40 @@ func (c *compiler) computeStates() {
 	}
 	c.out.FinalStates = finalStates
 	c.out.NumStates = len(c.states)
+}
+
+// detach makes sure that "to" is reachable only from the state "from". All other states get a copy.
+func (c *compiler) detach(to *state, from int) {
+	source := slices.IndexFunc(c.states, func(s *state) bool {
+		return s.index != from && slices.Contains(s.shifts, to.index)
+	})
+	if source == -1 {
+		return
+	}
+	clone := c.cloneState(to)
+	clone.sourceState = source
+	to.sourceState = from
+	for _, state := range c.states {
+		if i := slices.Index(state.shifts, to.index); i >= 0 && state.index != from {
+			state.shifts[i] = clone.index
+		}
+	}
+}
+
+func (c *compiler) cloneState(s *state) *state {
+	ret := *s
+	if s.copyOf == nil {
+		ret.copyOf = s
+	}
+	ret.index = len(c.states)
+	ret.shifts = slices.Clone(s.shifts)
+	c.states = append(c.states, &ret)
+	for i, m := range c.out.Markers {
+		if slices.Contains(m.States, s.index) {
+			c.out.Markers[i].States = append(m.States, ret.index)
+		}
+	}
+	return &ret
 }
 
 func (c *compiler) checkLR0() {
@@ -747,14 +782,6 @@ func (c *compiler) populateTables(debugConflicts bool) {
 			if !conflict.Resolved || debugConflicts {
 				c.conflicts = append(c.conflicts, conflict)
 			}
-			if conflict.Resolved {
-				continue
-			}
-			if conflict.CanShift {
-				c.sr += len(conflict.Next)
-			} else {
-				c.rr += len(conflict.Next)
-			}
 		}
 
 		for i, val := range next {
@@ -884,7 +911,6 @@ func (c *compiler) resolveWithLookahead() {
 		if resolved {
 			conflict.Resolved = true
 			conflict.ResolvedByLA = maxLA
-			c.rr -= len(conflict.Next)
 		} else {
 			remaining = append(remaining, conflict)
 		}
@@ -959,7 +985,54 @@ func (c *compiler) reduceRuleInfo(state *state, rule int, next, seen container.B
 	return ret
 }
 
+// countConflicts computes the number of conflicts. Copies of a state can have the same conflict, or a
+// part of it. It is counted and reported once, for the copy where it involves the most rules.
+func (c *compiler) countConflicts() {
+	type key struct {
+		state *state
+		term  Sym
+		kind  string
+	}
+	keyOf := func(conflict *Conflict, term Sym) key {
+		state := c.states[conflict.State]
+		if state.copyOf != nil {
+			state = state.copyOf
+		}
+		return key{state, term, conflict.Kind}
+	}
+	index := make(map[key][]*Conflict)
+	for _, conflict := range c.conflicts {
+		for _, term := range conflict.Next {
+			key := keyOf(conflict, term)
+			index[key] = append(index[key], conflict)
+		}
+	}
+
+	covers := func(a, b *Conflict) bool {
+		return !slices.ContainsFunc(b.Rules, func(rule int) bool { return !slices.Contains(a.Rules, rule) })
+	}
+	for _, conflict := range c.conflicts {
+		conflict.Next = slices.DeleteFunc(conflict.Next, func(term Sym) bool {
+			return slices.ContainsFunc(index[keyOf(conflict, term)], func(oth *Conflict) bool {
+				return covers(oth, conflict) && (oth.State < conflict.State || !covers(conflict, oth))
+			})
+		})
+		switch {
+		case conflict.Resolved:
+			// not a problem
+		case conflict.CanShift:
+			c.sr += len(conflict.Next)
+		default:
+			c.rr += len(conflict.Next)
+		}
+	}
+	c.conflicts = slices.DeleteFunc(c.conflicts, func(conflict *Conflict) bool {
+		return len(conflict.Next) == 0
+	})
+}
+
 func (c *compiler) reportConflicts(verbose bool, includeResolved bool) {
+	c.countConflicts()
 	c.out.SR = c.sr
 	c.out.RR = c.rr
 	verbose = verbose || includeResolved // includeResolved implies verbose because we don't have a flag for verbose.

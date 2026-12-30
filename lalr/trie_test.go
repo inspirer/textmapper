@@ -159,6 +159,7 @@ func TestLAAutomaton(t *testing.T) {
 
 	c.populateTables(false /*debugConflicts*/)
 	c.resolveWithLookahead()
+	c.countConflicts()
 
 	t.Logf("After resolve: pending=%d, sr=%d, rr=%d, UsedLADepth=%d", len(c.conflicts), c.sr, c.rr, c.out.UsedLADepth)
 

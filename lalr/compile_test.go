@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,6 +80,90 @@ var stateTests = []struct {
 		`3 (from 2, M): S: S M _ b; b -> 4;`,
 		`4 (from 3, b): S: S M b _;`,
 		`5 (from 2, EOI):`,
+	}},
+	// Only the first S is followed by EOI. The S after b needs a c.
+	{`S -> a; S -> bT; S -> Td; T -> Sc`, []string{
+		`0: a -> 1; b -> 2; S -> 3; T -> 4;`,
+		`1 (from 0, a): S: a _;`,
+		`2 (from 0, b): S: b _ T; a -> 1; b -> 2; S -> 8; T -> 5;`,
+		`3 (from 0, S): T: S _ c; EOI -> 9; c -> 6;`,
+		`4 (from 0, T): S: T _ d; d -> 7;`,
+		`5 (from 2, T, LA): S: b T _; S: T _ d; d -> 7; reduce S [EOI,c]; resolved: d->shift EOI->{S: b T} c->{S: b T};`,
+		`6 (from 3, c): T: S c _;`,
+		`7 (from 4, d): S: T d _;`,
+		`8 (from 2, S): T: S _ c; c -> 6;`,
+		`9 (from 3, EOI):`,
+	}},
+	// States 3 and 8 have the same conflict, it is reported once.
+	{`S -> a; S -> bT; S -> Tc; T -> S; T -> Sc`, []string{
+		`0: a -> 1; b -> 2; S -> 3; T -> 4;`,
+		`1 (from 0, a): S: a _;`,
+		`2 (from 0, b): S: b _ T; a -> 1; b -> 2; S -> 8; T -> 5;`,
+		`3 (from 0, S, LA): T: S _; T: S _ c; EOI -> 9; c -> 6; reduce T [c]; resolved: EOI->shift c->shift;`,
+		`4 (from 0, T): S: T _ c; c -> 7;`,
+		`5 (from 2, T, LA): S: b T _; S: T _ c; c -> 7; reduce S [EOI,c]; resolved: c->shift EOI->{S: b T};`,
+		`6 (from 3, c): T: S c _;`,
+		`7 (from 4, c): S: T c _;`,
+		`8 (from 2, S, LA): T: S _; T: S _ c; c -> 6; reduce T [EOI,c]; resolved: c->shift EOI->{T: S};`,
+		`9 (from 3, EOI):`,
+
+		`input:3:0: input: S`,
+		`shift/reduce conflict (next: c)`,
+		`    T : S`,
+		`        followed by: S: T c _`,
+		``,
+		`input:1:0: input: b T`,
+		`shift/reduce conflict (next: c)`,
+		`    S : b T`,
+		`        followed by: S: T c _`,
+		`        followed by: T: S c _`,
+		``,
+		`input:0:0: conflicts: 2 shift/reduce and 0 reduce/reduce`,
+	}},
+	// The same rules cause two different conflicts in states 3 and 7, because S is not followed by
+	// EOI after b.
+	{`S -> a; S -> bT; S -> T; S -> U; T -> S; U -> S`, []string{
+		`0: a -> 1; b -> 2; S -> 3; T -> 4; U -> 5;`,
+		`1 (from 0, a): S: a _;`,
+		`2 (from 0, b): S: b _ T; a -> 1; b -> 2; S -> 7; T -> 6; U -> 5;`,
+		`3 (from 0, S, LA): T: S _; U: S _; EOI -> 8; reduce T [EOI]; reduce U [EOI]; resolved: EOI->shift;`,
+		`4 (from 0, T): S: T _;`,
+		`5 (from 0, U): S: U _;`,
+		`6 (from 2, T, LA): S: b T _; S: T _; reduce S [EOI]; reduce S [EOI]; resolved: EOI->{S: b T};`,
+		`7 (from 2, S, LA): T: S _; U: S _; reduce T [EOI]; reduce U [EOI]; resolved: EOI->{T: S};`,
+		`8 (from 3, EOI):`,
+
+		`input:4:0: input: S`,
+		`shift/reduce conflict (next: EOI)`,
+		`    T : S`,
+		`    U : S`,
+		``,
+		`input:5:0: input: S`,
+		`shift/reduce conflict (next: EOI)`,
+		`    T : S`,
+		`    U : S`,
+		``,
+		`input:2:0: input: b T`,
+		`reduce/reduce conflict (next: EOI)`,
+		`    S : T`,
+		`    S : b T`,
+		``,
+		`input:1:0: input: b T`,
+		`reduce/reduce conflict (next: EOI)`,
+		`    S : T`,
+		`    S : b T`,
+		``,
+		`input:5:0: input: b S`,
+		`reduce/reduce conflict (next: EOI)`,
+		`    U : S`,
+		`    T : S`,
+		``,
+		`input:4:0: input: b S`,
+		`reduce/reduce conflict (next: EOI)`,
+		`    U : S`,
+		`    T : S`,
+		``,
+		`input:0:0: conflicts: 1 shift/reduce and 2 reduce/reduce`,
 	}},
 	{`S -> A; S -> B; A -> ab; B -> ac`, []string{
 		`0: a -> 1; S -> 6; A -> 2; B -> 3;`,
@@ -508,6 +593,54 @@ func TestUsedMarkers(t *testing.T) {
 		}
 		if got := strings.Join(got, " "); got != tc.want {
 			t.Errorf("used markers in %v = %q, want: %q", tc.input, got, tc.want)
+		}
+	}
+}
+
+// TestCountConflicts checks that all different conflicts in the copies of one state are counted, no
+// matter in which order we find them.
+func TestCountConflicts(t *testing.T) {
+	tests := []struct {
+		copies [3]string // each state has a conflict: kind, rules, terminals
+		want   string
+	}{
+		{[3]string{"rr xy a", "rr yx a", "rr xy a"}, "0 1: rr xy a"},
+		{[3]string{"rr xy ab", "rr xyz a", "rr xy bc"}, "0 3: rr xy b, rr xy c, rr xyz a"},
+		{[3]string{"rr xy a", "rr yz a", "rr zu a"}, "0 3: rr uz a, rr xy a, rr yz a"},
+		{[3]string{"sr x ab", "sr xy a", "rr xy a"}, "2 1: rr xy a, sr x b, sr xy a"},
+	}
+	for _, tc := range tests {
+		for _, perm := range [][]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}} {
+			orig := &state{index: 0}
+			c := &compiler{states: []*state{orig, {index: 1, copyOf: orig}, {index: 2, copyOf: orig}}}
+			for state, i := range perm {
+				parts := strings.Fields(tc.copies[i])
+				conflict := &Conflict{State: state, Kind: parts[0], CanShift: parts[0] == "sr"}
+				for _, rule := range parts[1] {
+					conflict.Rules = append(conflict.Rules, int(rule))
+				}
+				for _, term := range parts[2] {
+					conflict.Next = append(conflict.Next, Sym(term))
+				}
+				c.conflicts = append(c.conflicts, conflict)
+			}
+			c.countConflicts()
+
+			var list []string
+			for _, conflict := range c.conflicts {
+				slices.Sort(conflict.Rules)
+				var rules strings.Builder
+				for _, rule := range conflict.Rules {
+					rules.WriteRune(rune(rule))
+				}
+				for _, term := range conflict.Next {
+					list = append(list, fmt.Sprintf("%v %v %c", conflict.Kind, rules.String(), term))
+				}
+			}
+			slices.Sort(list)
+			if got := fmt.Sprintf("%v %v: %v", c.sr, c.rr, strings.Join(list, ", ")); got != tc.want {
+				t.Errorf("countConflicts(%v, order=%v) = %v, want: %v", tc.copies, perm, got, tc.want)
+			}
 		}
 	}
 }

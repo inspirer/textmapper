@@ -103,6 +103,9 @@ func (c *compiler) exportDebugInfo() {
 		if s.sourceState >= 0 {
 			attrs = append(attrs, fmt.Sprintf("from %v on %v", s.sourceState, c.grammar.Symbols[s.symbol]))
 		}
+		if s.copyOf != nil {
+			attrs = append(attrs, fmt.Sprintf("copy of %v", s.copyOf.index))
+		}
 		if s.lr0 {
 			if len(s.reduce) == 1 {
 				attrs = append(attrs, "lr0 -> reduce")
