@@ -71,6 +71,15 @@ var stateTests = []struct {
 		`3 (from 2, a): S: S a _;`,
 		`4 (from 2, EOI):`,
 	}},
+	// The input is followed by EOI, so state 2 cannot reduce M without looking at the next token.
+	{`S -> a; S -> SMb; M ->`, []string{
+		`0: a -> 1; S -> 2;`,
+		`1 (from 0, a): S: a _;`,
+		`2 (from 0, S, LA): S: S _ M b; EOI -> 5; M -> 3; reduce M [b]; resolved: EOI->shift b->{M:};`,
+		`3 (from 2, M): S: S M _ b; b -> 4;`,
+		`4 (from 3, b): S: S M b _;`,
+		`5 (from 2, EOI):`,
+	}},
 	{`S -> A; S -> B; A -> ab; B -> ac`, []string{
 		`0: a -> 1; S -> 6; A -> 2; B -> 3;`,
 		`1 (from 0, a): A: a _ b; B: a _ c; b -> 4; c -> 5;`,

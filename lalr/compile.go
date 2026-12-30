@@ -374,7 +374,8 @@ func (c *compiler) checkLR0() {
 }
 
 func (c *compiler) addShift(from, to *state) {
-	if len(from.shifts) == 0 && len(from.reduce) > 0 {
+	if len(from.reduce) > 0 && (len(from.shifts) == 0 || int(to.symbol) < c.grammar.Terminals) {
+		// The next token decides between the new transition and the reduction.
 		from.lr0 = false
 	}
 	from.shifts = append(from.shifts, to.index)
