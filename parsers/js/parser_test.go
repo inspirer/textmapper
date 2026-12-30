@@ -1978,6 +1978,8 @@ var parseTests = []struct {
 		// Followed by '<', '>', '+', '-' or the start of an expression, these are comparisons.
 		`/*no expectations*/ x = a < b > c; x = a < b > +c; x = (a < b, c > d);`,
 		`/*no expectations*/ x = new A<T>(1); f<T>(1); a.b<T>(); a?.b<T>(); f()<T>();`,
+		"/*no expectations*/ x = new A<T>`a`; f<T>`a`; a.b<T>`a`; a?.b<T>`a`; f()<T>`a`;",
+		"/*no expectations*/ x = new A<T>`a${b}`; f<T>`a${b}`; a?.b<T>`a${b}`; f()<T>`a${b}`;",
 
 		// A line break after type arguments ends the expression (unless '<', '>', '+' or '-'
 		// follows).
@@ -2009,6 +2011,8 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TaggedTemplate, []string{
 		"x = «f<T>`a`»; x = «f<T>`a${b}c`»; x = «a.f()<T>`b`»;",
+		// The template belongs to the operand of new.
+		"x = new «A<T>`a`»; x = new «A<T>`a${b}c`»(1);",
 	}},
 	{js.Typescript, js.TsConst, []string{
 		// const type parameters infer literal types.
@@ -2151,18 +2155,23 @@ var parseTests = []struct {
 	{js.Typescript, js.TsKeyOfType, []string{
 		`type K3 = «keyof { [x: string]: Person }»;  // string`,
 		`function getProperty<T, K extends «keyof T»>(obj: T, key: K) {}`,
+		// A type operator wins over a type predicate.
+		`let x: «keyof is»;`,
 	}},
 	{js.Typescript, js.TsUniqueType, []string{
 		`let Bar: «unique symbol» = Symbol();`,
+		`let x: «unique is»;`,
 	}},
 	{js.Typescript, js.TsReadonlyType, []string{
 		`function foo(arr: «readonly string[]») {}`,
 		`function foo(pair: «readonly [string, string]») {}`,
+		`let x: «readonly is[]»;`,
 	}},
 	{js.Typescript, js.TsTypeVar, []string{
 		// infer can constrain its variable, unless that makes a conditional type ambiguous.
 		`type X<T> = T extends [«infer U extends string»] ? U : never;`,
 		`type X<T> = T extends «infer U extends string» ? 1 : 2;`,
+		`type X<T> = T extends «infer is» ? 1 : 2;`,
 		`type ReturnType<T> = T extends (...args: any[]) => «infer R» ? R : any;`,
 		`type Unpacked<T> =
        T extends («infer U»)[] ? U :
@@ -2282,7 +2291,7 @@ var parseTests = []struct {
 	{js.Typescript, js.TsInterface, []string{
 		`«interface A {}»`,
 		// A declaration wins in "interface as {}".
-		`«interface as {}» export default «interface as {}»`,
+		`«interface as {}» export default «interface as {}» export default «interface satisfies {}»`,
 		`«interface A<Q> extends B { a : int, b : string }»`,
 	}},
 	{js.Typescript, js.TsInterfaceExtends, []string{
@@ -2318,7 +2327,7 @@ var parseTests = []struct {
 	}},
 	{js.Typescript, js.TsNamespace, []string{
 		`«namespace A {}»`,
-		`«namespace as {}» «module satisfies {}»`,
+		`«namespace as {}» «namespace satisfies {}» «module as {}» «module satisfies {}»`,
 		`«namespace foo.bar { function a () {} }»`,
 		`«namespace a.default {}» «namespace b.class.c {}»`,
 		`export «module StaticServices {}»`,

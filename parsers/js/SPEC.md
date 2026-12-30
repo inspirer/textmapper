@@ -102,9 +102,9 @@ in the grammar) generate sets of parser states that the stream recognizes.
 
 **The parser** is LALR(1). Where one token of lookahead is not enough, a syntactic lookahead
 `(?= X)` parses ahead with the grammar of `X` on a copy of the token stream (section 6).
-Shift-reduce conflicts are resolved by precedence, and `%prec resolveShift` makes a shift win
-(section 7). The parser reports nodes to a listener in post-order; `package ast` builds a tree
-from them.
+Shift-reduce conflicts are resolved by operator precedence for binary expressions and by
+per-rule `%shift` directives elsewhere (section 7). The parser reports nodes to a listener in
+post-order; `package ast` builds a tree from them.
 
 ## 3. Lexical grammar
 
@@ -275,15 +275,17 @@ first `<` (tsc: `reScanLessThanToken`).
 
 ## 7. Shift-reduce decisions
 
-`%prec resolveShift` gives a rule the lowest precedence, so the shift of any token with a
-precedence wins:
+Operator precedence covers binary expressions only. Every other shift-reduce decision is named
+directly on the reducing rule with `%shift`:
 
 | rule | conflict | example |
 |---|---|---|
+| `IdentifierName: 'typeof' / 'readonly' / 'keyof' / 'unique' / 'infer'` | before `is` in a type, the type operator wins over a type predicate | `typeof is`, `keyof is`, `readonly is` |
 | `IdentifierReference: 'interface' / 'type' / 'module' / 'namespace'` | before `as` or `satisfies` at the start of a statement, a declaration wins (tsc `scanStartOfDeclaration`) | `type as = A`, `interface as {}`, `export default interface as {}` |
-| `'new' MemberExpression TypeArguments`, and the type arguments of instantiation expressions | before `(` or a template, type arguments belong to the call; `[` on the next line continues the operand of `new` | `new A<T>(1)`, `f<T>()`, `a?.b<T>()`, `new A<T>⏎[0](1)` |
+| `'new' MemberExpression TypeArguments`, and the type arguments of instantiation expressions | before `(` or a template, type arguments belong to the call; `[` on the next line continues the operand of `new` or a member expression | `new A<T>(1)`, `f<T>()`, `a?.b<T>()`, `new A<T>⏎[0](1)` |
+| `IfStatement` without `else` | `else` attaches to the inner `if` | `if (a) if (b) c; else d;` |
 | typed alternatives of `StartOfArrowFunction` and `StartOfAsyncArrowFunction` | `checkColon` continues the lookahead | section 6 |
-| `Type: UnionOrIntersectionOrPrimaryType` | `extends` continues a conditional type | `A extends B ? C : D` |
+| `Type: UnionOrIntersectionOrPrimaryType` | `\|` continues a union (also after `as` and in `infer` constraints), and `extends` continues a conditional type | `x as A \| B`, `A extends B ? C : D` |
 | `UnionOrIntersectionOrPrimaryType: IntersectionOrPrimaryType` | `&` continues an intersection, also after `as` and in `infer` constraints | `x as A & B`, `infer U extends A & B` |
 | `infer X` without a constraint | `extends` constrains `X` | `T extends [infer U extends string] ? U : never` |
 | type references, type queries, import types | `<` starts type arguments (on the same line) | `A<T>`, `typeof f<T>`, `import("a")<T>` |

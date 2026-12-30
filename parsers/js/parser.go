@@ -121,7 +121,7 @@ func reduceAll(stack []stackEntry, state int16, symbol int32, endState int16) (i
 // gotoState, it must not be called for terminals, which keeps it small enough
 // for the compiler to inline it into the parsing loops.
 func gotoNT(state int16, symbol int32) int16 {
-	const numTokens = 162
+	const numTokens = 161
 	pos := tmGoto[symbol-numTokens] + int32(state)
 	if pos >= 0 && pos < tmTableLen && tmCheck[pos] == int16(state) {
 		return int16(tmTable[pos])
@@ -130,7 +130,7 @@ func gotoNT(state int16, symbol int32) int16 {
 }
 
 func gotoState(state int16, symbol int32) int16 {
-	const numTokens = 162
+	const numTokens = 161
 	if symbol >= numTokens {
 		return gotoNT(state, symbol)
 	}
@@ -157,97 +157,97 @@ func lookaheadRule(ctx context.Context, stream *TokenStream, next symbol, rule i
 	case 6861:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 7, 12000, s); ok {
-			sym = 875 /* lookahead_StartOfArrowFunction */
+			sym = 874 /* lookahead_StartOfArrowFunction */
 		} else {
-			sym = 224 /* lookahead_notStartOfArrowFunction */
+			sym = 223 /* lookahead_notStartOfArrowFunction */
 		}
 		return
 	case 6862:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 10, 12003, s); ok {
-			sym = 1018 /* lookahead_StartOfTypeImport */
+			sym = 1017 /* lookahead_StartOfTypeImport */
 		} else {
-			sym = 1019 /* lookahead_notStartOfTypeImport */
+			sym = 1018 /* lookahead_notStartOfTypeImport */
 		}
 		return
 	case 6863:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 5, 11998, s); ok {
-			sym = 883 /* lookahead_StartOfAsyncArrowFunction */
+			sym = 882 /* lookahead_StartOfAsyncArrowFunction */
 		} else {
-			sym = 196 /* lookahead_notStartOfAsyncArrowFunction */
+			sym = 195 /* lookahead_notStartOfAsyncArrowFunction */
 		}
 		return
 	case 6864:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 6, 11999, s); ok {
-			sym = 663 /* lookahead_StartOfUsingBinding */
+			sym = 662 /* lookahead_StartOfUsingBinding */
 		} else {
-			sym = 197 /* lookahead_notStartOfUsingBinding */
+			sym = 196 /* lookahead_notStartOfUsingBinding */
 		}
 		return
 	case 6865:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 8, 12001, s); ok {
-			sym = 317 /* lookahead_StartOfParametrizedCall */
+			sym = 316 /* lookahead_StartOfParametrizedCall */
 		} else {
-			sym = 350 /* lookahead_notStartOfParametrizedCall */
+			sym = 349 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
 	case 6866:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 12, 12005, s); ok {
-			sym = 1107 /* lookahead_StartOfIs */
+			sym = 1106 /* lookahead_StartOfIs */
 		} else {
-			sym = 1110 /* lookahead_notStartOfIs */
+			sym = 1109 /* lookahead_notStartOfIs */
 		}
 		return
 	case 6867:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 15, 12008, s); ok {
-			sym = 1158 /* lookahead_StartOfMappedType */
+			sym = 1157 /* lookahead_StartOfMappedType */
 		} else {
-			sym = 1148 /* lookahead_notStartOfMappedType */
+			sym = 1147 /* lookahead_notStartOfMappedType */
 		}
 		return
 	case 6868:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 14, 12007, s); ok {
-			sym = 1191 /* lookahead_StartOfFunctionType */
+			sym = 1190 /* lookahead_StartOfFunctionType */
 		} else {
-			sym = 1138 /* lookahead_notStartOfFunctionType */
+			sym = 1137 /* lookahead_notStartOfFunctionType */
 		}
 		return
 	case 6869:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 16, 12009, s); ok {
-			sym = 1162 /* lookahead_StartOfTupleElementName */
+			sym = 1161 /* lookahead_StartOfTupleElementName */
 		} else {
-			sym = 1163 /* lookahead_notStartOfTupleElementName */
+			sym = 1162 /* lookahead_notStartOfTupleElementName */
 		}
 		return
 	case 6870:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 11, 12004, s); ok {
-			sym = 1035 /* lookahead_StartOfTypeOnlySpec */
+			sym = 1034 /* lookahead_StartOfTypeOnlySpec */
 		} else {
-			sym = 1036 /* lookahead_notStartOfTypeOnlySpec */
+			sym = 1035 /* lookahead_notStartOfTypeOnlySpec */
 		}
 		return
 	case 6871:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 13, 12006, s); ok {
-			sym = 1131 /* lookahead_StartOfInferConditional */
+			sym = 1130 /* lookahead_StartOfInferConditional */
 		} else {
-			sym = 1132 /* lookahead_notStartOfInferConditional */
+			sym = 1131 /* lookahead_notStartOfInferConditional */
 		}
 		return
 	case 6872:
 		var ok bool
 		if ok, err = lookahead(ctx, stream, next, 9, 12002, s); ok {
-			sym = 964 /* lookahead_StartOfExtendsTypeRef */
+			sym = 963 /* lookahead_StartOfExtendsTypeRef */
 		} else {
-			sym = 965 /* lookahead_notStartOfExtendsTypeRef */
+			sym = 964 /* lookahead_notStartOfExtendsTypeRef */
 		}
 		return
 	}
@@ -1132,17 +1132,17 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.listener(ReferenceIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 	case 6116: // TypeOperator : 'infer' IdentifierName lookahead_StartOfInferConditional
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 6117: // TypeOperator : 'infer' IdentifierName lookahead_notStartOfInferConditional %prec resolveShift
+	case 6117: // TypeOperator : 'infer' IdentifierName lookahead_notStartOfInferConditional %shift 'extends'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 6118: // TypeOperator : 'infer' IdentifierName lookahead_notStartOfInferConditional InferConstraint
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
 	case 6123: // TypeOperator_NoQuest : 'infer' IdentifierName lookahead_StartOfInferConditional
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
-	case 6124: // TypeOperator_NoQuest : 'infer' IdentifierName lookahead_notStartOfInferConditional %prec resolveShift
+	case 6124: // TypeOperator_NoQuest : 'infer' IdentifierName lookahead_notStartOfInferConditional %shift 'extends'
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
 	case 6125: // TypeOperator_NoQuest : 'infer' IdentifierName lookahead_notStartOfInferConditional InferConstraint
 		p.listener(NameIdent, stack[len(stack)-3].sym.offset, stack[len(stack)-3].sym.endoffset)
-	case 6130: // TypeOperator_NoQuest_NoConditional : 'infer' IdentifierName %prec resolveShift
+	case 6130: // TypeOperator_NoQuest_NoConditional : 'infer' IdentifierName %shift 'extends'
 		p.listener(NameIdent, stack[len(stack)-1].sym.offset, stack[len(stack)-1].sym.endoffset)
 	case 6131: // TypeOperator_NoQuest_NoConditional : 'infer' IdentifierName InferConstraint
 		p.listener(NameIdent, stack[len(stack)-2].sym.offset, stack[len(stack)-2].sym.endoffset)
@@ -1411,97 +1411,97 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 	case 6861:
 		var ok bool
 		if ok, err = AtStartOfArrowFunction(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 875 /* lookahead_StartOfArrowFunction */
+			lhs.sym.symbol = 874 /* lookahead_StartOfArrowFunction */
 		} else {
-			lhs.sym.symbol = 224 /* lookahead_notStartOfArrowFunction */
+			lhs.sym.symbol = 223 /* lookahead_notStartOfArrowFunction */
 		}
 		return
 	case 6862:
 		var ok bool
 		if ok, err = AtStartOfTypeImport(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1018 /* lookahead_StartOfTypeImport */
+			lhs.sym.symbol = 1017 /* lookahead_StartOfTypeImport */
 		} else {
-			lhs.sym.symbol = 1019 /* lookahead_notStartOfTypeImport */
+			lhs.sym.symbol = 1018 /* lookahead_notStartOfTypeImport */
 		}
 		return
 	case 6863:
 		var ok bool
 		if ok, err = AtStartOfAsyncArrowFunction(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 883 /* lookahead_StartOfAsyncArrowFunction */
+			lhs.sym.symbol = 882 /* lookahead_StartOfAsyncArrowFunction */
 		} else {
-			lhs.sym.symbol = 196 /* lookahead_notStartOfAsyncArrowFunction */
+			lhs.sym.symbol = 195 /* lookahead_notStartOfAsyncArrowFunction */
 		}
 		return
 	case 6864:
 		var ok bool
 		if ok, err = AtStartOfUsingBinding(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 663 /* lookahead_StartOfUsingBinding */
+			lhs.sym.symbol = 662 /* lookahead_StartOfUsingBinding */
 		} else {
-			lhs.sym.symbol = 197 /* lookahead_notStartOfUsingBinding */
+			lhs.sym.symbol = 196 /* lookahead_notStartOfUsingBinding */
 		}
 		return
 	case 6865:
 		var ok bool
 		if ok, err = AtStartOfParametrizedCall(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 317 /* lookahead_StartOfParametrizedCall */
+			lhs.sym.symbol = 316 /* lookahead_StartOfParametrizedCall */
 		} else {
-			lhs.sym.symbol = 350 /* lookahead_notStartOfParametrizedCall */
+			lhs.sym.symbol = 349 /* lookahead_notStartOfParametrizedCall */
 		}
 		return
 	case 6866:
 		var ok bool
 		if ok, err = AtStartOfIs(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1107 /* lookahead_StartOfIs */
+			lhs.sym.symbol = 1106 /* lookahead_StartOfIs */
 		} else {
-			lhs.sym.symbol = 1110 /* lookahead_notStartOfIs */
+			lhs.sym.symbol = 1109 /* lookahead_notStartOfIs */
 		}
 		return
 	case 6867:
 		var ok bool
 		if ok, err = AtStartOfMappedType(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1158 /* lookahead_StartOfMappedType */
+			lhs.sym.symbol = 1157 /* lookahead_StartOfMappedType */
 		} else {
-			lhs.sym.symbol = 1148 /* lookahead_notStartOfMappedType */
+			lhs.sym.symbol = 1147 /* lookahead_notStartOfMappedType */
 		}
 		return
 	case 6868:
 		var ok bool
 		if ok, err = AtStartOfFunctionType(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1191 /* lookahead_StartOfFunctionType */
+			lhs.sym.symbol = 1190 /* lookahead_StartOfFunctionType */
 		} else {
-			lhs.sym.symbol = 1138 /* lookahead_notStartOfFunctionType */
+			lhs.sym.symbol = 1137 /* lookahead_notStartOfFunctionType */
 		}
 		return
 	case 6869:
 		var ok bool
 		if ok, err = AtStartOfTupleElementName(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1162 /* lookahead_StartOfTupleElementName */
+			lhs.sym.symbol = 1161 /* lookahead_StartOfTupleElementName */
 		} else {
-			lhs.sym.symbol = 1163 /* lookahead_notStartOfTupleElementName */
+			lhs.sym.symbol = 1162 /* lookahead_notStartOfTupleElementName */
 		}
 		return
 	case 6870:
 		var ok bool
 		if ok, err = AtStartOfTypeOnlySpec(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1035 /* lookahead_StartOfTypeOnlySpec */
+			lhs.sym.symbol = 1034 /* lookahead_StartOfTypeOnlySpec */
 		} else {
-			lhs.sym.symbol = 1036 /* lookahead_notStartOfTypeOnlySpec */
+			lhs.sym.symbol = 1035 /* lookahead_notStartOfTypeOnlySpec */
 		}
 		return
 	case 6871:
 		var ok bool
 		if ok, err = AtStartOfInferConditional(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 1131 /* lookahead_StartOfInferConditional */
+			lhs.sym.symbol = 1130 /* lookahead_StartOfInferConditional */
 		} else {
-			lhs.sym.symbol = 1132 /* lookahead_notStartOfInferConditional */
+			lhs.sym.symbol = 1131 /* lookahead_notStartOfInferConditional */
 		}
 		return
 	case 6872:
 		var ok bool
 		if ok, err = AtStartOfExtendsTypeRef(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 964 /* lookahead_StartOfExtendsTypeRef */
+			lhs.sym.symbol = 963 /* lookahead_StartOfExtendsTypeRef */
 		} else {
-			lhs.sym.symbol = 965 /* lookahead_notStartOfExtendsTypeRef */
+			lhs.sym.symbol = 964 /* lookahead_notStartOfExtendsTypeRef */
 		}
 		return
 	}

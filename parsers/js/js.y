@@ -19,9 +19,6 @@
 %start StartOfMappedType // no-eoi
 %start StartOfTupleElementName // no-eoi
 
-%left RESOLVESHIFT
-%left CHECKCOLON
-%nonassoc LPAREN LBRACK NOSUBSTITUTIONTEMPLATE TEMPLATEHEAD
 %left OROR QUESTQUEST
 %left ANDAND
 %left OR
@@ -33,10 +30,6 @@
 %left MINUS PLUS
 %left MULT DIV REM
 %right MULTMULT
-%right ELSE
-%left KEYOF TYPEOF UNIQUE READONLY INFER
-%nonassoc IS
-%nonassoc EXTENDS
 %token INVALID_TOKEN
 %token ERROR
 %token WHITESPACE
@@ -55,7 +48,9 @@
 %token DEFAULT
 %token DELETE
 %token DO
+%token ELSE
 %token EXPORT
+%token EXTENDS
 %token FINALLY
 %token FOR
 %token FUNCTION
@@ -68,6 +63,7 @@
 %token THIS
 %token THROW
 %token TRY
+%token TYPEOF
 %token VAR
 %token VOID
 %token WHILE
@@ -107,6 +103,7 @@
 %token CONSTRUCTOR
 %token DECLARE
 %token GLOBAL
+%token IS
 %token MODULE
 %token NAMESPACE
 %token OVERRIDE
@@ -116,9 +113,15 @@
 %token USING
 %token DEFER
 %token SOURCE
+%token READONLY
+%token KEYOF
+%token UNIQUE
+%token INFER
 %token LBRACE
 %token RBRACE
+%token LPAREN
 %token RPAREN
+%token LBRACK
 %token RBRACK
 %token DOT
 %token DOTDOTDOT
@@ -151,12 +154,15 @@
 %token ANDANDASSIGN
 %token NUMERICLITERAL
 %token STRINGLITERAL
+%token NOSUBSTITUTIONTEMPLATE
+%token TEMPLATEHEAD
 %token TEMPLATEMIDDLE
 %token TEMPLATETAIL
 %token REGULAREXPRESSIONLITERAL
 %token JSXSTRINGLITERAL
 %token JSXIDENTIFIER
 %token JSXTEXT
+%token CHECKCOLON
 
 %%
 
@@ -183,7 +189,6 @@ IdentifierName :
 | BREAK
 | DO
 | IN
-| TYPEOF
 | CASE
 | ELSE
 | INSTANCEOF
@@ -215,6 +220,7 @@ IdentifierName :
 | NULL
 | TRUE
 | FALSE
+| TYPEOF /* %shift IS */
 | YIELD
 | AWAIT
 | AS
@@ -253,10 +259,10 @@ IdentifierName :
 | REQUIRE
 | TYPE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -271,7 +277,6 @@ IdentifierName_WithoutAs :
 | BREAK
 | DO
 | IN
-| TYPEOF
 | CASE
 | ELSE
 | INSTANCEOF
@@ -303,6 +308,7 @@ IdentifierName_WithoutAs :
 | NULL
 | TRUE
 | FALSE
+| TYPEOF /* %shift IS */
 | YIELD
 | AWAIT
 | FROM
@@ -340,10 +346,10 @@ IdentifierName_WithoutAs :
 | REQUIRE
 | TYPE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -357,7 +363,6 @@ IdentifierName_WithoutAsserts :
 | BREAK
 | DO
 | IN
-| TYPEOF
 | CASE
 | ELSE
 | INSTANCEOF
@@ -389,6 +394,7 @@ IdentifierName_WithoutAsserts :
 | NULL
 | TRUE
 | FALSE
+| TYPEOF /* %shift IS */
 | YIELD
 | AWAIT
 | AS
@@ -427,10 +433,10 @@ IdentifierName_WithoutAsserts :
 | REQUIRE
 | TYPE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -445,7 +451,6 @@ IdentifierName_WithoutFrom :
 | BREAK
 | DO
 | IN
-| TYPEOF
 | CASE
 | ELSE
 | INSTANCEOF
@@ -477,6 +482,7 @@ IdentifierName_WithoutFrom :
 | NULL
 | TRUE
 | FALSE
+| TYPEOF /* %shift IS */
 | YIELD
 | AWAIT
 | AS
@@ -514,10 +520,10 @@ IdentifierName_WithoutFrom :
 | REQUIRE
 | TYPE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -531,7 +537,6 @@ IdentifierName_WithoutNew :
 | BREAK
 | DO
 | IN
-| TYPEOF
 | CASE
 | ELSE
 | INSTANCEOF
@@ -563,6 +568,7 @@ IdentifierName_WithoutNew :
 | NULL
 | TRUE
 | FALSE
+| TYPEOF /* %shift IS */
 | YIELD
 | AWAIT
 | AS
@@ -601,10 +607,10 @@ IdentifierName_WithoutNew :
 | REQUIRE
 | TYPE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -653,10 +659,10 @@ IdentifierName_WithoutNew_WithoutKeywords :
 | REQUIRE
 | TYPE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -703,10 +709,10 @@ IdentifierName_WithoutNew_WithoutKeywords_WithoutAs_WithoutSatisfies_WithoutOf :
 | REQUIRE
 | TYPE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | USING
 | DEFER
@@ -753,10 +759,10 @@ IdentifierName_WithoutNew_WithoutKeywords_WithoutType :
 | OVERRIDE
 | REQUIRE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -771,7 +777,6 @@ IdentifierName_WithoutType :
 | BREAK
 | DO
 | IN
-| TYPEOF
 | CASE
 | ELSE
 | INSTANCEOF
@@ -803,6 +808,7 @@ IdentifierName_WithoutType :
 | NULL
 | TRUE
 | FALSE
+| TYPEOF /* %shift IS */
 | YIELD
 | AWAIT
 | AS
@@ -840,10 +846,10 @@ IdentifierName_WithoutType :
 | OVERRIDE
 | REQUIRE
 | GLOBAL
-| READONLY
-| KEYOF
-| UNIQUE
-| INFER
+| READONLY /* %shift IS */
+| KEYOF /* %shift IS */
+| UNIQUE /* %shift IS */
+| INFER /* %shift IS */
 | ACCESSOR
 | SATISFIES
 | USING
@@ -901,7 +907,7 @@ IdentifierReference :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -920,11 +926,11 @@ IdentifierReference :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -953,7 +959,7 @@ IdentifierReference_Await :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -972,11 +978,11 @@ IdentifierReference_Await :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1003,7 +1009,7 @@ IdentifierReference_Await_NoAsync_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1022,11 +1028,11 @@ IdentifierReference_Await_NoAsync_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1054,7 +1060,7 @@ IdentifierReference_Await_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1073,11 +1079,11 @@ IdentifierReference_Await_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1105,7 +1111,7 @@ IdentifierReference_NoAsync_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1124,11 +1130,11 @@ IdentifierReference_NoAsync_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1157,7 +1163,7 @@ IdentifierReference_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1176,11 +1182,11 @@ IdentifierReference_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1210,7 +1216,7 @@ IdentifierReference_WithoutPredefinedTypes :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1219,11 +1225,11 @@ IdentifierReference_WithoutPredefinedTypes :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | USING lookahead_notStartOfUsingBinding
@@ -1248,7 +1254,7 @@ IdentifierReference_Yield :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1267,11 +1273,11 @@ IdentifierReference_Yield :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1299,7 +1305,7 @@ IdentifierReference_Yield_Await :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1318,11 +1324,11 @@ IdentifierReference_Yield_Await :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1348,7 +1354,7 @@ IdentifierReference_Yield_Await_NoAsync_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1367,11 +1373,11 @@ IdentifierReference_Yield_Await_NoAsync_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1398,7 +1404,7 @@ IdentifierReference_Yield_Await_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1417,11 +1423,11 @@ IdentifierReference_Yield_Await_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1448,7 +1454,7 @@ IdentifierReference_Yield_NoAsync_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1467,11 +1473,11 @@ IdentifierReference_Yield_NoAsync_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -1499,7 +1505,7 @@ IdentifierReference_Yield_NoLet :
 | TARGET
 | OUT
 | IMPLEMENTS
-| INTERFACE %prec RESOLVESHIFT
+| INTERFACE /* %shift set(AS | SATISFIES) */
 | PRIVATE
 | PROTECTED
 | PUBLIC
@@ -1518,11 +1524,11 @@ IdentifierReference_Yield_NoLet :
 | CONSTRUCTOR
 | DECLARE
 | IS
-| MODULE %prec RESOLVESHIFT
-| NAMESPACE %prec RESOLVESHIFT
+| MODULE /* %shift set(AS | SATISFIES) */
+| NAMESPACE /* %shift set(AS | SATISFIES) */
 | OVERRIDE
 | REQUIRE
-| TYPE %prec RESOLVESHIFT
+| TYPE /* %shift set(AS | SATISFIES) */
 | GLOBAL
 | ACCESSOR
 | KEYOF
@@ -2548,7 +2554,7 @@ MemberExpression :
 | SuperProperty
 | MetaProperty
 | NEW MemberExpression Arguments
-| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Await :
@@ -2563,7 +2569,7 @@ MemberExpression_Await :
 | SuperProperty_Await
 | MetaProperty
 | NEW MemberExpression_Await Arguments_Await
-| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Await_NoAsync_NoLet :
@@ -2578,7 +2584,7 @@ MemberExpression_Await_NoAsync_NoLet :
 | SuperProperty_Await
 | MetaProperty
 | NEW MemberExpression_Await Arguments_Await
-| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Await_NoFuncClass :
@@ -2593,7 +2599,7 @@ MemberExpression_Await_NoFuncClass :
 | SuperProperty_Await
 | MetaProperty
 | NEW MemberExpression_Await Arguments_Await
-| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Await_NoLet :
@@ -2608,7 +2614,7 @@ MemberExpression_Await_NoLet :
 | SuperProperty_Await
 | MetaProperty
 | NEW MemberExpression_Await Arguments_Await
-| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass :
@@ -2623,7 +2629,7 @@ MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass :
 | SuperProperty_Await
 | MetaProperty
 | NEW MemberExpression_Await Arguments_Await
-| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Await_NoObjLiteral :
@@ -2638,7 +2644,7 @@ MemberExpression_Await_NoObjLiteral :
 | SuperProperty_Await
 | MetaProperty
 | NEW MemberExpression_Await Arguments_Await
-| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Await_StartWithLet :
@@ -2672,7 +2678,7 @@ MemberExpression_NoAsync_NoLet :
 | SuperProperty
 | MetaProperty
 | NEW MemberExpression Arguments
-| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_NoFuncClass :
@@ -2687,7 +2693,7 @@ MemberExpression_NoFuncClass :
 | SuperProperty
 | MetaProperty
 | NEW MemberExpression Arguments
-| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_NoLet :
@@ -2702,7 +2708,7 @@ MemberExpression_NoLet :
 | SuperProperty
 | MetaProperty
 | NEW MemberExpression Arguments
-| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_NoLet_NoObjLiteral_NoFuncClass :
@@ -2717,7 +2723,7 @@ MemberExpression_NoLet_NoObjLiteral_NoFuncClass :
 | SuperProperty
 | MetaProperty
 | NEW MemberExpression Arguments
-| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_NoObjLiteral :
@@ -2732,7 +2738,7 @@ MemberExpression_NoObjLiteral :
 | SuperProperty
 | MetaProperty
 | NEW MemberExpression Arguments
-| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_StartWithLet :
@@ -2766,7 +2772,7 @@ MemberExpression_Yield :
 | SuperProperty_Yield
 | MetaProperty
 | NEW MemberExpression_Yield Arguments_Yield
-| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_Await :
@@ -2781,7 +2787,7 @@ MemberExpression_Yield_Await :
 | SuperProperty_Yield_Await
 | MetaProperty
 | NEW MemberExpression_Yield_Await Arguments_Yield_Await
-| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_Await_NoAsync_NoLet :
@@ -2796,7 +2802,7 @@ MemberExpression_Yield_Await_NoAsync_NoLet :
 | SuperProperty_Yield_Await
 | MetaProperty
 | NEW MemberExpression_Yield_Await Arguments_Yield_Await
-| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_Await_NoLet :
@@ -2811,7 +2817,7 @@ MemberExpression_Yield_Await_NoLet :
 | SuperProperty_Yield_Await
 | MetaProperty
 | NEW MemberExpression_Yield_Await Arguments_Yield_Await
-| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
@@ -2826,7 +2832,7 @@ MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
 | SuperProperty_Yield_Await
 | MetaProperty
 | NEW MemberExpression_Yield_Await Arguments_Yield_Await
-| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_Await_StartWithLet :
@@ -2860,7 +2866,7 @@ MemberExpression_Yield_NoAsync_NoLet :
 | SuperProperty_Yield
 | MetaProperty
 | NEW MemberExpression_Yield Arguments_Yield
-| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_NoLet :
@@ -2875,7 +2881,7 @@ MemberExpression_Yield_NoLet :
 | SuperProperty_Yield
 | MetaProperty
 | NEW MemberExpression_Yield Arguments_Yield
-| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass :
@@ -2890,7 +2896,7 @@ MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass :
 | SuperProperty_Yield
 | MetaProperty
 | NEW MemberExpression_Yield Arguments_Yield
-| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| NEW MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 ;
 
 MemberExpression_Yield_StartWithLet :
@@ -3077,11 +3083,11 @@ lookahead_notStartOfParametrizedCall :
 
 CallExpression :
   MemberExpression Arguments
-| MemberExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall
 | IMPORT ImportArguments
 | CallExpression Arguments
-| CallExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression LBRACK Expression_In RBRACK
 | CallExpression DOT IdentifierNameRef
 | CallExpression DOT ClassPrivateRef
@@ -3092,11 +3098,11 @@ CallExpression :
 
 CallExpression_Await :
   MemberExpression_Await Arguments_Await
-| MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Await
 | IMPORT ImportArguments_Await
 | CallExpression_Await Arguments_Await
-| CallExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Await LBRACK Expression_In_Await RBRACK
 | CallExpression_Await DOT IdentifierNameRef
 | CallExpression_Await DOT ClassPrivateRef
@@ -3107,11 +3113,11 @@ CallExpression_Await :
 
 CallExpression_Await_NoFuncClass :
   MemberExpression_Await_NoFuncClass Arguments_Await
-| MemberExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Await
 | IMPORT ImportArguments_Await
 | CallExpression_Await_NoFuncClass Arguments_Await
-| CallExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Await_NoFuncClass LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Await_NoFuncClass DOT ClassPrivateRef
@@ -3122,11 +3128,11 @@ CallExpression_Await_NoFuncClass :
 
 CallExpression_Await_NoLet :
   MemberExpression_Await_NoLet Arguments_Await
-| MemberExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Await
 | IMPORT ImportArguments_Await
 | CallExpression_Await_NoLet Arguments_Await
-| CallExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Await_NoLet LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoLet DOT IdentifierNameRef
 | CallExpression_Await_NoLet DOT ClassPrivateRef
@@ -3137,11 +3143,11 @@ CallExpression_Await_NoLet :
 
 CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass :
   MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass Arguments_Await
-| MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Await
 | IMPORT ImportArguments_Await
 | CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass Arguments_Await
-| CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
@@ -3152,11 +3158,11 @@ CallExpression_Await_NoLet_NoObjLiteral_NoFuncClass :
 
 CallExpression_Await_NoObjLiteral :
   MemberExpression_Await_NoObjLiteral Arguments_Await
-| MemberExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Await
 | IMPORT ImportArguments_Await
 | CallExpression_Await_NoObjLiteral Arguments_Await
-| CallExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Await_NoObjLiteral LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_NoObjLiteral DOT IdentifierNameRef
 | CallExpression_Await_NoObjLiteral DOT ClassPrivateRef
@@ -3167,9 +3173,9 @@ CallExpression_Await_NoObjLiteral :
 
 CallExpression_Await_StartWithLet :
   MemberExpression_Await_StartWithLet Arguments_Await
-| MemberExpression_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Await_StartWithLet Arguments_Await
-| CallExpression_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Await_StartWithLet LBRACK Expression_In_Await RBRACK
 | CallExpression_Await_StartWithLet DOT IdentifierNameRef
 | CallExpression_Await_StartWithLet DOT ClassPrivateRef
@@ -3180,11 +3186,11 @@ CallExpression_Await_StartWithLet :
 
 CallExpression_NoFuncClass :
   MemberExpression_NoFuncClass Arguments
-| MemberExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall
 | IMPORT ImportArguments
 | CallExpression_NoFuncClass Arguments
-| CallExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_NoFuncClass LBRACK Expression_In RBRACK
 | CallExpression_NoFuncClass DOT IdentifierNameRef
 | CallExpression_NoFuncClass DOT ClassPrivateRef
@@ -3195,11 +3201,11 @@ CallExpression_NoFuncClass :
 
 CallExpression_NoLet :
   MemberExpression_NoLet Arguments
-| MemberExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall
 | IMPORT ImportArguments
 | CallExpression_NoLet Arguments
-| CallExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_NoLet LBRACK Expression_In RBRACK
 | CallExpression_NoLet DOT IdentifierNameRef
 | CallExpression_NoLet DOT ClassPrivateRef
@@ -3210,11 +3216,11 @@ CallExpression_NoLet :
 
 CallExpression_NoLet_NoObjLiteral_NoFuncClass :
   MemberExpression_NoLet_NoObjLiteral_NoFuncClass Arguments
-| MemberExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall
 | IMPORT ImportArguments
 | CallExpression_NoLet_NoObjLiteral_NoFuncClass Arguments
-| CallExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In RBRACK
 | CallExpression_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
@@ -3225,11 +3231,11 @@ CallExpression_NoLet_NoObjLiteral_NoFuncClass :
 
 CallExpression_NoObjLiteral :
   MemberExpression_NoObjLiteral Arguments
-| MemberExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall
 | IMPORT ImportArguments
 | CallExpression_NoObjLiteral Arguments
-| CallExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_NoObjLiteral LBRACK Expression_In RBRACK
 | CallExpression_NoObjLiteral DOT IdentifierNameRef
 | CallExpression_NoObjLiteral DOT ClassPrivateRef
@@ -3240,9 +3246,9 @@ CallExpression_NoObjLiteral :
 
 CallExpression_StartWithLet :
   MemberExpression_StartWithLet Arguments
-| MemberExpression_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_StartWithLet Arguments
-| CallExpression_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_StartWithLet LBRACK Expression_In RBRACK
 | CallExpression_StartWithLet DOT IdentifierNameRef
 | CallExpression_StartWithLet DOT ClassPrivateRef
@@ -3253,11 +3259,11 @@ CallExpression_StartWithLet :
 
 CallExpression_Yield :
   MemberExpression_Yield Arguments_Yield
-| MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Yield
 | IMPORT ImportArguments_Yield
 | CallExpression_Yield Arguments_Yield
-| CallExpression_Yield lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield LBRACK Expression_In_Yield RBRACK
 | CallExpression_Yield DOT IdentifierNameRef
 | CallExpression_Yield DOT ClassPrivateRef
@@ -3268,11 +3274,11 @@ CallExpression_Yield :
 
 CallExpression_Yield_Await :
   MemberExpression_Yield_Await Arguments_Yield_Await
-| MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Yield_Await
 | IMPORT ImportArguments_Yield_Await
 | CallExpression_Yield_Await Arguments_Yield_Await
-| CallExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_Await LBRACK Expression_In_Yield_Await RBRACK
 | CallExpression_Yield_Await DOT IdentifierNameRef
 | CallExpression_Yield_Await DOT ClassPrivateRef
@@ -3283,11 +3289,11 @@ CallExpression_Yield_Await :
 
 CallExpression_Yield_Await_NoLet :
   MemberExpression_Yield_Await_NoLet Arguments_Yield_Await
-| MemberExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Yield_Await
 | IMPORT ImportArguments_Yield_Await
 | CallExpression_Yield_Await_NoLet Arguments_Yield_Await
-| CallExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_Await_NoLet LBRACK Expression_In_Yield_Await RBRACK
 | CallExpression_Yield_Await_NoLet DOT IdentifierNameRef
 | CallExpression_Yield_Await_NoLet DOT ClassPrivateRef
@@ -3298,11 +3304,11 @@ CallExpression_Yield_Await_NoLet :
 
 CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
   MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass Arguments_Yield_Await
-| MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Yield_Await
 | IMPORT ImportArguments_Yield_Await
 | CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass Arguments_Yield_Await
-| CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In_Yield_Await RBRACK
 | CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
@@ -3313,9 +3319,9 @@ CallExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
 
 CallExpression_Yield_Await_StartWithLet :
   MemberExpression_Yield_Await_StartWithLet Arguments_Yield_Await
-| MemberExpression_Yield_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_Await_StartWithLet Arguments_Yield_Await
-| CallExpression_Yield_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_Await_StartWithLet LBRACK Expression_In_Yield_Await RBRACK
 | CallExpression_Yield_Await_StartWithLet DOT IdentifierNameRef
 | CallExpression_Yield_Await_StartWithLet DOT ClassPrivateRef
@@ -3326,11 +3332,11 @@ CallExpression_Yield_Await_StartWithLet :
 
 CallExpression_Yield_NoLet :
   MemberExpression_Yield_NoLet Arguments_Yield
-| MemberExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Yield
 | IMPORT ImportArguments_Yield
 | CallExpression_Yield_NoLet Arguments_Yield
-| CallExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_NoLet LBRACK Expression_In_Yield RBRACK
 | CallExpression_Yield_NoLet DOT IdentifierNameRef
 | CallExpression_Yield_NoLet DOT ClassPrivateRef
@@ -3341,11 +3347,11 @@ CallExpression_Yield_NoLet :
 
 CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass :
   MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass Arguments_Yield
-| MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | SuperCall_Yield
 | IMPORT ImportArguments_Yield
 | CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass Arguments_Yield
-| CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass LBRACK Expression_In_Yield RBRACK
 | CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
@@ -3356,9 +3362,9 @@ CallExpression_Yield_NoLet_NoObjLiteral_NoFuncClass :
 
 CallExpression_Yield_StartWithLet :
   MemberExpression_Yield_StartWithLet Arguments_Yield
-| MemberExpression_Yield_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| MemberExpression_Yield_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | LBRACK | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_StartWithLet Arguments_Yield
-| CallExpression_Yield_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| CallExpression_Yield_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | CallExpression_Yield_StartWithLet LBRACK Expression_In_Yield RBRACK
 | CallExpression_Yield_StartWithLet DOT IdentifierNameRef
 | CallExpression_Yield_StartWithLet DOT ClassPrivateRef
@@ -3698,7 +3704,7 @@ OptionalExpression :
 | OptionalExpression DOT IdentifierNameRef
 | OptionalExpression DOT ClassPrivateRef
 | OptionalExpression Arguments
-| OptionalExpression lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression /*.noLineBreak*/ EXCL
 | OptionalExpression TemplateLiteral
 | OptionalExpression lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral
@@ -3714,7 +3720,7 @@ OptionalExpression_Await :
 | OptionalExpression_Await DOT IdentifierNameRef
 | OptionalExpression_Await DOT ClassPrivateRef
 | OptionalExpression_Await Arguments_Await
-| OptionalExpression_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Await /*.noLineBreak*/ EXCL
 | OptionalExpression_Await TemplateLiteral_Await
 | OptionalExpression_Await lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Await
@@ -3730,7 +3736,7 @@ OptionalExpression_Await_NoFuncClass :
 | OptionalExpression_Await_NoFuncClass DOT IdentifierNameRef
 | OptionalExpression_Await_NoFuncClass DOT ClassPrivateRef
 | OptionalExpression_Await_NoFuncClass Arguments_Await
-| OptionalExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Await_NoFuncClass /*.noLineBreak*/ EXCL
 | OptionalExpression_Await_NoFuncClass TemplateLiteral_Await
 | OptionalExpression_Await_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Await
@@ -3746,7 +3752,7 @@ OptionalExpression_Await_NoLet :
 | OptionalExpression_Await_NoLet DOT IdentifierNameRef
 | OptionalExpression_Await_NoLet DOT ClassPrivateRef
 | OptionalExpression_Await_NoLet Arguments_Await
-| OptionalExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Await_NoLet /*.noLineBreak*/ EXCL
 | OptionalExpression_Await_NoLet TemplateLiteral_Await
 | OptionalExpression_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Await
@@ -3762,7 +3768,7 @@ OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass :
 | OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass Arguments_Await
-| OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral_Await
 | OptionalExpression_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Await
@@ -3778,7 +3784,7 @@ OptionalExpression_Await_NoObjLiteral :
 | OptionalExpression_Await_NoObjLiteral DOT IdentifierNameRef
 | OptionalExpression_Await_NoObjLiteral DOT ClassPrivateRef
 | OptionalExpression_Await_NoObjLiteral Arguments_Await
-| OptionalExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Await_NoObjLiteral /*.noLineBreak*/ EXCL
 | OptionalExpression_Await_NoObjLiteral TemplateLiteral_Await
 | OptionalExpression_Await_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Await
@@ -3794,7 +3800,7 @@ OptionalExpression_Await_StartWithLet :
 | OptionalExpression_Await_StartWithLet DOT IdentifierNameRef
 | OptionalExpression_Await_StartWithLet DOT ClassPrivateRef
 | OptionalExpression_Await_StartWithLet Arguments_Await
-| OptionalExpression_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Await_StartWithLet /*.noLineBreak*/ EXCL
 | OptionalExpression_Await_StartWithLet TemplateLiteral_Await
 | OptionalExpression_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Await
@@ -3810,7 +3816,7 @@ OptionalExpression_NoFuncClass :
 | OptionalExpression_NoFuncClass DOT IdentifierNameRef
 | OptionalExpression_NoFuncClass DOT ClassPrivateRef
 | OptionalExpression_NoFuncClass Arguments
-| OptionalExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_NoFuncClass /*.noLineBreak*/ EXCL
 | OptionalExpression_NoFuncClass TemplateLiteral
 | OptionalExpression_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral
@@ -3826,7 +3832,7 @@ OptionalExpression_NoLet :
 | OptionalExpression_NoLet DOT IdentifierNameRef
 | OptionalExpression_NoLet DOT ClassPrivateRef
 | OptionalExpression_NoLet Arguments
-| OptionalExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_NoLet /*.noLineBreak*/ EXCL
 | OptionalExpression_NoLet TemplateLiteral
 | OptionalExpression_NoLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral
@@ -3842,7 +3848,7 @@ OptionalExpression_NoLet_NoObjLiteral_NoFuncClass :
 | OptionalExpression_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | OptionalExpression_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | OptionalExpression_NoLet_NoObjLiteral_NoFuncClass Arguments
-| OptionalExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_NoLet_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | OptionalExpression_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral
 | OptionalExpression_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral
@@ -3858,7 +3864,7 @@ OptionalExpression_NoObjLiteral :
 | OptionalExpression_NoObjLiteral DOT IdentifierNameRef
 | OptionalExpression_NoObjLiteral DOT ClassPrivateRef
 | OptionalExpression_NoObjLiteral Arguments
-| OptionalExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_NoObjLiteral /*.noLineBreak*/ EXCL
 | OptionalExpression_NoObjLiteral TemplateLiteral
 | OptionalExpression_NoObjLiteral lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral
@@ -3874,7 +3880,7 @@ OptionalExpression_StartWithLet :
 | OptionalExpression_StartWithLet DOT IdentifierNameRef
 | OptionalExpression_StartWithLet DOT ClassPrivateRef
 | OptionalExpression_StartWithLet Arguments
-| OptionalExpression_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_StartWithLet /*.noLineBreak*/ EXCL
 | OptionalExpression_StartWithLet TemplateLiteral
 | OptionalExpression_StartWithLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral
@@ -3890,7 +3896,7 @@ OptionalExpression_Yield :
 | OptionalExpression_Yield DOT IdentifierNameRef
 | OptionalExpression_Yield DOT ClassPrivateRef
 | OptionalExpression_Yield Arguments_Yield
-| OptionalExpression_Yield lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield TemplateLiteral_Yield
 | OptionalExpression_Yield lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield
@@ -3906,7 +3912,7 @@ OptionalExpression_Yield_Await :
 | OptionalExpression_Yield_Await DOT IdentifierNameRef
 | OptionalExpression_Yield_Await DOT ClassPrivateRef
 | OptionalExpression_Yield_Await Arguments_Yield_Await
-| OptionalExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield_Await /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield_Await TemplateLiteral_Yield_Await
 | OptionalExpression_Yield_Await lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield_Await
@@ -3922,7 +3928,7 @@ OptionalExpression_Yield_Await_NoLet :
 | OptionalExpression_Yield_Await_NoLet DOT IdentifierNameRef
 | OptionalExpression_Yield_Await_NoLet DOT ClassPrivateRef
 | OptionalExpression_Yield_Await_NoLet Arguments_Yield_Await
-| OptionalExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield_Await_NoLet /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield_Await_NoLet TemplateLiteral_Yield_Await
 | OptionalExpression_Yield_Await_NoLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield_Await
@@ -3938,7 +3944,7 @@ OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass :
 | OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass Arguments_Yield_Await
-| OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral_Yield_Await
 | OptionalExpression_Yield_Await_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield_Await
@@ -3954,7 +3960,7 @@ OptionalExpression_Yield_Await_StartWithLet :
 | OptionalExpression_Yield_Await_StartWithLet DOT IdentifierNameRef
 | OptionalExpression_Yield_Await_StartWithLet DOT ClassPrivateRef
 | OptionalExpression_Yield_Await_StartWithLet Arguments_Yield_Await
-| OptionalExpression_Yield_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield_Await_StartWithLet /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield_Await_StartWithLet TemplateLiteral_Yield_Await
 | OptionalExpression_Yield_Await_StartWithLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield_Await
@@ -3970,7 +3976,7 @@ OptionalExpression_Yield_NoLet :
 | OptionalExpression_Yield_NoLet DOT IdentifierNameRef
 | OptionalExpression_Yield_NoLet DOT ClassPrivateRef
 | OptionalExpression_Yield_NoLet Arguments_Yield
-| OptionalExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield_NoLet /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield_NoLet TemplateLiteral_Yield
 | OptionalExpression_Yield_NoLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield
@@ -3986,7 +3992,7 @@ OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass :
 | OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass DOT IdentifierNameRef
 | OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass DOT ClassPrivateRef
 | OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass Arguments_Yield
-| OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass TemplateLiteral_Yield
 | OptionalExpression_Yield_NoLet_NoObjLiteral_NoFuncClass lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield
@@ -4002,7 +4008,7 @@ OptionalExpression_Yield_StartWithLet :
 | OptionalExpression_Yield_StartWithLet DOT IdentifierNameRef
 | OptionalExpression_Yield_StartWithLet DOT ClassPrivateRef
 | OptionalExpression_Yield_StartWithLet Arguments_Yield
-| OptionalExpression_Yield_StartWithLet lookahead_StartOfParametrizedCall TypeArguments %prec RESOLVESHIFT
+| OptionalExpression_Yield_StartWithLet lookahead_StartOfParametrizedCall TypeArguments /* %shift set(LPAREN | NOSUBSTITUTIONTEMPLATE | TEMPLATEHEAD) */
 | OptionalExpression_Yield_StartWithLet /*.noLineBreak*/ EXCL
 | OptionalExpression_Yield_StartWithLet TemplateLiteral_Yield
 | OptionalExpression_Yield_StartWithLet lookahead_StartOfParametrizedCall TypeArguments TemplateLiteral_Yield
@@ -6948,22 +6954,22 @@ ExpressionStatement_Yield_Await :
 
 IfStatement :
   IF LPAREN Expression_In RPAREN StatementOrFunction ELSE StatementOrFunction
-| IF LPAREN Expression_In RPAREN StatementOrFunction %prec ELSE
+| IF LPAREN Expression_In RPAREN StatementOrFunction /* %shift ELSE */
 ;
 
 IfStatement_Await :
   IF LPAREN Expression_In_Await RPAREN StatementOrFunction_Await ELSE StatementOrFunction_Await
-| IF LPAREN Expression_In_Await RPAREN StatementOrFunction_Await %prec ELSE
+| IF LPAREN Expression_In_Await RPAREN StatementOrFunction_Await /* %shift ELSE */
 ;
 
 IfStatement_Yield :
   IF LPAREN Expression_In_Yield RPAREN StatementOrFunction_Yield ELSE StatementOrFunction_Yield
-| IF LPAREN Expression_In_Yield RPAREN StatementOrFunction_Yield %prec ELSE
+| IF LPAREN Expression_In_Yield RPAREN StatementOrFunction_Yield /* %shift ELSE */
 ;
 
 IfStatement_Yield_Await :
   IF LPAREN Expression_In_Yield_Await RPAREN StatementOrFunction_Yield_Await ELSE StatementOrFunction_Yield_Await
-| IF LPAREN Expression_In_Yield_Await RPAREN StatementOrFunction_Yield_Await %prec ELSE
+| IF LPAREN Expression_In_Yield_Await RPAREN StatementOrFunction_Yield_Await /* %shift ELSE */
 ;
 
 StatementOrFunction :
@@ -7604,20 +7610,20 @@ StartOfArrowFunction :
   BindingIdentifier ASSIGNGT
 | TypeParameters ParameterList ASSIGNGT
 | ParameterList ASSIGNGT
-| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ ConciseBody_In COLON %prec RESOLVESHIFT
-| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
-| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ ConciseBody_In COLON %prec RESOLVESHIFT
-| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ ConciseBody_In COLON /* %shift CHECKCOLON */
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ /* %shift CHECKCOLON */
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ ConciseBody_In COLON /* %shift CHECKCOLON */
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ /* %shift CHECKCOLON */
 ;
 
 StartOfAsyncArrowFunction :
   BindingIdentifier ASSIGNGT
 | TypeParameters ParameterList ASSIGNGT
 | ParameterList ASSIGNGT
-| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ AsyncConciseBody_In COLON %prec RESOLVESHIFT
-| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
-| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ AsyncConciseBody_In COLON %prec RESOLVESHIFT
-| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ %prec RESOLVESHIFT
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ AsyncConciseBody_In COLON /* %shift CHECKCOLON */
+| TypeParameters ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ /* %shift CHECKCOLON */
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ CHECKCOLON /*.checkedBody*/ AsyncConciseBody_In COLON /* %shift CHECKCOLON */
+| ParameterList /*.beforeReturnType*/ TypeAnnotation ASSIGNGT /*.afterReturnType*/ /* %shift CHECKCOLON */
 ;
 
 AsyncArrowFunction :
@@ -9039,7 +9045,7 @@ JSXChild_Yield_Await :
 ;
 
 Type :
-  UnionOrIntersectionOrPrimaryType %prec RESOLVESHIFT
+  UnionOrIntersectionOrPrimaryType /* %shift set(EXTENDS | OR) */
 | UnionOrIntersectionOrPrimaryType /*.noLineBreak*/ EXTENDS Type_NoQuest_NoConditional QUEST Type COLON Type
 | FunctionType
 | ConstructorType
@@ -9048,7 +9054,7 @@ Type :
 ;
 
 Type_NoQuest :
-  UnionOrIntersectionOrPrimaryType_NoQuest %prec RESOLVESHIFT
+  UnionOrIntersectionOrPrimaryType_NoQuest /* %shift set(EXTENDS | OR) */
 | UnionOrIntersectionOrPrimaryType_NoQuest /*.noLineBreak*/ EXTENDS Type_NoQuest_NoConditional QUEST Type COLON Type_NoQuest
 | FunctionType_NoQuest
 | ConstructorType_NoQuest
@@ -9057,7 +9063,7 @@ Type_NoQuest :
 ;
 
 Type_NoQuest_NoConditional :
-  UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional %prec RESOLVESHIFT
+  UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional /* %shift set(EXTENDS | OR) */
 | FunctionType_NoQuest
 | ConstructorType_NoQuest
 | AssertsType_NoQuest
@@ -9153,19 +9159,19 @@ TypeArguments :
 UnionOrIntersectionOrPrimaryType :
   UnionOrIntersectionOrPrimaryType OR IntersectionOrPrimaryType
 | OR IntersectionOrPrimaryType
-| IntersectionOrPrimaryType %prec RESOLVESHIFT
+| IntersectionOrPrimaryType /* %shift AND */
 ;
 
 UnionOrIntersectionOrPrimaryType_NoQuest :
   UnionOrIntersectionOrPrimaryType_NoQuest OR IntersectionOrPrimaryType_NoQuest
 | OR IntersectionOrPrimaryType_NoQuest
-| IntersectionOrPrimaryType_NoQuest %prec RESOLVESHIFT
+| IntersectionOrPrimaryType_NoQuest /* %shift AND */
 ;
 
 UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional :
   UnionOrIntersectionOrPrimaryType_NoQuest_NoConditional OR IntersectionOrPrimaryType_NoQuest_NoConditional
 | OR IntersectionOrPrimaryType_NoQuest_NoConditional
-| IntersectionOrPrimaryType_NoQuest_NoConditional %prec RESOLVESHIFT
+| IntersectionOrPrimaryType_NoQuest_NoConditional /* %shift AND */
 ;
 
 IntersectionOrPrimaryType :
@@ -9192,7 +9198,7 @@ TypeOperator :
 | UNIQUE TypeOperator
 | READONLY TypeOperator
 | INFER IdentifierName lookahead_StartOfInferConditional
-| INFER IdentifierName lookahead_notStartOfInferConditional %prec RESOLVESHIFT
+| INFER IdentifierName lookahead_notStartOfInferConditional /* %shift EXTENDS */
 | INFER IdentifierName lookahead_notStartOfInferConditional InferConstraint
 ;
 
@@ -9202,7 +9208,7 @@ TypeOperator_NoQuest :
 | UNIQUE TypeOperator_NoQuest
 | READONLY TypeOperator_NoQuest
 | INFER IdentifierName lookahead_StartOfInferConditional
-| INFER IdentifierName lookahead_notStartOfInferConditional %prec RESOLVESHIFT
+| INFER IdentifierName lookahead_notStartOfInferConditional /* %shift EXTENDS */
 | INFER IdentifierName lookahead_notStartOfInferConditional InferConstraint
 ;
 
@@ -9211,7 +9217,7 @@ TypeOperator_NoQuest_NoConditional :
 | KEYOF TypeOperator_NoQuest_NoConditional
 | UNIQUE TypeOperator_NoQuest_NoConditional
 | READONLY TypeOperator_NoQuest_NoConditional
-| INFER IdentifierName %prec RESOLVESHIFT
+| INFER IdentifierName /* %shift EXTENDS */
 | INFER IdentifierName InferConstraint
 ;
 
@@ -9300,8 +9306,8 @@ PredefinedType :
 ;
 
 TypeReference :
-  TypeName_WithoutPredefinedTypes /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
-| TypeName_WithoutPredefinedTypes /*.sameLineInType*/ %prec RESOLVESHIFT
+  TypeName_WithoutPredefinedTypes /*.sameLineInType*/ TypeArguments /* %shift LT */
+| TypeName_WithoutPredefinedTypes /*.sameLineInType*/ /* %shift LT */
 ;
 
 HeritageTypeReference :
@@ -9546,13 +9552,13 @@ ConstructorType_NoQuest :
 ;
 
 TypeQuery :
-  TYPEOF TypeQueryExpression /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
-| TYPEOF TypeQueryExpression /*.sameLineInType*/ %prec RESOLVESHIFT
+  TYPEOF TypeQueryExpression /*.sameLineInType*/ TypeArguments /* %shift LT */
+| TYPEOF TypeQueryExpression /*.sameLineInType*/ /* %shift LT */
 ;
 
 ImportType :
-  ImportTypeStart /*.sameLineInType*/ TypeArguments %prec RESOLVESHIFT
-| ImportTypeStart /*.sameLineInType*/ %prec RESOLVESHIFT
+  ImportTypeStart /*.sameLineInType*/ TypeArguments /* %shift LT */
+| ImportTypeStart /*.sameLineInType*/ /* %shift LT */
 ;
 
 ImportTypeStart :

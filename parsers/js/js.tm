@@ -343,9 +343,6 @@ invalid_token: /({identifierStart}({identifierPart}|-)*)?{brokenEscapeSequence}/
 jsxText: /[^{}<>]+/
 }
 
-# For precedence resolution.
-resolveShift:
-
 # Inserted by the token stream after the arrow of a typed arrow function in StartOfArrowFunction
 # and StartOfAsyncArrowFunction, when the arrow function must be followed by a colon.
 checkColon:
@@ -412,7 +409,7 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
 # Keywords
   | [!WithoutNew] 'new'
   | [!WithoutAsserts] 'asserts'
-  | [!WithoutKeywords] ('break' | 'do' | 'in' | 'typeof'
+  | [!WithoutKeywords] ('break' | 'do' | 'in'
     | 'case' | 'else' | 'instanceof' | 'var'
     | 'catch' | 'export' | 'void'
     | 'class' | 'extends' | 'return' | 'while'
@@ -427,6 +424,7 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
 
     # NullLiteral | BooleanLiteral
     | 'null' | 'true' | 'false')
+  | [!WithoutKeywords] 'typeof' %shift 'is'
 
   # Reserved or not, depending on the context.
   | 'yield'
@@ -471,10 +469,8 @@ IdentifierName<WithoutNew, WithoutAsserts, WithoutKeywords, WithoutFrom, Without
   | 'require'
   | [!WithoutType] 'type'
   | 'global'
-  | 'readonly'
-  | 'keyof'
-  | 'unique'
-  | 'infer'
+  # In types, "typeof is", "keyof is", etc. are type operators rather than type predicates.
+  | ('readonly' | 'keyof' | 'unique' | 'infer') %shift 'is'
   | 'accessor'
   | [!WithoutSatisfies] 'satisfies'
   | 'using'
@@ -517,7 +513,7 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes> -> ReferenceI
 
   # Typescript.
   | 'implements'
-  | 'interface' %prec resolveShift  # export default interface as {}
+  | 'interface' %shift set('as' | 'satisfies')  # export default interface as {}
   | 'private'
   | 'protected'
   | 'public'
@@ -529,11 +525,11 @@ IdentifierReference<Yield, Await, NoAsync, WithoutPredefinedTypes> -> ReferenceI
   | 'declare'
   | 'is'
   # A declaration wins in "type as = A" and "namespace as {}".
-  | 'module' %prec resolveShift
-  | 'namespace' %prec resolveShift
+  | 'module' %shift set('as' | 'satisfies')
+  | 'namespace' %shift set('as' | 'satisfies')
   | 'override'
   | 'require'
-  | 'type' %prec resolveShift
+  | 'type' %shift set('as' | 'satisfies')
   | 'global'
   | 'accessor'
   | [!WithoutPredefinedTypes] ('keyof' | 'unique' | 'readonly' | 'infer')
@@ -797,7 +793,7 @@ MemberExpression<Yield, Await, NoAsync, flag NoLetOnly=false> -> Expr /* interfa
   | [!StartWithLet] SuperProperty
   | [!StartWithLet] MetaProperty
   | [!StartWithLet] 'new' expr=MemberExpression<~NoAsync, ~NoLetOnly> Arguments -> NewExpr
-  | [!StartWithLet] 'new' expr=MemberExpression<~NoAsync, ~NoLetOnly> (?= StartOfParametrizedCall) TypeArguments %prec resolveShift -> NewExpr
+  | [!StartWithLet] 'new' expr=MemberExpression<~NoAsync, ~NoLetOnly> (?= StartOfParametrizedCall) TypeArguments %shift set('(' | '[' | NoSubstitutionTemplate | TemplateHead) -> NewExpr
 ;
 
 SuperExpression -> Expr /* interface */:
@@ -827,11 +823,11 @@ NewExpression<Yield, Await, NoAsync> -> Expr /* interface */:
 
 CallExpression<Yield, Await> -> Expr /* interface */:
     expr=MemberExpression Arguments                          -> CallExpr
-  | expr=MemberExpression (?= StartOfParametrizedCall) TypeArguments %prec resolveShift  -> TsInstantiationExpr
+  | expr=MemberExpression (?= StartOfParametrizedCall) TypeArguments %shift set('(' | '[' | NoSubstitutionTemplate | TemplateHead)  -> TsInstantiationExpr
   | [!StartWithLet] SuperCall                                -> CallExpr
   | [!StartWithLet] 'import' ImportArguments                 -> TsDynamicImport
   | expr=CallExpression Arguments                            -> CallExpr
-  | expr=CallExpression (?= StartOfParametrizedCall) TypeArguments %prec resolveShift  -> TsInstantiationExpr
+  | expr=CallExpression (?= StartOfParametrizedCall) TypeArguments %shift set('(' | NoSubstitutionTemplate | TemplateHead)  -> TsInstantiationExpr
   | expr=CallExpression '[' index=Expression<+In> ']'        -> IndexAccess
   | expr=CallExpression '.' selector=IdentifierNameRef       -> PropertyAccess
   | expr=CallExpression '.' selector=ClassPrivateRef         -> PropertyAccess
@@ -901,7 +897,7 @@ OptionalExpression<Yield, Await> -> Expr /* interface */:
   | expr=OptionalExpression '.' selector=IdentifierNameRef  -> PropertyAccess
   | expr=OptionalExpression '.' selector=ClassPrivateRef    -> PropertyAccess
   | expr=OptionalExpression Arguments                       -> CallExpr
-  | expr=OptionalExpression (?= StartOfParametrizedCall) TypeArguments %prec resolveShift  -> TsInstantiationExpr
+  | expr=OptionalExpression (?= StartOfParametrizedCall) TypeArguments %shift set('(' | NoSubstitutionTemplate | TemplateHead)  -> TsInstantiationExpr
   | expr=OptionalExpression .noLineBreak '!'                -> TsNonNull
   | tag=OptionalExpression literal=TemplateLiteral          -> TaggedTemplate
   | tag=OptionalExpression (?= StartOfParametrizedCall) TypeArguments literal=TemplateLiteral -> TaggedTemplate
@@ -934,13 +930,6 @@ UnaryExpression<Yield, Await> -> Expr /* interface */:
   | [!StartWithLet] (?= !StartOfArrowFunction) '<' Type '>' UnaryExpression -> TsCastExpr
   | [!StartWithLet] (?= !StartOfArrowFunction) '<' ('const' -> TsConst) '>' UnaryExpression -> TsCastConstExpr
 ;
-
-%left resolveShift;
-%left checkColon;
-
-# Type arguments followed by '(', '[' or a template do not end a member expression, also after new:
-# "new A<T>\n[0](1)" is "new (A<T>[0])(1)".
-%nonassoc '(' '[' NoSubstitutionTemplate TemplateHead;
 
 # Mixing ?? with || or && without parentheses is invalid; ?? binds like ||.
 %left '||' '??';
@@ -1230,11 +1219,9 @@ ExpressionStatement<Yield, Await> -> ExprStmt:
   | Expression<+In, +StartWithLet, +NoAs, +NoSatisfies> ';'
 ;
 
-%right 'else';
-
 IfStatement<Yield, Await> -> IfStmt:
     'if' '(' Expression<+In> ')' then=StatementOrFunction 'else' else=StatementOrFunction
-  | 'if' '(' Expression<+In> ')' then=StatementOrFunction %prec 'else'
+  | 'if' '(' Expression<+In> ')' then=StatementOrFunction %shift 'else'
 ;
 
 # Function declarations as labelled items or if branches are only allowed in non-strict code,
@@ -1441,14 +1428,14 @@ ConciseBody<In>:
 StartOfArrowFunction:
     BindingIdentifier '=>'
   | TypeParameters? ParameterList<~Yield, ~Await> '=>'
-  | TypeParameters? ParameterList<~Yield, ~Await> .beforeReturnType TypeAnnotation '=>' .afterReturnType (checkColon .checkedBody ConciseBody<+In> ':')? %prec resolveShift
+  | TypeParameters? ParameterList<~Yield, ~Await> .beforeReturnType TypeAnnotation '=>' .afterReturnType (checkColon .checkedBody ConciseBody<+In> ':')? %shift checkColon
 ;
 
 # The same after async, with await expressions in the body.
 StartOfAsyncArrowFunction:
     BindingIdentifier '=>'
   | TypeParameters? ParameterList<~Yield, ~Await> '=>'
-  | TypeParameters? ParameterList<~Yield, ~Await> .beforeReturnType TypeAnnotation '=>' .afterReturnType (checkColon .checkedBody AsyncConciseBody<+In> ':')? %prec resolveShift
+  | TypeParameters? ParameterList<~Yield, ~Await> .beforeReturnType TypeAnnotation '=>' .afterReturnType (checkColon .checkedBody AsyncConciseBody<+In> ':')? %shift checkColon
 ;
 
 AsyncArrowFunction<In> -> AsyncArrowFunc:
@@ -1870,7 +1857,7 @@ JSXChild<Yield, Await> -> JSXChild /* interface */:
 %flag NoConditional = false;
 
 Type<NoQuest, NoConditional> -> TsType /* interface */:
-    UnionOrIntersectionOrPrimaryType %prec resolveShift
+    UnionOrIntersectionOrPrimaryType %shift set('|' | 'extends')
   | [!NoConditional] check=UnionOrIntersectionOrPrimaryType .noLineBreak 'extends' ext=Type<+NoQuest, +NoConditional> '?' truet=Type<~NoQuest> ':' falset=Type -> TsConditional
   | FunctionType
   | ConstructorType
@@ -1919,7 +1906,7 @@ TypeArguments -> TsTypeArguments:
 
 UnionOrIntersectionOrPrimaryType<NoQuest, NoConditional> -> TsType /* interface */:
     inner+=UnionOrIntersectionOrPrimaryType? '|' inner+=IntersectionOrPrimaryType -> TsUnionType
-  | IntersectionOrPrimaryType %prec resolveShift
+  | IntersectionOrPrimaryType %shift '&'
 ;
 
 IntersectionOrPrimaryType<NoQuest, NoConditional> -> TsType /* interface */:
@@ -1932,10 +1919,10 @@ TypeOperator<NoQuest, NoConditional> -> TsType /* interface */:
   | 'keyof' TypeOperator                   -> TsKeyOfType
   | 'unique' TypeOperator                  -> TsUniqueType
   | 'readonly' TypeOperator                -> TsReadonlyType
-  | [NoConditional] 'infer' (IdentifierName -> NameIdent) %prec resolveShift -> TsTypeVar
+  | [NoConditional] 'infer' (IdentifierName -> NameIdent) %shift 'extends' -> TsTypeVar
   | [NoConditional] 'infer' (IdentifierName -> NameIdent) InferConstraint -> TsTypeVar
   | [!NoConditional] 'infer' (IdentifierName -> NameIdent) (?= StartOfInferConditional) -> TsTypeVar
-  | [!NoConditional] 'infer' (IdentifierName -> NameIdent) (?= !StartOfInferConditional) %prec resolveShift -> TsTypeVar
+  | [!NoConditional] 'infer' (IdentifierName -> NameIdent) (?= !StartOfInferConditional) %shift 'extends' -> TsTypeVar
   | [!NoConditional] 'infer' (IdentifierName -> NameIdent) (?= !StartOfInferConditional) InferConstraint -> TsTypeVar
 ;
 
@@ -1992,7 +1979,7 @@ PredefinedType -> TsPredefinedType:
 ;
 
 TypeReference -> TsTypeReference:
-    TypeName<+WithoutPredefinedTypes> .sameLineInType TypeArguments? %prec resolveShift ;
+    TypeName<+WithoutPredefinedTypes> .sameLineInType TypeArguments? %shift '<' ;
 
 # In heritage clauses, type arguments can start on the next line.
 HeritageTypeReference -> TsTypeReference:
@@ -2086,16 +2073,12 @@ FunctionType<NoQuest> -> TsFuncType:
 ConstructorType<NoQuest> -> TsConstructorType:
     ('abstract' -> TsAbstract)? 'new' TypeParameters? ParameterList<~Yield, ~Await> ('=>' -> FnArrow) Type ;
 
-%left 'keyof' 'typeof' 'unique' 'readonly' 'infer';
-%nonassoc 'is';
-%nonassoc 'extends';
-
 TypeQuery -> TsTypeQuery:
-    'typeof' TypeQueryExpression .sameLineInType TypeArguments? %prec resolveShift ;
+    'typeof' TypeQueryExpression .sameLineInType TypeArguments? %shift '<' ;
 
 # 2.9
 ImportType -> TsImportType:
-    ImportTypeStart .sameLineInType TypeArguments? %prec resolveShift ;
+    ImportTypeStart .sameLineInType TypeArguments? %shift '<' ;
 
 ImportTypeStart -> TsImportTypeStart:
     ('typeof' -> TsTypeOf)? 'import' '(' Type (',' ImportTypeAttributes)? ')'

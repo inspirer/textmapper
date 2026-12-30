@@ -378,7 +378,6 @@ func TestLexer(t *testing.T) {
 	seen := map[token.Type]bool{}
 	seen[token.WHITESPACE] = true
 	seen[token.ERROR] = true
-	seen[token.RESOLVESHIFT] = true
 	seen[token.CHECKCOLON] = true // inserted by the token stream
 	for _, tc := range lexerTests {
 		seen[tc.tok] = true
