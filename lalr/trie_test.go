@@ -11,6 +11,7 @@ func TestLALRk(t *testing.T) {
 		name      string
 		input     string
 		lookahead int
+		noEoi     bool
 		wantRR    int // expected reduce/reduce conflicts
 		wantSR    int // expected shift/reduce conflicts
 		wantLA    int // expected lookahead depth
@@ -38,6 +39,14 @@ func TestLALRk(t *testing.T) {
 			lookahead: 2,
 			wantRR:    0,
 			wantLA:    2,
+		},
+		{
+			// Without EOI, anything can follow aca, including two b's. They do not mean that c is A.
+			name:      "lalr3_any_token",
+			input:     `S -> aAb; S -> aBa; S -> bAabb; S -> bBaba; A -> c; B -> c`,
+			lookahead: 3,
+			noEoi:     true,
+			wantRR:    1,
 		},
 		{
 			// LALR(1) grammar — no conflicts.
@@ -117,6 +126,7 @@ func TestLALRk(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parseGrammar(%v) failed with %v", tc.input, err)
 			}
+			g.Inputs[0].Eoi = !tc.noEoi
 
 			tables, err := Compile(g, Options{
 				Lookahead: tc.lookahead,

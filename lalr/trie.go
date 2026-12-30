@@ -136,9 +136,9 @@ func (b *trieBuilder) resolve(ruleGts map[int][]int, maxDepth int) *trieNode {
 					break
 				}
 			}
-			if !found && ri.allTerms {
-				// Rule can be followed by any terminal, so it's a candidate
-				// but has no specific gts to follow deeper.
+			if ri.allTerms {
+				// Any terminals can follow the rule, so there is no point in looking deeper
+				// even if we know some of them.
 				found = true
 				gts = nil
 			}
