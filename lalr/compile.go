@@ -706,7 +706,7 @@ func (c *compiler) buildLA(useTransitions, stats bool) {
 			i--
 			for is := len(states) - 1; is >= 0; is, i = is-1, i-1 {
 				curr, sym := states[is], c.right[i]
-				if sym < c.grammar.Terminals {
+				if sym < c.grammar.Terminals && !useTransitions {
 					break
 				}
 				// Inner rule's goto inherits outer follow set.

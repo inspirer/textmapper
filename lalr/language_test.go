@@ -17,10 +17,14 @@ func TestLanguage(t *testing.T) {
 		inputs = append(inputs, inputs[i]+"a", inputs[i]+"b", inputs[i]+"c")
 	}
 
+	var lookahead int
 	tested := make(map[bool]int)
 	r := rand.New(rand.NewSource(1))
 	for range 20_000 {
 		input := randomGrammar(r)
+		if r.Intn(4) == 0 {
+			input = randomSuffixes(r)
+		}
 		g, err := parseGrammar(input)
 		if err != nil {
 			t.Fatalf("parseGrammar(%v) failed with %v", input, err)
@@ -32,11 +36,15 @@ func TestLanguage(t *testing.T) {
 		terminals := strings.Join(g.Symbols[1:g.Terminals], "")
 		for _, eoi := range []bool{true, false} {
 			g.Inputs[0].Eoi = eoi
-			tables, err := Compile(g, Options{})
+			opts := Options{Lookahead: 1 + r.Intn(3)}
+			tables, err := Compile(g, opts)
 			if err != nil {
 				continue // has conflicts
 			}
 			tested[eoi]++
+			if tables.UsedLADepth > 1 {
+				lookahead++
+			}
 			for _, in := range inputs {
 				if strings.Trim(in, terminals) != "" {
 					continue // some tokens are not in the grammar
@@ -50,14 +58,14 @@ func TestLanguage(t *testing.T) {
 				}
 				got, err := parse(g, tables, in)
 				if got != want || err != nil {
-					t.Errorf("%v (eoi = %v): parse(%q) = %v, %v, want: %v", input, eoi, in, got, err, want)
+					t.Errorf("%v (eoi = %v, %+v): parse(%q) = %v, %v, want: %v", input, eoi, opts, in, got, err, want)
 					break
 				}
 			}
 		}
 	}
-	if tested[true] < 1000 || tested[false] < 500 {
-		t.Errorf("not enough grammars without conflicts: %v", tested)
+	if tested[true] < 1000 || tested[false] < 500 || lookahead < 500 {
+		t.Errorf("not enough grammars without conflicts: %v, %v of them need more lookahead", tested, lookahead)
 	}
 }
 
@@ -73,6 +81,18 @@ func randomGrammar(r *rand.Rand) string {
 				rhs.WriteByte(symbols[r.Intn(len(symbols))])
 			}
 			rules = append(rules, strings.TrimSpace(fmt.Sprintf("%c -> %v", nt, rhs.String())))
+		}
+	}
+	return strings.Join(rules, "; ")
+}
+
+// randomSuffixes returns a grammar that often needs more than one token of lookahead: A and B are the
+// same, and the difference is in what follows them.
+func randomSuffixes(r *rand.Rand) string {
+	rules := []string{"S -> C", "S -> D", "C -> A", "D -> B", "A -> c", "B -> c"}
+	for i := range 4 {
+		for range r.Intn(3) {
+			rules[i] += string("aaabbbCD"[r.Intn(8)])
 		}
 	}
 	return strings.Join(rules, "; ")
@@ -124,24 +144,27 @@ func sentences(g *Grammar, maxLen int) map[string]bool {
 // part of the input, or -1 for a syntax error.
 func parse(g *Grammar, t *Tables, input string) (int, error) {
 	var pos int
+	next := func(i int) int { // returns one of the tokens that have not been shifted yet
+		if pos+i < len(input) {
+			return slices.Index(g.Symbols, input[pos+i:pos+i+1])
+		}
+		return int(EOI)
+	}
 	stack := []int{0}
 	for range 1000 {
 		state := stack[len(stack)-1]
 		if state == t.FinalStates[0] {
 			return min(pos, len(input)), nil
 		}
-		symbol := int(EOI)
-		if pos < len(input) {
-			symbol = slices.Index(g.Symbols, input[pos:pos+1])
-		}
 		action := t.Action[state]
-		if action < -2 {
-			i := -3 - action
-			for t.Lalr[i] >= 0 && t.Lalr[i] != symbol {
-				i += 2
+		for i := 0; action < -2; i++ {
+			offset, term := -3-action, next(i)
+			for t.Lalr[offset] >= 0 && t.Lalr[offset] != term {
+				offset += 2
 			}
-			action = t.Lalr[i+1]
+			action = t.Lalr[offset+1]
 		}
+		symbol := next(0)
 		switch {
 		case action >= 0:
 			stack = stack[:len(stack)-t.RuleLen[action]]

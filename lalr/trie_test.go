@@ -32,6 +32,14 @@ func TestLALRk(t *testing.T) {
 			wantLA:    2,
 		},
 		{
+			// Both C and D end with the first token, and the second one comes after them.
+			name:      "lalr2_after_rule",
+			input:     `S -> Cb; S -> Dc; C -> Aa; D -> Ba; A -> e; B -> e`,
+			lookahead: 2,
+			wantRR:    0,
+			wantLA:    2,
+		},
+		{
 			// LALR(1) grammar — no conflicts.
 			name:      "already_lalr1",
 			input:     `S -> Ca; S -> Db; C -> e; D -> e`,
