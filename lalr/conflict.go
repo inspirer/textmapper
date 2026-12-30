@@ -2,6 +2,7 @@ package lalr
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/inspirer/textmapper/util/container"
@@ -90,7 +91,9 @@ func (a *ambiguity) add(res resolution, rule int) {
 		res = conflict
 	}
 	a.res = res
-	a.rules = append(a.rules, rule)
+	if !slices.Contains(a.rules, rule) {
+		a.rules = append(a.rules, rule)
+	}
 }
 
 func (a *ambiguity) key() []int {

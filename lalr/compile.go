@@ -922,13 +922,13 @@ func (c *compiler) resolveWithLookahead() {
 		}
 
 		state := c.states[conflict.State]
-		resolved := true
+		var unresolved []Sym
 		var maxLA int
 
 		for _, term := range conflict.Next {
 			trie := builder.resolveConflict(state, term)
 			if trie == nil {
-				resolved = false
+				unresolved = append(unresolved, term)
 				continue
 			}
 
@@ -954,10 +954,11 @@ func (c *compiler) resolveWithLookahead() {
 			maxLA = max(maxLA, trie.depth+1)
 		}
 
-		if resolved {
+		if len(unresolved) == 0 {
 			conflict.Resolved = true
 			conflict.ResolvedByLA = maxLA
 		} else {
+			conflict.Next = unresolved
 			remaining = append(remaining, conflict)
 		}
 	}

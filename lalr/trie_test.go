@@ -121,6 +121,14 @@ func TestLALRk(t *testing.T) {
 			wantLA:    2,
 		},
 		{
+			// The second token helps after a, but not after b.
+			name:      "partially_resolved",
+			input:     `S -> Aab; S -> Bac; S -> Ab; S -> Bb; A -> e; B -> e`,
+			lookahead: 2,
+			wantRR:    1,
+			wantLA:    2,
+		},
+		{
 			// X and Y check what comes next at runtime, but E does not. The second token tells E from
 			// the others, and the third one tells X from Y.
 			name:      "lookaheads_not_resolved_at_2",
