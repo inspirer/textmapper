@@ -923,7 +923,7 @@ The last expression of a block is the block's value (`tailExpr`) and not a state
 it is block-like: in `{ a; if b {} }`, the `if` is a bare expression, while in `{ if b {} a }`
 it is an `ExprStmt`. A semicolon right after a block-like expression belongs to its statement.
 The parser decides this when it sees the token after the expression: a block-like expression
-statement without a semicolon yields to `}` and `;` (it has the lowest precedence).
+statement without a semicolon yields to `}` and `;` (`%shift set(';' | '}')`).
 
 Statements are where Rust's grammar is least obvious. A block-like expression at the start of
 a statement ends the statement without a semicolon, and the parser must not continue it with

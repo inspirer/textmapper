@@ -49,9 +49,6 @@ LIFETIME_KW:
 SUFFIXED_INT:
 SUFFIXED_STRING:
 
-# Pseudo-tokens for precedence resolution in the grammar.
-resolveShift:
-
 # Whitespace is Pattern_White_Space. Only two of these characters are not ASCII control
 # characters or spaces: the left-to-right and right-to-left marks.
 ws = /[\t\n\v\f\r \x{85}\x{200e}\x{200f}\x{2028}\x{2029}]/
@@ -405,14 +402,6 @@ idContinueNonAscii = /[\u{aa}\u{b5}\u{b7}\u{ba}\u{c0}-\u{d6}\u{d8}-\u{f6}\u{f8}-
 %flag NoRest = false;
 %lookahead flag NoMut = false;
 %lookahead flag NoSelf = false;
-
-# Rules that must not stop an operand, a type or a path from extending to the right use
-# resolveShift, the lowest precedence. The operators follow in the section on expressions.
-%left resolveShift;
-
-# A block-like expression statement without a semicolon yields to the end of the statement or
-# the block (see ExpressionStatement). `?` shifts into a relaxed trait bound after `impl`/`dyn`.
-%nonassoc ';' '}' '?';
 
 # Names.
 
@@ -854,8 +843,8 @@ TypeParamBound -> TypeBound:
 # A trait bound can have a binder, a constness and `async`, in this order, or be negative with
 # `?` or `!`, which takes none of them.
 TraitBound:
-    ForLifetimes? BoundConstness? 'async'? (TypePath -> PathType)   %prec resolveShift
-  | ('?' | '!') (TypePath -> PathType)   %prec resolveShift
+    ForLifetimes? BoundConstness? 'async'? (TypePath -> PathType)   %shift '::'
+  | ('?' | '!') (TypePath -> PathType)   %shift '::'
 ;
 
 BoundConstness:
@@ -931,10 +920,10 @@ TypePath -> Path:
 
 # A segment takes the arguments that follow it: in `x as T<u8>`, `<` starts generic arguments.
 TypePathFirstSegment -> PathSegment:
-    '::'? PathIdentSegment TypePathArgs?   %prec resolveShift ;
+    '::'? PathIdentSegment TypePathArgs?   %shift set('<' | '(') ;
 
 TypePathSegment -> PathSegment:
-    PathIdentSegment TypePathArgs?   %prec resolveShift ;
+    PathIdentSegment TypePathArgs?   %shift set('<' | '(') ;
 
 TypePathArgs:
     GenericArgs
@@ -1003,16 +992,16 @@ Type -> Type /* interface */:
 TypeNoBounds -> Type /* interface */:
     TypeNoBoundsCore
   | ('impl' (TypeParamBound -> TypeBoundList) -> ImplTraitType)
-  | ('impl' -> ImplTraitType)   %prec resolveShift
+  | ('impl' -> ImplTraitType)   %shift set(first TypeParamBound)
   | ('dyn' (TypeParamBound -> TypeBoundList) -> DynTraitType)
-  | ('dyn' -> DynTraitType)     %prec resolveShift
+  | ('dyn' -> DynTraitType)     %shift set(first TypeParamBound)
 ;
 
 # A type path extends as far as possible: in `Fn() -> T::X` the return type is `T::X`.
 TypeNoBoundsCore -> Type /* interface */:
     ParenthesizedType
-  | TypePath              %prec resolveShift   -> PathType
-  | QualifiedPathInType   %prec resolveShift   -> PathType
+  | TypePath              %shift set('::' | '!')   -> PathType
+  | QualifiedPathInType   %shift '::'              -> PathType
   | TupleType
   | NeverType
   | RawPointerType
@@ -1059,7 +1048,7 @@ ForType -> ForType:
 
 ForTypeBody -> Type /* interface */:
     BareFunctionType
-  | TypePath   %prec resolveShift   -> PathType
+  | TypePath   %shift '::'   -> PathType
 ;
 
 # `impl` and `dyn` without bounds are rejected after parsing.
@@ -1303,7 +1292,7 @@ LetElse -> LetElse:
 ExpressionStatement -> ExprStmt:
     Expression<+StmtStart> ';'
   | ExpressionWithBlock<+StmtBlock> ';'
-  | ExpressionWithBlock<+StmtBlock>   %prec resolveShift
+  | ExpressionWithBlock<+StmtBlock>   %shift set(';' | '}')
 ;
 
 # Expressions.
@@ -1311,9 +1300,14 @@ ExpressionStatement -> ExprStmt:
 %interface Expr;
 
 # Ranges and assignments bind weaker than all other operators and are never the left operand of
-# one: in `a..b + c` the range ends with `b + c`, and `a.. + c` is an error.
+# one: in `a..b + c` the range ends with `b + c`, and `a.. + c` is an error. Inside a jump or
+# closure body, all binary, range, cast and assignment operators stay inside the body rather than
+# attaching to the jump or closure (`return a + b` is `return (a + b)`).
 Expression<NoStruct> -> Expr /* interface */:
-    OperatorExpression<+NoRange>   %prec resolveShift
+    OperatorExpression<+NoRange>
+        %shift set('=' | '+=' | '-=' | '*=' | '/=' | '%=' | '&=' | '|=' | '^=' | '<<=' | '>>='
+            | '..' | '..=' | '||' | '&&' | '==' | '!=' | '<' | '>' | '<=' | '>='
+            | '|' | '^' | '&' | '<<' | '>>' | '+' | '-' | '*' | '/' | '%' | 'as')
   | RangeExpression
   | AssignmentExpression
   | CompoundAssignmentExpression
@@ -1345,15 +1339,6 @@ OperatorExpression<NoStruct> -> Expr /* interface */:
 %left '+' '-';
 %left '*' '/' '%';
 %left 'as';
-
-# Tokens that can start an operand. In front of them, an optional operand (of `return`,
-# `break`, a range...) is present.
-%nonassoc IDENT LIFETIME_IDENT CHAR BYTE STRING SUFFIXED_STRING BYTE_STRING C_STRING
-    INT_NUMBER SUFFIXED_INT FLOAT_NUMBER 'true' 'false' 'self' 'Self' 'super' 'crate' '::'
-    TURBOFISH '_' '(' '[' '{' '!' '#' 'else' 'if' 'match' 'loop' 'while' 'for' 'unsafe' 'const'
-    'async' 'move' 'static' 'return' 'break' 'continue' 'yield' 'do' 'try' 'gen' 'let' 'auto'
-    'bikeshed' 'default' 'pin' 'raw'
-    'reuse' 'safe' 'union' 'yeet';
 
 ArithmeticOrLogicalExpression<NoStruct> -> BinExpr:
     lhs=OperatorExpression '+' rhs=OperatorExpression
@@ -1404,7 +1389,7 @@ CompoundAssignmentExpression<NoStruct> -> BinExpr:
 # The end of a range is optional and cannot be another range, except one that starts with `..`.
 RangeExpression<NoStruct> -> RangeExpr:
     OperatorExpression<+NoRange> '..' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
-  | OperatorExpression<+NoRange> '..'   %prec resolveShift
+  | OperatorExpression<+NoRange> '..'   %shift set(first RangeEnd)
   | OperatorExpression<+NoRange> '..=' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
   | PrefixRange
   | OuterAttributes PrefixRange
@@ -1412,7 +1397,7 @@ RangeExpression<NoStruct> -> RangeExpr:
 
 PrefixRange<NoStruct>:
     '..' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
-  | '..'   %prec resolveShift
+  | '..'   %shift set(first RangeEnd)
   | '..=' RangeEnd<NoBrace: NoStruct, StmtStart: StmtStart>
 ;
 
@@ -1609,8 +1594,8 @@ LiteralToken:
 
 # A path followed by `{` is a struct expression wherever struct expressions are allowed.
 PathExpression -> PathExpr:
-    [!NoAttr] OuterAttributes ExpressionPath   %prec resolveShift
-  | ExpressionPath   %prec resolveShift
+    [!NoAttr] OuterAttributes ExpressionPath   %shift '{'
+  | ExpressionPath   %shift '{'
 ;
 
 GroupedExpression -> ParenExpr:
@@ -1745,7 +1730,7 @@ IfExpression<StmtBlock> -> IfExpr:
 ;
 
 IfChain:
-    'if' condition=Condition<+NoStruct> thenBranch=Block<+NoInnerAttributes>   %prec resolveShift
+    'if' condition=Condition<+NoStruct> thenBranch=Block<+NoInnerAttributes>   %shift 'else'
   | 'if' condition=Condition<+NoStruct> thenBranch=Block<+NoInnerAttributes>
         'else' elseBranch=Block<+NoInnerAttributes>
   | 'if' condition=Condition<+NoStruct> thenBranch=Block<+NoInnerAttributes>
@@ -1859,13 +1844,13 @@ ClosureParam -> Param:
 # Jumps without an operand are ordinary operands (`return.foo()`). With an operand, they
 # absorb everything to their right (`return a + b`), see JumpExpression.
 ReturnExpression -> ReturnExpr:
-    [!NoAttr] OuterAttributes 'return'   %prec resolveShift
-  | 'return'   %prec resolveShift
+    [!NoAttr] OuterAttributes 'return'   %shift set(first Expression)
+  | 'return'   %shift set(first Expression)
 ;
 
 BreakExpression -> BreakExpr:
-    [!NoAttr] OuterAttributes 'break' LabelLifetime?   %prec resolveShift
-  | 'break' LabelLifetime?   %prec resolveShift
+    [!NoAttr] OuterAttributes 'break' LabelLifetime?   %shift set(first Expression)
+  | 'break' LabelLifetime?   %shift set(first Expression)
 ;
 
 ContinueExpression -> ContinueExpr:
@@ -1874,13 +1859,13 @@ ContinueExpression -> ContinueExpr:
 ;
 
 YieldExpression -> YieldExpr:
-    [!NoAttr] OuterAttributes 'yield'   %prec resolveShift
-  | 'yield'   %prec resolveShift
+    [!NoAttr] OuterAttributes 'yield'   %shift set(first Expression)
+  | 'yield'   %shift set(first Expression)
 ;
 
 YeetExpression -> YeetExpr:
-    [!NoAttr] OuterAttributes 'do' YeetKw   %prec resolveShift
-  | 'do' YeetKw   %prec resolveShift
+    [!NoAttr] OuterAttributes 'do' YeetKw   %shift set(first Expression)
+  | 'do' YeetKw   %shift set(first Expression)
 ;
 
 JumpExpression<NoStruct> -> Expr /* interface */:
@@ -1936,7 +1921,7 @@ TokenTreeItems:
 
 TokenTreeItem:
     DelimTokenTree
-  | set(~('(' | ')' | '[' | ']' | '{' | '}' | eoi | invalid_token | error | resolveShift
+  | set(~('(' | ')' | '[' | ']' | '{' | '}' | eoi | invalid_token | error
         | TURBOFISH | FORCED_AUTO_KW | FORCED_BIKESHED_KW | FORCED_DEFAULT_KW
         | FORCED_MACRO_RULES_KW | FORCED_RAW_KW | FORCED_SAFE_KW | FORCED_UNION_KW
         | FORCED_YEET_KW | LIFETIME_KW | SUFFIXED_INT | SUFFIXED_STRING))

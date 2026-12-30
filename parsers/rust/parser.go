@@ -241,7 +241,7 @@ func reduceAll(stack []stackEntry, state int16, symbol int32, endState int16) (i
 // gotoState, it must not be called for terminals, which keeps it small enough
 // for the compiler to inline it into the parsing loops.
 func gotoNT(state int16, symbol int32) int16 {
-	const numTokens = 156
+	const numTokens = 155
 	pos := tmGoto[symbol-numTokens] + int32(state)
 	if pos >= 0 && pos < tmTableLen && tmCheck[pos] == int16(state) {
 		return int16(tmTable[pos])
@@ -250,7 +250,7 @@ func gotoNT(state int16, symbol int32) int16 {
 }
 
 func gotoState(state int16, symbol int32) int16 {
-	const numTokens = 156
+	const numTokens = 155
 	if symbol >= numTokens {
 		return gotoNT(state, symbol)
 	}
@@ -448,23 +448,23 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 		p.reportRange(PathExpr, stack[len(stack)-1:len(stack)-0])
 	case 1027: // SingleSegmentPath : PathIdentSegment
 		p.reportRange(PathSegment, stack[len(stack)-1:len(stack)-0])
-	case 1058: // TraitBound : ForLifetimes BoundConstness 'async' TypePath %prec resolveShift
+	case 1058: // TraitBound : ForLifetimes BoundConstness 'async' TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1059: // TraitBound : ForLifetimes BoundConstness TypePath %prec resolveShift
+	case 1059: // TraitBound : ForLifetimes BoundConstness TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1060: // TraitBound : ForLifetimes 'async' TypePath %prec resolveShift
+	case 1060: // TraitBound : ForLifetimes 'async' TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1061: // TraitBound : ForLifetimes TypePath %prec resolveShift
+	case 1061: // TraitBound : ForLifetimes TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1062: // TraitBound : BoundConstness 'async' TypePath %prec resolveShift
+	case 1062: // TraitBound : BoundConstness 'async' TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1063: // TraitBound : BoundConstness TypePath %prec resolveShift
+	case 1063: // TraitBound : BoundConstness TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1064: // TraitBound : 'async' TypePath %prec resolveShift
+	case 1064: // TraitBound : 'async' TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1066: // TraitBound : '?' TypePath %prec resolveShift
+	case 1066: // TraitBound : '?' TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
-	case 1067: // TraitBound : '!' TypePath %prec resolveShift
+	case 1067: // TraitBound : '!' TypePath %shift '::'
 		p.reportRange(PathType, stack[len(stack)-1:len(stack)-0])
 	case 1112: // ParenthesizedArgsTurbofish$1 : ParenthesizedArgsTurbofish$1 ',' Type
 		p.reportRange(TypeArg, stack[len(stack)-1:len(stack)-0])
@@ -584,41 +584,41 @@ func (p *Parser) applyRule(ctx context.Context, rule int32, lhs *stackEntry, sta
 	case 2959:
 		var ok bool
 		if ok, err = AtStartOfVisibilityRestriction(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 227 /* lookahead_StartOfVisibilityRestriction */
+			lhs.sym.symbol = 226 /* lookahead_StartOfVisibilityRestriction */
 		} else {
-			lhs.sym.symbol = 237 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
+			lhs.sym.symbol = 236 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
 		}
 		return
 	case 2960:
 		var ok bool
 		if ok, err = AtStartOfGenericParams(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 236 /* lookahead_notStartOfVisibilityRestriction_StartOfGenericParams */
+			lhs.sym.symbol = 235 /* lookahead_notStartOfVisibilityRestriction_StartOfGenericParams */
 		} else {
-			lhs.sym.symbol = 237 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
+			lhs.sym.symbol = 236 /* lookahead_notStartOfVisibilityRestriction_notStartOfGenericParams */
 		}
 		return
 	case 2961:
 		var ok bool
 		if ok, err = AtStartOfVisibilityRestriction(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 227 /* lookahead_StartOfVisibilityRestriction */
+			lhs.sym.symbol = 226 /* lookahead_StartOfVisibilityRestriction */
 		} else {
-			lhs.sym.symbol = 254 /* lookahead_notStartOfVisibilityRestriction */
+			lhs.sym.symbol = 253 /* lookahead_notStartOfVisibilityRestriction */
 		}
 		return
 	case 2962:
 		var ok bool
 		if ok, err = AtStartOfMacroRules(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 167 /* lookahead_StartOfMacroRules */
+			lhs.sym.symbol = 166 /* lookahead_StartOfMacroRules */
 		} else {
-			lhs.sym.symbol = 157 /* lookahead_notStartOfMacroRules */
+			lhs.sym.symbol = 156 /* lookahead_notStartOfMacroRules */
 		}
 		return
 	case 2963:
 		var ok bool
 		if ok, err = AtStartOfGenericParams(ctx, stream, p.next, s); ok {
-			lhs.sym.symbol = 680 /* lookahead_StartOfGenericParams */
+			lhs.sym.symbol = 679 /* lookahead_StartOfGenericParams */
 		} else {
-			lhs.sym.symbol = 670 /* lookahead_notStartOfGenericParams */
+			lhs.sym.symbol = 669 /* lookahead_notStartOfGenericParams */
 		}
 		return
 	}

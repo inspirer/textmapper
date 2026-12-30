@@ -363,7 +363,6 @@ func TestLexer(t *testing.T) {
 		token.LIFETIME_KW:           true,
 		token.SUFFIXED_INT:          true,
 		token.SUFFIXED_STRING:       true,
-		token.RESOLVESHIFT:          true,
 	}
 	for _, tc := range lexerTests {
 		seen[tc.tok] = true

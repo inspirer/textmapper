@@ -24,151 +24,150 @@ pub enum Token {
     LIFETIME_KW = 12,
     SUFFIXED_INT = 13,
     SUFFIXED_STRING = 14,
-    RESOLVESHIFT = 15,
-    WHITESPACE = 16,
-    SHEBANG = 17, // #!
-    FRONTMATTER = 18,
-    COMMENT = 19,
-    OUTER_DOC_COMMENT = 20,
-    INNER_DOC_COMMENT = 21,
-    IDENT = 22,
-    UNDERSCORE = 23,     // _
-    SELF_TYPE_KW = 24,   // Self
-    ABSTRACT_KW = 25,    // abstract
-    AS_KW = 26,          // as
-    BECOME_KW = 27,      // become
-    BOX_KW = 28,         // box
-    BREAK_KW = 29,       // break
-    CONST_KW = 30,       // const
-    CONTINUE_KW = 31,    // continue
-    CRATE_KW = 32,       // crate
-    DO_KW = 33,          // do
-    ELSE_KW = 34,        // else
-    ENUM_KW = 35,        // enum
-    EXTERN_KW = 36,      // extern
-    FALSE_KW = 37,       // false
-    FINAL_KW = 38,       // final
-    FN_KW = 39,          // fn
-    FOR_KW = 40,         // for
-    IF_KW = 41,          // if
-    IMPL_KW = 42,        // impl
-    IN_KW = 43,          // in
-    LET_KW = 44,         // let
-    LOOP_KW = 45,        // loop
-    MACRO_KW = 46,       // macro
-    MATCH_KW = 47,       // match
-    MOD_KW = 48,         // mod
-    MOVE_KW = 49,        // move
-    MUT_KW = 50,         // mut
-    OVERRIDE_KW = 51,    // override
-    PRIV_KW = 52,        // priv
-    PUB_KW = 53,         // pub
-    REF_KW = 54,         // ref
-    RETURN_KW = 55,      // return
-    SELF_KW = 56,        // self
-    STATIC_KW = 57,      // static
-    STRUCT_KW = 58,      // struct
-    SUPER_KW = 59,       // super
-    TRAIT_KW = 60,       // trait
-    TRUE_KW = 61,        // true
-    TYPE_KW = 62,        // type
-    TYPEOF_KW = 63,      // typeof
-    UNSAFE_KW = 64,      // unsafe
-    UNSIZED_KW = 65,     // unsized
-    USE_KW = 66,         // use
-    VIRTUAL_KW = 67,     // virtual
-    WHERE_KW = 68,       // where
-    WHILE_KW = 69,       // while
-    YIELD_KW = 70,       // yield
-    ASYNC_KW = 71,       // async
-    AWAIT_KW = 72,       // await
-    DYN_KW = 73,         // dyn
-    TRY_KW = 74,         // try
-    GEN_KW = 75,         // gen
-    AUTO_KW = 76,        // auto
-    BIKESHED_KW = 77,    // bikeshed
-    DEFAULT_KW = 78,     // default
-    MACRO_RULES_KW = 79, // macro_rules
-    PIN_KW = 80,         // pin
-    RAW_KW = 81,         // raw
-    REUSE_KW = 82,       // reuse
-    SAFE_KW = 83,        // safe
-    UNION_KW = 84,       // union
-    YEET_KW = 85,        // yeet
-    CATCH_KW = 86,
-    CONTRACT_ENSURES_KW = 87,
-    CONTRACT_REQUIRES_KW = 88,
-    DEREF_KW = 89,
-    FIELD_OF_KW = 90,
-    OFFSET_OF_KW = 91,
-    PATTERN_TYPE_KW = 92,
-    TYPE_ASCRIBE_KW = 93,
-    UNWRAP_BINDER_KW = 94,
-    VIEW_TYPE_KW = 95,
-    WRAP_BINDER_KW = 96,
-    LIFETIME_IDENT = 97,
-    CHAR = 98,
-    BYTE = 99,
-    STRING = 100,
-    BYTE_STRING = 101,
-    C_STRING = 102,
-    INT_NUMBER = 103,
-    FLOAT_NUMBER = 104,
-    SEMICOLON = 105,  // ;
-    COMMA = 106,      // ,
-    L_PAREN = 107,    // (
-    R_PAREN = 108,    // )
-    L_CURLY = 109,    // {
-    R_CURLY = 110,    // }
-    L_BRACK = 111,    // [
-    R_BRACK = 112,    // ]
-    L_ANGLE = 113,    // <
-    R_ANGLE = 114,    // >
-    AT = 115,         // @
-    POUND = 116,      // #
-    TILDE = 117,      // ~
-    QUESTION = 118,   // ?
-    DOLLAR = 119,     // $
-    AMP = 120,        // &
-    PIPE = 121,       // |
-    PLUS = 122,       // +
-    STAR = 123,       // *
-    SLASH = 124,      // /
-    CARET = 125,      // ^
-    PERCENT = 126,    // %
-    DOT = 127,        // .
-    DOT2 = 128,       // ..
-    DOT3 = 129,       // ...
-    DOT2EQ = 130,     // ..=
-    COLON = 131,      // :
-    COLON2 = 132,     // ::
-    EQ = 133,         // =
-    EQ2 = 134,        // ==
-    FAT_ARROW = 135,  // =>
-    BANG = 136,       // !
-    NEQ = 137,        // !=
-    MINUS = 138,      // -
-    THIN_ARROW = 139, // ->
-    LTEQ = 140,       // <=
-    GTEQ = 141,       // >=
-    PLUSEQ = 142,     // +=
-    MINUSEQ = 143,    // -=
-    PIPEEQ = 144,     // |=
-    AMPEQ = 145,      // &=
-    CARETEQ = 146,    // ^=
-    SLASHEQ = 147,    // /=
-    STAREQ = 148,     // *=
-    PERCENTEQ = 149,  // %=
-    AMP2 = 150,       // &&
-    PIPE2 = 151,      // ||
-    SHL = 152,        // <<
-    SHR = 153,        // >>
-    SHLEQ = 154,      // <<=
-    SHREQ = 155,      // >>=
+    WHITESPACE = 15,
+    SHEBANG = 16, // #!
+    FRONTMATTER = 17,
+    COMMENT = 18,
+    OUTER_DOC_COMMENT = 19,
+    INNER_DOC_COMMENT = 20,
+    IDENT = 21,
+    UNDERSCORE = 22,     // _
+    SELF_TYPE_KW = 23,   // Self
+    ABSTRACT_KW = 24,    // abstract
+    AS_KW = 25,          // as
+    BECOME_KW = 26,      // become
+    BOX_KW = 27,         // box
+    BREAK_KW = 28,       // break
+    CONST_KW = 29,       // const
+    CONTINUE_KW = 30,    // continue
+    CRATE_KW = 31,       // crate
+    DO_KW = 32,          // do
+    ELSE_KW = 33,        // else
+    ENUM_KW = 34,        // enum
+    EXTERN_KW = 35,      // extern
+    FALSE_KW = 36,       // false
+    FINAL_KW = 37,       // final
+    FN_KW = 38,          // fn
+    FOR_KW = 39,         // for
+    IF_KW = 40,          // if
+    IMPL_KW = 41,        // impl
+    IN_KW = 42,          // in
+    LET_KW = 43,         // let
+    LOOP_KW = 44,        // loop
+    MACRO_KW = 45,       // macro
+    MATCH_KW = 46,       // match
+    MOD_KW = 47,         // mod
+    MOVE_KW = 48,        // move
+    MUT_KW = 49,         // mut
+    OVERRIDE_KW = 50,    // override
+    PRIV_KW = 51,        // priv
+    PUB_KW = 52,         // pub
+    REF_KW = 53,         // ref
+    RETURN_KW = 54,      // return
+    SELF_KW = 55,        // self
+    STATIC_KW = 56,      // static
+    STRUCT_KW = 57,      // struct
+    SUPER_KW = 58,       // super
+    TRAIT_KW = 59,       // trait
+    TRUE_KW = 60,        // true
+    TYPE_KW = 61,        // type
+    TYPEOF_KW = 62,      // typeof
+    UNSAFE_KW = 63,      // unsafe
+    UNSIZED_KW = 64,     // unsized
+    USE_KW = 65,         // use
+    VIRTUAL_KW = 66,     // virtual
+    WHERE_KW = 67,       // where
+    WHILE_KW = 68,       // while
+    YIELD_KW = 69,       // yield
+    ASYNC_KW = 70,       // async
+    AWAIT_KW = 71,       // await
+    DYN_KW = 72,         // dyn
+    TRY_KW = 73,         // try
+    GEN_KW = 74,         // gen
+    AUTO_KW = 75,        // auto
+    BIKESHED_KW = 76,    // bikeshed
+    DEFAULT_KW = 77,     // default
+    MACRO_RULES_KW = 78, // macro_rules
+    PIN_KW = 79,         // pin
+    RAW_KW = 80,         // raw
+    REUSE_KW = 81,       // reuse
+    SAFE_KW = 82,        // safe
+    UNION_KW = 83,       // union
+    YEET_KW = 84,        // yeet
+    CATCH_KW = 85,
+    CONTRACT_ENSURES_KW = 86,
+    CONTRACT_REQUIRES_KW = 87,
+    DEREF_KW = 88,
+    FIELD_OF_KW = 89,
+    OFFSET_OF_KW = 90,
+    PATTERN_TYPE_KW = 91,
+    TYPE_ASCRIBE_KW = 92,
+    UNWRAP_BINDER_KW = 93,
+    VIEW_TYPE_KW = 94,
+    WRAP_BINDER_KW = 95,
+    LIFETIME_IDENT = 96,
+    CHAR = 97,
+    BYTE = 98,
+    STRING = 99,
+    BYTE_STRING = 100,
+    C_STRING = 101,
+    INT_NUMBER = 102,
+    FLOAT_NUMBER = 103,
+    SEMICOLON = 104,  // ;
+    COMMA = 105,      // ,
+    L_PAREN = 106,    // (
+    R_PAREN = 107,    // )
+    L_CURLY = 108,    // {
+    R_CURLY = 109,    // }
+    L_BRACK = 110,    // [
+    R_BRACK = 111,    // ]
+    L_ANGLE = 112,    // <
+    R_ANGLE = 113,    // >
+    AT = 114,         // @
+    POUND = 115,      // #
+    TILDE = 116,      // ~
+    QUESTION = 117,   // ?
+    DOLLAR = 118,     // $
+    AMP = 119,        // &
+    PIPE = 120,       // |
+    PLUS = 121,       // +
+    STAR = 122,       // *
+    SLASH = 123,      // /
+    CARET = 124,      // ^
+    PERCENT = 125,    // %
+    DOT = 126,        // .
+    DOT2 = 127,       // ..
+    DOT3 = 128,       // ...
+    DOT2EQ = 129,     // ..=
+    COLON = 130,      // :
+    COLON2 = 131,     // ::
+    EQ = 132,         // =
+    EQ2 = 133,        // ==
+    FAT_ARROW = 134,  // =>
+    BANG = 135,       // !
+    NEQ = 136,        // !=
+    MINUS = 137,      // -
+    THIN_ARROW = 138, // ->
+    LTEQ = 139,       // <=
+    GTEQ = 140,       // >=
+    PLUSEQ = 141,     // +=
+    MINUSEQ = 142,    // -=
+    PIPEEQ = 143,     // |=
+    AMPEQ = 144,      // &=
+    CARETEQ = 145,    // ^=
+    SLASHEQ = 146,    // /=
+    STAREQ = 147,     // *=
+    PERCENTEQ = 148,  // %=
+    AMP2 = 149,       // &&
+    PIPE2 = 150,      // ||
+    SHL = 151,        // <<
+    SHR = 152,        // >>
+    SHLEQ = 153,      // <<=
+    SHREQ = 154,      // >>=
 }
 
 /// The number of terminal symbols.
-pub const NUM_TOKENS: usize = 156;
+pub const NUM_TOKENS: usize = 155;
 
 static TOKENS: [Token; NUM_TOKENS] = [
     Token::EOI,
@@ -186,7 +185,6 @@ static TOKENS: [Token; NUM_TOKENS] = [
     Token::LIFETIME_KW,
     Token::SUFFIXED_INT,
     Token::SUFFIXED_STRING,
-    Token::RESOLVESHIFT,
     Token::WHITESPACE,
     Token::SHEBANG,
     Token::FRONTMATTER,
@@ -345,7 +343,6 @@ static TOKEN_ID: [&str; NUM_TOKENS] = [
     "LIFETIME_KW",
     "SUFFIXED_INT",
     "SUFFIXED_STRING",
-    "RESOLVESHIFT",
     "WHITESPACE",
     "SHEBANG",
     "FRONTMATTER",
@@ -504,7 +501,6 @@ static TOKEN_STR: [&str; NUM_TOKENS] = [
     "LIFETIME_KW",
     "SUFFIXED_INT",
     "SUFFIXED_STRING",
-    "RESOLVESHIFT",
     "WHITESPACE",
     "#!",
     "FRONTMATTER",

@@ -775,6 +775,7 @@ type U = Box<dyn for<'a> Fn(&'a u8)>;`,
 
 		// `impl` with a single bound is a type wherever a type without bounds is expected.
 		`fn f(x: &«impl Tr», y: *const «impl Tr2», z: &«impl (Tr)», w: &«impl for<'a> Tr<'a>») {}`,
+		`fn f(x: &«impl ?Tr», y: &«impl !Tr», z: &«impl ::Tr», w: &«impl [const] Tr») {}`,
 	}},
 	{rust.DynTraitType, []string{
 		`type T = «dyn Tr + Send + 'static»;
@@ -782,6 +783,7 @@ type U = &«dyn Fn(u8) -> u8»;
 type E = &«dyn»;
 type G = &«dyn (Tr)»;
 type H = &«dyn for<'a> Tr<'a>»;`,
+		`type T = (&«dyn ?Tr», &«dyn !Tr», &«dyn ::Tr», &«dyn [const] Tr»);`,
 		`type F = &«dyn» §+ Send;`,
 		`//@ edition:2015
 type V = Box<«dyn Tr»>;
@@ -951,6 +953,9 @@ fn g() «{ #![attr] let x = 1; x }»`,
 	}},
 	{rust.ExprStmt, []string{
 		`fn f() { «x;» «y = 1;» «g();» «if a {}» «match b {}» «{}» «loop {}» z }`,
+
+		// At the end of a block, a block-like expression is its value.
+		`fn f() { «if x {}» if y {} } fn g() { {} } fn h() { «{}» match x {} }`,
 
 		// A block-like expression ends the statement, unless `.` or `?` follows.
 		`fn f() { «if x {} else {}» «- 1;» }`,
@@ -1272,8 +1277,13 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { «return -1»; «return *x»; «return &y»; «return (z)»; «return [w]»; «return <T>::C»; «return |x| x»; }`,
 		`fn f() { «return» + 1; «return»?; «#[a] return -1»; «#[b] return» + 1; }`,
 
+		`fn f() { «return {}»; «return <T>::C»; «return &x»; «return *x»; «return |x| x»; «return || x»; «return ..»; «return ..=x»; «return (x)»; «return [x]»; }`,
+		`fn f() { «#[a] return {}»; «#[a] return <T>::C»; «#[a] return &x»; «#[a] return *x»; «#[a] return |x| x»; «#[a] return || x»; «#[a] return ..»; «#[a] return ..=x»; «#[a] return (x)»; «#[a] return [x]»; }`,
+
 		// A jump with an operand absorbs everything to its right.
 		`fn f() { «return a = b»; x + «return 1 + 2»; }`,
+		`fn f() { «return a && b»; «return a != b»; «return a <= b»; «return a ^ b»; «return a << b»; «return a / b»; «return a % b»; }`,
+		`fn f() { «return a &= b»; «return a |= b»; «return a ^= b»; }`,
 
 		// A labeled loop is an operand like any other.
 		`fn f() { «return 'a: loop {}»; }`,
@@ -1295,6 +1305,8 @@ fn g() «{ #![attr] let x = 1; x }»`,
 		`fn f() { loop { «break»; «break 'a»; «break 1»; «break 'a 1»; «break <<T as A>::B as C>::D»; } }`,
 		`/*no expectations*/ fn f() { loop { break << §1; } }`,
 		`fn f() { loop { «break -1»; «break 'a (x)»; «break» + 1; «#[a] break -1»; «#[b] break 'c -1»; «break a + b»; } }`,
+		`fn f() { loop { «break {}»; «break <T>::C»; «break &x»; «break *x»; «break |x| x»; «break || x»; «break ..»; «break ..=x»; «break (x)»; «break [x]»; } }`,
+		`fn f() { loop { «#[a] break {}»; «#[a] break <T>::C»; «#[a] break &x»; «#[a] break *x»; «#[a] break |x| x»; «#[a] break || x»; «#[a] break ..»; «#[a] break ..=x»; «#[a] break (x)»; «#[a] break [x]»; } }`,
 
 		// In a condition, `break` takes no block.
 		`fn f() { loop { if «break» {} if «break 'a» {} while «break» {} } }`,
@@ -1317,11 +1329,15 @@ fn g() «{ #![attr] let x = 1; x }»`,
 	{rust.YieldExpr, []string{
 		`fn f() { «yield»; «yield 1»; let x = «yield»; «yield <<T as A>::B as C>::D»; }`,
 		`fn f() { «yield -1»; «yield» + 1; «#[a] yield -1»; «yield a + b»; }`,
+		`fn f() { «yield {}»; «yield <T>::C»; «yield &x»; «yield *x»; «yield |x| x»; «yield || x»; «yield ..»; «yield ..=x»; «yield (x)»; «yield [x]»; }`,
+		`fn f() { «#[a] yield {}»; «#[a] yield <T>::C»; «#[a] yield &x»; «#[a] yield *x»; «#[a] yield |x| x»; «#[a] yield || x»; «#[a] yield ..»; «#[a] yield ..=x»; «#[a] yield (x)»; «#[a] yield [x]»; }`,
 		`fn f() { «#[a] yield»; }`,
 	}},
 	{rust.YeetExpr, []string{
 		`fn f() { «do yeet»; «do yeet 1»; «do yeet -1»; «do yeet» + 1; yeet; «do k#yeet»; «do k#yeet 1»; }`,
 		`fn f() { «#[a] do yeet -1»; «do yeet a + b»; «do yeet <<T as A>::B as C>::D»; }`,
+		`fn f() { «do yeet {}»; «do yeet <T>::C»; «do yeet &x»; «do yeet *x»; «do yeet |x| x»; «do yeet || x»; «do yeet ..»; «do yeet ..=x»; «do yeet (x)»; «do yeet [x]»; }`,
+		`fn f() { «#[a] do yeet {}»; «#[a] do yeet <T>::C»; «#[a] do yeet &x»; «#[a] do yeet *x»; «#[a] do yeet |x| x»; «#[a] do yeet || x»; «#[a] do yeet ..»; «#[a] do yeet ..=x»; «#[a] do yeet (x)»; «#[a] do yeet [x]»; }`,
 		`fn f() { «#[a] do yeet»; }`,
 	}},
 	{rust.BecomeExpr, []string{
@@ -1478,6 +1494,8 @@ fn g() «{ #![attr] let x = 1; x }»`,
 
 		// An operand starts after `..` wherever it can, even with a prefix operator.
 		`fn f() { «a..-1»; «..-2»; «b..*c»; «..&d»; «e..<T>::C»; «f.. «..g»»; }`,
+		`fn f() { x = «a..-1»; x = «b..*c»; x = «d.. «..»»; x = «e.. «..=f»»; x = «g..|x| x»; return «h..|| x»; }`,
+		`fn f() { x = «..-1»; x = «..*c»; x = «..<T>::C»; x = «..{}»; x = «.. «..=f»»; x = «..|x| x»; return «..|| x»; }`,
 
 		// A range binds weaker than `||` and tighter than `=`. A range that starts with `..` takes
 		// the operators to its right.

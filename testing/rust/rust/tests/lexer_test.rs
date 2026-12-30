@@ -27,7 +27,6 @@ fn test_lexer() {
         Token::LIFETIME_KW,
         Token::SUFFIXED_INT,
         Token::SUFFIXED_STRING,
-        Token::RESOLVESHIFT,
     ]
     .into_iter()
     .collect();
