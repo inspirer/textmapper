@@ -13,6 +13,7 @@ func TestLALRk(t *testing.T) {
 		input     string
 		lookahead int
 		noEoi     bool
+		ielr      bool
 		wantRR    int // expected reduce/reduce conflicts
 		wantSR    int // expected shift/reduce conflicts
 		wantLA    int // expected lookahead depth
@@ -81,6 +82,59 @@ func TestLALRk(t *testing.T) {
 			input:     `S -> aEa; S -> bEb; S -> aFb; S -> bFa; E -> e; F -> e`,
 			lookahead: 3,
 			wantRR:    2,
+		},
+		{
+			name:      "not_lalrk_ielr",
+			input:     `S -> aEa; S -> bEb; S -> aFb; S -> bFa; E -> e; F -> e`,
+			lookahead: 1,
+			ielr:      true,
+			wantRR:    0,
+		},
+		{
+			// E and F have a conflict on c after a, and so do G and H after b.
+			name: "ielr_distinct_conflicts",
+			input: `S -> aGa; S -> aHb; S -> aEc; S -> aFc; S -> aEx; S -> aFy; S -> bGb; S -> bHa; S -> bGc; S -> bHc; ` +
+				`S -> bEx; S -> bFy; E -> e; F -> e; G -> e; H -> e`,
+			lookahead: 1,
+			ielr:      true,
+			wantRR:    2,
+		},
+		{
+			// G and H need the second token.
+			name:      "ielr_and_lalr2",
+			input:     `S -> aEa; S -> bEb; S -> aFb; S -> bFa; E -> e; F -> e; S -> Gab; S -> Hac; G -> e; H -> e`,
+			lookahead: 2,
+			ielr:      true,
+			wantRR:    0,
+			wantLA:    2,
+		},
+		{
+			// E and F compete only after a. If this context is mixed up with the other one, the second
+			// token does not help anymore.
+			name:      "ielr_conflict_in_one_context",
+			input:     `S -> aExy; S -> aFxz; S -> bExz; S -> bFw; E -> e; E -> ew; F -> e %S w`,
+			lookahead: 2,
+			ielr:      true,
+			wantRR:    0,
+			wantLA:    2,
+		},
+		{
+			// The second token helps after both a and b, but it means the opposite there.
+			name:      "ielr_conflict_in_two_contexts",
+			input:     `S -> aExy; S -> aFxz; S -> aEw; S -> bExz; S -> bFxy; S -> cFw; S -> cE; E -> e; F -> e`,
+			lookahead: 2,
+			ielr:      true,
+			wantRR:    0,
+			wantLA:    2,
+		},
+		{
+			// All contexts have the same first token, so they still share a state, and LALR(2) mixes up
+			// the second one.
+			name:      "ielr_and_lalr2_contexts",
+			input:     `S -> pEab; S -> pFac; S -> qEac; S -> qFab; E -> e; F -> e`,
+			lookahead: 2,
+			ielr:      true,
+			wantRR:    1,
 		},
 		{
 			// LALR(3) grammar: S -> Aabc | Babd; A -> e; B -> e
@@ -174,6 +228,7 @@ func TestLALRk(t *testing.T) {
 
 			tables, err := Compile(g, Options{
 				Lookahead: tc.lookahead,
+				IELR:      tc.ielr,
 			})
 			if tables.RR != tc.wantRR {
 				t.Errorf("reduce/reduce conflicts: got %d, want %d\nerrors: %v", tables.RR, tc.wantRR, err)

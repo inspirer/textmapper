@@ -286,6 +286,7 @@ type Options struct {
 	WriteBison             bool // Output the expanded grammar in a Bison-like format.
 	OptimizeTables         bool
 	MinimizeDFA            bool
+	IELR                   bool   // Accept all LR(1) grammars, by copying the LALR(1) states that mix up different contexts.
 	DefaultReduce          bool   // Prefer some common reduction to errors in non-LR0 states to compress tables even further.
 	NoEmptyRules           bool   // Report empty rules without an %empty marker. True by default for C++.
 	MaxLookahead           int    // If set, all lookaheads expressions will be validated to fit this limit.

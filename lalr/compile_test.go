@@ -47,10 +47,12 @@ func TestEmpty(t *testing.T) {
 	}
 }
 
-var stateTests = []struct {
+type stateTest struct {
 	input string
 	want  []string
-}{
+}
+
+var stateTests = []stateTest{
 	{`S ->; S -> a`, []string{
 		`0 (LA): a -> 1; S -> 2; reduce S [EOI]; resolved: a->shift EOI->{S:};`,
 		`1 (from 0, a): S: a _;`,
@@ -477,10 +479,7 @@ var stateTests = []struct {
 }
 
 // The "^" character stands for the .greedy marker.
-var greedyTests = []struct {
-	input string
-	want  []string
-}{
+var greedyTests = []stateTest{
 	// The second rule is dropped after a.
 	{`S -> a^bC; S -> ab; C -> c; C ->`, []string{
 		`0: a -> 1; S -> 5;`,
@@ -537,30 +536,17 @@ var greedyTests = []struct {
 }
 
 func TestStates(t *testing.T) {
-	for _, tc := range slices.Concat(stateTests, greedyTests) {
+	testStates(t, slices.Concat(stateTests, greedyTests), Options{Verbose: true})
+}
+
+func testStates(t *testing.T, tests []stateTest, opts Options) {
+	for _, tc := range tests {
 		g, err := parseGrammar(tc.input)
 		if err != nil {
 			t.Errorf("parseGrammar(%v) failed with %v", tc.input, err)
 			continue
 		}
-		c := &compiler{
-			grammar: g,
-			out: &Tables{
-				DefaultEnc: &DefaultEnc{},
-			},
-			empty: container.NewBitSet(len(g.Symbols)),
-		}
-		c.init()
-		c.computeEmpty()
-		c.computeSets()
-		c.computeStates()
-		c.computeNonEmpty()
-
-		c.initLalr()
-		c.buildLA(false /*useTransitions*/, true /*stats*/)
-
-		c.populateTables(true /*debugConflicts*/)
-		c.reportConflicts(true /*verbose*/, false /*includeResolved*/)
+		c := compile(g, opts)
 
 		var buf strings.Builder
 		seen := container.NewBitSet(c.grammar.Terminals)

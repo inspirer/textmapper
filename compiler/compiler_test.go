@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -712,6 +713,55 @@ sign : '+' ;
 		}
 		if diff := dump.Diff(tc.want, got); diff != "" {
 			t.Errorf("Compile(%v) produced sets diff (-want +got):\n%v", tc.grammar, diff)
+		}
+	}
+}
+
+func TestIELR(t *testing.T) {
+	const grammar = `
+		language ielr(go);
+		%s
+
+		:: lexer
+
+		'a': /a/
+		'b': /b/
+		'e': /e/
+
+		:: parser
+
+		%%input S;
+
+		S : 'a' E 'a' | 'b' E 'b' | 'a' F 'b' | 'b' F 'a' ;
+		E : 'e' ;
+		F : 'e' ;
+	`
+	for _, tc := range []struct {
+		option    string
+		wantErr   string
+		wantState string
+	}{
+		{"", "conflicts: 0 shift/reduce and 2 reduce/reduce", ""},
+		{"ielr = false", "conflicts: 0 shift/reduce and 2 reduce/reduce", ""},
+		{"ielr = 1", "bool is expected", ""},
+		{"ielr = true", "", `state 14 (from 2 on 'e', copy of 3)
+	E: 'e' _ { reduce to E lookahead ['b'] }
+	F: 'e' _ { reduce to F lookahead ['a'] }
+`},
+	} {
+		g, err := Compile(t.Context(), "ielr.tm", fmt.Sprintf(grammar, tc.option), Params{DebugTables: true})
+		if tc.wantErr != "" {
+			if !slices.ContainsFunc(status.FromError(err), func(e *status.Error) bool { return e.Msg == tc.wantErr }) {
+				t.Errorf("Compile(%q) = %v, want: %v", tc.option, err, tc.wantErr)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("Compile(%q) failed with %v", tc.option, err)
+			continue
+		}
+		if got := strings.Join(g.Parser.Tables.DebugInfo, "\n"); !strings.Contains(got, tc.wantState) {
+			t.Errorf("Compile(%q) produced:\n%v\nwant:\n%v", tc.option, got, tc.wantState)
 		}
 	}
 }

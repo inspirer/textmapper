@@ -108,6 +108,8 @@ func (p *optionsParser) parseFrom(file ast.File) {
 			opts.OptimizeTables = p.parseExpr(opt.Value(), opts.OptimizeTables).(bool)
 		case "minimizeDFA":
 			opts.MinimizeDFA = p.parseExpr(opt.Value(), opts.MinimizeDFA).(bool)
+		case "ielr":
+			opts.IELR = p.parseExpr(opt.Value(), opts.IELR).(bool)
 		case "defaultReduce":
 			opts.DefaultReduce = p.parseExpr(opt.Value(), opts.DefaultReduce).(bool)
 		case "noEmptyRules":

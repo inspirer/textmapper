@@ -17,6 +17,7 @@ import (
 // Options parameterizes the LALR table generation.
 type Options struct {
 	Lookahead      int  // if non-zero, number of lookahead tokens available to the LALR algorithm
+	IELR           bool // copy states where LALR would mix up contexts that need different actions
 	Optimize       bool // compress tables for faster lookups
 	MinimizeDFA    bool // minimize number of states by merging similar ones. This incurs a 15-20% compilation overhead.
 	DefaultReduce  bool // Bison compatibility mode, perform a default reduction in non-LR(0) states instead of reporting an error
@@ -28,6 +29,11 @@ type Options struct {
 
 // Compile generates LALR tables for a given grammar.
 func Compile(grammar *Grammar, opts Options) (*Tables, error) {
+	c := compile(grammar, opts)
+	return c.out, c.s.Err()
+}
+
+func compile(grammar *Grammar, opts Options) *compiler {
 	c := &compiler{
 		grammar:   grammar,
 		lookahead: max(opts.Lookahead, 1),
@@ -48,6 +54,17 @@ func Compile(grammar *Grammar, opts Options) (*Tables, error) {
 
 	useTransitions := c.lookahead > 1
 	c.buildLA(useTransitions, opts.CollectStats)
+	if opts.IELR {
+		start, states := time.Now(), len(c.states)
+		if c.splitStates() {
+			c.computeNonEmpty()
+			c.initLalr()
+			c.buildLA(useTransitions, opts.CollectStats)
+		}
+		if opts.CollectStats {
+			c.out.DebugInfo = append(c.out.DebugInfo, fmt.Sprintf("IELR: added %v states (in %v)", len(c.states)-states, time.Since(start)))
+		}
+	}
 
 	c.populateTables(opts.DebugConflicts)
 	if c.lookahead > 1 {
@@ -67,7 +84,7 @@ func Compile(grammar *Grammar, opts Options) (*Tables, error) {
 		numRules := len(c.out.RuleLen) // takes into account runtime lookahead rules
 		c.out.Optimized = Optimize(c.out.DefaultEnc, grammar.Terminals, numRules, opts.DefaultReduce)
 	}
-	return c.out, c.s.Err()
+	return c
 }
 
 type compiler struct {
@@ -164,6 +181,13 @@ func (c *compiler) init() {
 
 	// Initialize runtime lookahead planner.
 	c.planner.init(c.grammar)
+
+	c.precGroup = make(map[Sym]int)
+	for group, prec := range c.grammar.Precedence {
+		for _, term := range prec.Terminals {
+			c.precGroup[term] = group
+		}
+	}
 }
 
 // computeEmpty computes the set of nullable nonterminals.
@@ -515,6 +539,19 @@ func (c *compiler) rule(item int) int {
 	return -1 - c.right[i]
 }
 
+// ruleEnd returns the item where all symbols of the rule have been parsed.
+func (c *compiler) ruleEnd(rule int) int {
+	if rule+1 < len(c.index) {
+		return c.index[rule+1] - 1
+	}
+	return len(c.right) - 1
+}
+
+// lhs returns the nonterminal (not counting terminals) that the item belongs to.
+func (c *compiler) lhs(item int) int {
+	return int(c.grammar.Rules[c.rule(item)].LHS) - c.grammar.Terminals
+}
+
 func (c *compiler) initLalr() {
 	// Initialize per-state variables.
 	var n int
@@ -796,13 +833,6 @@ func (c *compiler) selectGoto(state int, sym Sym) int {
 }
 
 func (c *compiler) populateTables(debugConflicts bool) {
-	c.precGroup = make(map[Sym]int)
-	for group, prec := range c.grammar.Precedence {
-		for _, term := range prec.Terminals {
-			c.precGroup[term] = group
-		}
-	}
-
 	seen := container.NewBitSet(c.grammar.Terminals)
 	actionset := make([]int, c.grammar.Terminals)
 	next := make([]int, c.grammar.Terminals)
