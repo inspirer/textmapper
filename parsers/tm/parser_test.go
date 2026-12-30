@@ -58,6 +58,16 @@ var parseTests = []struct {
 	{tm.Rule, []string{
 		parserPre + " a : /* empty */ «»| «abc» | «abc -> def» ; ",
 	}},
+	{tm.RhsShift, []string{
+		parserPre + " a : b «%shift c» | b «%shift 'c'» -> d | b «%shift set(first c | ~d)» {} | «%shift c» %prec d ; ",
+		parserPre + " a : shift reduce «%shift reduce» %reduce shift ; ",
+		parserPre + " a : b (c «%shift d» | e)+ ; ",
+		parserPre + " a : b «%shift c» §* ; ",
+	}},
+	{tm.RhsReduce, []string{
+		parserPre + " a : b «%reduce c» | b «%reduce 'c'» -> d | b «%reduce set(first c | ~d)» {} | %empty «%reduce c» ; ",
+		parserPre + " a : shift reduce %shift reduce «%reduce shift» ; ",
+	}},
 	{tm.DirectiveExpect, []string{
 		parserPre + ` «%expect 0;» `,
 	}},

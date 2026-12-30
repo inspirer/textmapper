@@ -79,6 +79,7 @@
 %token PARAM
 %token PARSER
 %token PREC
+%token REDUCE
 %token RIGHT
 %token CHAR_S
 %token SHIFT
@@ -95,6 +96,7 @@ identifier :
 | INLINE
 | PREC
 | SHIFT
+| REDUCE
 | INPUT
 | LEFT
 | RIGHT
@@ -131,6 +133,7 @@ identifier_Keywords :
 | INLINE
 | PREC
 | SHIFT
+| REDUCE
 | INPUT
 | LEFT
 | RIGHT
@@ -175,6 +178,7 @@ identifier_Str :
 | INLINE
 | PREC
 | SHIFT
+| REDUCE
 | INPUT
 | LEFT
 | RIGHT
@@ -552,6 +556,10 @@ rhsPart :
 | rhsLookahead
 | REM EMPTY
 | REM PREC symref
+| REM SHIFT symref
+| REM SHIFT rhsSet
+| REM REDUCE symref
+| REM REDUCE rhsSet
 ;
 
 rhsPart_OrSyntaxError :
@@ -561,6 +569,10 @@ rhsPart_OrSyntaxError :
 | rhsLookahead
 | REM EMPTY
 | REM PREC symref
+| REM SHIFT symref
+| REM SHIFT rhsSet
+| REM REDUCE symref
+| REM REDUCE rhsSet
 | syntax_problem
 ;
 

@@ -82,7 +82,9 @@ const (
 	RhsPlusList          // ruleParts=(RhsPart)+ ListSeparator
 	RhsPlusQuantifier    // inner=RhsPart
 	RhsPrec              // Symref
+	RhsReduce            // RhsSet? Symref?
 	RhsSet               // expr=SetExpression
+	RhsShift             // RhsSet? Symref?
 	RhsStarList          // ruleParts=(RhsPart)+ ListSeparator
 	RhsStarQuantifier    // inner=RhsPart
 	RhsSymbol            // reference=Symref
@@ -180,7 +182,9 @@ var nodeTypeStr = [...]string{
 	"RhsPlusList",
 	"RhsPlusQuantifier",
 	"RhsPrec",
+	"RhsReduce",
 	"RhsSet",
+	"RhsShift",
 	"RhsStarList",
 	"RhsStarQuantifier",
 	"RhsSymbol",
@@ -291,7 +295,9 @@ var RhsPart = []NodeType{
 	RhsPlusList,
 	RhsPlusQuantifier,
 	RhsPrec,
+	RhsReduce,
 	RhsSet,
+	RhsShift,
 	RhsStarList,
 	RhsStarQuantifier,
 	RhsSymbol,

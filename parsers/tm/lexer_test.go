@@ -162,6 +162,7 @@ var lexerTests = []struct {
 	{token.PARAM, []string{`«param»`}},
 	{token.PARSER, []string{`«parser»`}},
 	{token.PREC, []string{`«prec»`}},
+	{token.REDUCE, []string{`«reduce»`}},
 	{token.RIGHT, []string{`«right»`}},
 	{token.CHAR_S, []string{`«s»`}},
 	{token.SHIFT, []string{`«shift»`}},

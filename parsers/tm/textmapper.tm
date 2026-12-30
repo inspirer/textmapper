@@ -112,6 +112,7 @@ quoted_id:   /'([^\n\\']|\\.)*'/
 'param':     /param/
 'parser':    /parser/
 'prec':      /prec/
+'reduce':    /reduce/
 'right':     /right/
 's':         /s/
 'shift':     /shift/
@@ -143,7 +144,7 @@ identifier<flag Keywords = false, flag Str = false> -> Identifier:
   | [Str] scon
 
 # Soft keywords
-  | 'brackets' | 'inline'    | 'prec'     | 'shift'     | 'input'
+  | 'brackets' | 'inline'    | 'prec'     | 'shift'     | 'reduce'    | 'input'
   | 'left'     | 'right'     | 'nonassoc' | 'generate'  | 'assert'  | 'empty'
   | 'nonempty' | 'global'    | 'explicit' | 'lookahead' | 'param'   | 'flag'
   | 'no-eoi'   | 's'         | 'x'        | 'expect'    | 'expect-rr'
@@ -349,8 +350,10 @@ rhsPart<OrSyntaxError> -> RhsPart:
   | command
   | rhsStateMarker
   | rhsLookahead
-  | '%' 'empty'                 -> RhsEmpty
-  | '%' 'prec' symref<~Args>    -> RhsPrec
+  | '%' 'empty'                           -> RhsEmpty
+  | '%' 'prec' symref<~Args>              -> RhsPrec
+  | '%' 'shift' (symref<~Args> | rhsSet)  -> RhsShift
+  | '%' 'reduce' (symref<~Args> | rhsSet) -> RhsReduce
   | [OrSyntaxError] syntax_problem
 ;
 
@@ -515,7 +518,7 @@ expression -> Expression:
 		}
 	case token.ID, token.LEFT, token.RIGHT, token.NONASSOC, token.GENERATE,
     token.ASSERT, token.EMPTY, token.BRACKETS, token.INLINE, token.PREC,
-    token.SHIFT, token.INPUT, token.NONEMPTY, token.GLOBAL,
+    token.SHIFT, token.REDUCE, token.INPUT, token.NONEMPTY, token.GLOBAL,
     token.EXPLICIT, token.LOOKAHEAD, token.PARAM, token.FLAG, token.CHAR_S,
     token.CHAR_X, token.CLASS, token.INTERFACE, token.SPACE,
 		token.LAYOUT, token.LANGUAGE, token.LALR, token.EXTEND:

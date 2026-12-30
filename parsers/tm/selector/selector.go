@@ -80,7 +80,9 @@ var (
 	RhsPlusList          = func(t tm.NodeType) bool { return t == tm.RhsPlusList }
 	RhsPlusQuantifier    = func(t tm.NodeType) bool { return t == tm.RhsPlusQuantifier }
 	RhsPrec              = func(t tm.NodeType) bool { return t == tm.RhsPrec }
+	RhsReduce            = func(t tm.NodeType) bool { return t == tm.RhsReduce }
 	RhsSet               = func(t tm.NodeType) bool { return t == tm.RhsSet }
+	RhsShift             = func(t tm.NodeType) bool { return t == tm.RhsShift }
 	RhsStarList          = func(t tm.NodeType) bool { return t == tm.RhsStarList }
 	RhsStarQuantifier    = func(t tm.NodeType) bool { return t == tm.RhsStarQuantifier }
 	RhsSymbol            = func(t tm.NodeType) bool { return t == tm.RhsSymbol }

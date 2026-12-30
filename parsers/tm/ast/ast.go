@@ -91,7 +91,9 @@ func (n RhsPlusAssignment) TmNode() *Node    { return n.Node }
 func (n RhsPlusList) TmNode() *Node          { return n.Node }
 func (n RhsPlusQuantifier) TmNode() *Node    { return n.Node }
 func (n RhsPrec) TmNode() *Node              { return n.Node }
+func (n RhsReduce) TmNode() *Node            { return n.Node }
 func (n RhsSet) TmNode() *Node               { return n.Node }
+func (n RhsShift) TmNode() *Node             { return n.Node }
 func (n RhsStarList) TmNode() *Node          { return n.Node }
 func (n RhsStarQuantifier) TmNode() *Node    { return n.Node }
 func (n RhsSymbol) TmNode() *Node            { return n.Node }
@@ -249,7 +251,9 @@ func (RhsPlusAssignment) rhsPartNode() {}
 func (RhsPlusList) rhsPartNode()       {}
 func (RhsPlusQuantifier) rhsPartNode() {}
 func (RhsPrec) rhsPartNode()           {}
+func (RhsReduce) rhsPartNode()         {}
 func (RhsSet) rhsPartNode()            {}
+func (RhsShift) rhsPartNode()          {}
 func (RhsStarList) rhsPartNode()       {}
 func (RhsStarQuantifier) rhsPartNode() {}
 func (RhsSymbol) rhsPartNode()         {}
@@ -1131,6 +1135,20 @@ func (n RhsPrec) Symref() Symref {
 	return Symref{child}
 }
 
+type RhsReduce struct {
+	*Node
+}
+
+func (n RhsReduce) RhsSet() (RhsSet, bool) {
+	child := n.Child(selector.RhsSet)
+	return RhsSet{child}, child.IsValid()
+}
+
+func (n RhsReduce) Symref() (Symref, bool) {
+	child := n.Child(selector.Symref)
+	return Symref{child}, child.IsValid()
+}
+
 type RhsSet struct {
 	*Node
 }
@@ -1138,6 +1156,20 @@ type RhsSet struct {
 func (n RhsSet) Expr() SetExpression {
 	child := n.Child(selector.SetExpression)
 	return ToTmNode(child).(SetExpression)
+}
+
+type RhsShift struct {
+	*Node
+}
+
+func (n RhsShift) RhsSet() (RhsSet, bool) {
+	child := n.Child(selector.RhsSet)
+	return RhsSet{child}, child.IsValid()
+}
+
+func (n RhsShift) Symref() (Symref, bool) {
+	child := n.Child(selector.Symref)
+	return Symref{child}, child.IsValid()
 }
 
 type RhsStarList struct {

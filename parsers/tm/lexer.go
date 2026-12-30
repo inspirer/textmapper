@@ -187,7 +187,7 @@ recovered:
 				break
 			}
 			if hash == 0x6856c82 && "shift" == l.source[l.tokenOffset:l.offset] {
-				rule = 77
+				rule = 78
 				break
 			}
 		case 6:
@@ -196,7 +196,7 @@ recovered:
 				break
 			}
 			if hash == 0x688f106 && "space" == l.source[l.tokenOffset:l.offset] {
-				rule = 78
+				rule = 79
 				break
 			}
 		case 7:
@@ -259,7 +259,7 @@ recovered:
 			}
 		case 28:
 			if hash == 0x677c21c && "right" == l.source[l.tokenOffset:l.offset] {
-				rule = 75
+				rule = 76
 				break
 			}
 		case 31:
@@ -299,6 +299,11 @@ recovered:
 				rule = 45
 				break
 			}
+		case 38:
+			if hash == 0xc846f566 && "reduce" == l.source[l.tokenOffset:l.offset] {
+				rule = 75
+				break
+			}
 		case 40:
 			if hash == 0x53d6f968 && "nonassoc" == l.source[l.tokenOffset:l.offset] {
 				rule = 70
@@ -325,7 +330,7 @@ recovered:
 				break
 			}
 			if hash == 0x73 && "s" == l.source[l.tokenOffset:l.offset] {
-				rule = 76
+				rule = 77
 				break
 			}
 		case 52:
@@ -348,7 +353,7 @@ recovered:
 				break
 			}
 			if hash == 0x78 && "x" == l.source[l.tokenOffset:l.offset] {
-				rule = 79
+				rule = 80
 				break
 			}
 		case 57:
@@ -407,7 +412,7 @@ recovered:
 		}
 	case token.ID, token.LEFT, token.RIGHT, token.NONASSOC, token.GENERATE,
 		token.ASSERT, token.EMPTY, token.BRACKETS, token.INLINE, token.PREC,
-		token.SHIFT, token.INPUT, token.NONEMPTY, token.GLOBAL,
+		token.SHIFT, token.REDUCE, token.INPUT, token.NONEMPTY, token.GLOBAL,
 		token.EXPLICIT, token.LOOKAHEAD, token.PARAM, token.FLAG, token.CHAR_S,
 		token.CHAR_X, token.CLASS, token.INTERFACE, token.SPACE,
 		token.LAYOUT, token.LANGUAGE, token.LALR, token.EXTEND:

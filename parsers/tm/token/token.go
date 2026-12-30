@@ -88,6 +88,7 @@ const (
 	PARAM         // param
 	PARSER        // parser
 	PREC          // prec
+	REDUCE        // reduce
 	RIGHT         // right
 	CHAR_S        // s
 	SHIFT         // shift
@@ -176,6 +177,7 @@ var tokenStr = [...]string{
 	"param",
 	"parser",
 	"prec",
+	"reduce",
 	"right",
 	"s",
 	"shift",

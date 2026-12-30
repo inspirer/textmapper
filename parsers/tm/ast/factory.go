@@ -150,8 +150,12 @@ func ToTmNode(n *Node) TmNode {
 		return &RhsPlusQuantifier{n}
 	case tm.RhsPrec:
 		return &RhsPrec{n}
+	case tm.RhsReduce:
+		return &RhsReduce{n}
 	case tm.RhsSet:
 		return &RhsSet{n}
+	case tm.RhsShift:
+		return &RhsShift{n}
 	case tm.RhsStarList:
 		return &RhsStarList{n}
 	case tm.RhsStarQuantifier:
