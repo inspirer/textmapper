@@ -18,6 +18,7 @@ import (
 	"github.com/inspirer/textmapper/status"
 	"github.com/inspirer/textmapper/syntax"
 	"github.com/inspirer/textmapper/util/diff"
+	"github.com/inspirer/textmapper/util/dump"
 )
 
 var testFiles = []string{
@@ -616,6 +617,69 @@ func gotArgRefs(e *syntax.Expr, grammar *grammar.Grammar) string {
 		ret = append(ret, serializeArgRefs(argRefs, grammar))
 	}
 	return "[" + strings.Join(ret, " ") + "]"
+}
+
+func TestNamedSets(t *testing.T) {
+	const pre = `
+language test(go);
+:: lexer
+'x': /x/
+'y': /y/
+'+': /\+/
+error:
+:: parser
+`
+	tests := []struct {
+		grammar string
+		want    []string
+	}{
+		{
+			// Other names for a set, some of them are used before the set is declared.
+			grammar: `
+input : 'x' 'y' ;
+%generate Early = set(Earlier);
+%generate Earlier = set((Main));
+%generate Main = set('x' | 'y');
+%generate Late = set(Main);
+%generate NotX = set(Early & ~'x');
+%generate NotY = set(EarlyX & ~'y');
+%generate EarlyX = set(OnlyX);
+%generate OnlyX = set('x');
+%generate Self = set(Self);
+`,
+			want: []string{
+				"Early: set(CHAR_X | CHAR_Y) = 'x' 'y'",
+				"Earlier: set(CHAR_X | CHAR_Y) = 'x' 'y'",
+				"Main: set(CHAR_X | CHAR_Y) = 'x' 'y'",
+				"Late: set(CHAR_X | CHAR_Y) = 'x' 'y'",
+				"NotX: set((CHAR_X | CHAR_Y) & ~(CHAR_X)) = 'y'",
+				"NotY: set(CHAR_X & ~(CHAR_Y)) = 'x'",
+				"EarlyX: set(CHAR_X) = 'x'",
+				"OnlyX: set(CHAR_X) = 'x'",
+				"Self: set(EOI & ~EOI) =",
+				"afterErr: set(follow ERROR) =",
+			},
+		},
+	}
+	for _, tc := range tests {
+		g, err := Compile(t.Context(), "test.tm", pre+tc.grammar, Params{})
+		if err != nil {
+			t.Errorf("Compile(%v) failed: %v", tc.grammar, err)
+			continue
+		}
+		var got []string
+		for _, set := range g.Sets {
+			var sb strings.Builder
+			fmt.Fprintf(&sb, "%v: %v =", set.Name, set.Expr)
+			for _, sym := range set.Terminals {
+				sb.WriteString(" " + g.Syms[sym].Name)
+			}
+			got = append(got, sb.String())
+		}
+		if diff := dump.Diff(tc.want, got); diff != "" {
+			t.Errorf("Compile(%v) produced sets diff (-want +got):\n%v", tc.grammar, diff)
+		}
+	}
 }
 
 func TestMinimizeDFA(t *testing.T) {

@@ -385,7 +385,12 @@ func (c *syntaxLoader) collectDirectives(p ast.ParserSection) {
 	}
 	// Sets pass 2. Resolve the rhs.
 	for _, s := range setsToResolve {
-		*c.out.Sets[s.index] = *c.convertSet(s.expr)
+		set := c.convertSet(s.expr)
+		if slices.Contains(c.out.Sets, set) {
+			// This is another name for a set that we might not have resolved yet. Refer to it.
+			set = &syntax.TokenSet{Kind: syntax.Union, Sub: []*syntax.TokenSet{set}, Origin: s.expr.TmNode()}
+		}
+		*c.out.Sets[s.index] = *set
 	}
 
 	for _, mapping := range c.mapping {

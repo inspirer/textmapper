@@ -492,11 +492,17 @@ const maxSetParts = 5_000
 func (ts *TokenSet) String(m *Model) string {
 	seen := make(map[*TokenSet]bool)
 	var parts int
-	var visit func(ts *TokenSet) string
-	visit = func(t *TokenSet) string {
+	var visit func(ts *TokenSet, nested bool) string
+	visit = func(t *TokenSet, nested bool) string {
+		wrap := func(text string) string {
+			if nested {
+				return "(" + text + ")"
+			}
+			return text
+		}
 		if seen[t] {
 			// Cycle detected, return an empty terminal set.
-			return "EOI & ~EOI"
+			return wrap("EOI & ~EOI")
 		}
 		parts++
 		seen[t] = true
@@ -514,8 +520,11 @@ func (ts *TokenSet) String(m *Model) string {
 		case Precede:
 			return "precede " + m.Ref(t.Symbol, t.Args)
 		case Complement:
-			return fmt.Sprintf("~(%v)", visit(t.Sub[0]))
+			return fmt.Sprintf("~(%v)", visit(t.Sub[0], false /*nested*/))
 		case Union, Intersection:
+			if len(t.Sub) == 1 {
+				return visit(t.Sub[0], nested) // another name for the same set
+			}
 			var buf strings.Builder
 			for i, sub := range t.Sub {
 				if i > 0 {
@@ -530,19 +539,15 @@ func (ts *TokenSet) String(m *Model) string {
 					}
 				}
 
-				text := visit(sub)
-				if sub.Kind == Union || sub.Kind == Intersection {
-					text = fmt.Sprintf("(%v)", text)
-				}
-				buf.WriteString(text)
+				buf.WriteString(visit(sub, true /*nested*/))
 			}
-			return buf.String()
+			return wrap(buf.String())
 		default:
 			log.Fatalf("cannot stringify TokenSet Kind=%v", t.Kind)
 			return ""
 		}
 	}
-	return visit(ts)
+	return visit(ts, false /*nested*/)
 }
 
 // SetOp is a set operator.
