@@ -9,7 +9,7 @@ import * as listener from './listener';
 // TokenStream post-processes lexer output for consumption by the parser.
 export class TokenStream {
   _lexer: lexer.Lexer;
-  _listener: listener.Listener; // for ingesting tokens into the AST, nil during lookaheads
+  _listener: listener.Listener | null; // for ingesting tokens into the AST, null during lookaheads
   _pending: common.Symbol[];
   constructor(content: string, l: listener.Listener) {
     this._lexer = new lexer.Lexer(content);
@@ -18,9 +18,13 @@ export class TokenStream {
     this._pending = [];
   }
 
+  // copy forks the stream in its current state.
   copy(): TokenStream {
-    let copy = JSON.parse(JSON.stringify(this))
-    return copy as TokenStream;
+    const copy: TokenStream = Object.assign(Object.create(TokenStream.prototype), this);
+    copy._lexer = this._lexer.copy();
+    copy._listener = null;
+    copy._pending = [];
+    return copy;
   }
 
   private reportIgnored(tok: common.Symbol) : void {
@@ -38,13 +42,13 @@ export class TokenStream {
     if (common.debugSyntax) {
       common.debugLog("ignored:", TokenType[tok.symbol], "as", t);
     }
-    this._listener(t, tok.offset, tok.endoffset);
+    this._listener?.(t, tok.offset, tok.endoffset);
   }
 
   // flush is called for every "shifted" token to report it together with any pending tokens
   // to the listener.
   flush(sym: common.Symbol) : void {
-    if (this._listener === null || this._listener === undefined) {
+    if (this._listener === null) {
       return;
     }
     let flushed = false;
@@ -78,10 +82,6 @@ export class TokenStream {
   // value returns the value of the last token returned by next().
   value() : any {
     return this._lexer.value();
-  }
-
-  line() : number {
-    return this._lexer.line();
   }
 
   pending() : common.Symbol[] {

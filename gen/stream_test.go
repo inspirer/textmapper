@@ -43,7 +43,7 @@ func TestTokenStream(t *testing.T) {
 			"value: stream.value(),",
 			"value() : any {",
 			"stream.flush(this._next);",
-			"  flush(sym: common.Symbol) : void {\n    if (this._listener === null || this._listener === undefined) {\n      return;\n    }\n    switch (sym.symbol) {\n      case TokenType.NUM:\n        this._listener(listener.NodeType.Num, sym.offset, sym.endoffset);",
+			"  flush(sym: common.Symbol) : void {\n    if (this._listener === null) {\n      return;\n    }\n    switch (sym.symbol) {\n      case TokenType.NUM:\n        this._listener(listener.NodeType.Num, sym.offset, sym.endoffset);",
 		}},
 	}
 	for _, tc := range tests {

@@ -14,7 +14,7 @@ import * as {{template "listenerPkg"}} from './listener';
 export class TokenStream {
   _lexer: {{template "lexerPkg"}}.Lexer;
 {{ if .Parser.Types -}}
-  _listener: {{template "listenerTypeRef"}}; // for ingesting tokens into the AST, nil during lookaheads
+  _listener: {{template "listenerTypeRef"}} | null; // for ingesting tokens into the AST, null during lookaheads
 {{ end -}}
 {{ if .ReportTokens true -}}
   _pending: {{template "commonPkg"}}.Symbol[];
@@ -56,9 +56,17 @@ export class TokenStream {
 
 {{- define "streamCopy" -}}
 {{ if .Options.IsEnabled "streamCopy" -}}
+  // copy forks the stream in its current state.
   copy(): TokenStream {
-    let copy = JSON.parse(JSON.stringify(this))
-    return copy as TokenStream;
+    const copy: TokenStream = Object.assign(Object.create(TokenStream.prototype), this);
+    copy._lexer = this._lexer.copy();
+{{ if .Parser.Types -}}
+    copy._listener = null;
+{{ end -}}
+{{ if .ReportTokens true -}}
+    copy._pending = [];
+{{ end -}}
+    return copy;
   }
 
 {{ end -}}
@@ -93,7 +101,7 @@ export class TokenStream {
     if ({{template "commonPkg"}}.debugSyntax) {
       {{template "commonPkg"}}.debugLog("ignored:", {{template "tokenTypeRef" $}}[tok.symbol], "as", t);
     }
-    this._listener(t, {{if .Parser.UsedFlags}}{{if .Lexer.UsedFlags}}flags{{else}}0{{end}}, {{end}}tok.offset, tok.endoffset);
+    this._listener?.(t, {{if .Parser.UsedFlags}}{{if .Lexer.UsedFlags}}flags{{else}}0{{end}}, {{end}}tok.offset, tok.endoffset);
   }
 
 {{ end -}}
@@ -105,7 +113,7 @@ export class TokenStream {
   // flush is called for every "shifted" token to report it together with any pending tokens
   // to the listener.
   flush(sym: {{template "commonPkg"}}.Symbol) : void {
-    if (this._listener === null || this._listener === undefined) {
+    if (this._listener === null) {
       return;
     }
 {{ if .ReportTokens true -}}

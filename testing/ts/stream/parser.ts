@@ -16,13 +16,79 @@ export type ErrorHandler = (err: SyntaxError) => boolean;
 export const StopOnFirstError : ErrorHandler = (err : SyntaxError) : boolean => false;
 
 export type SyntaxError = {
-  line: number;
   offset: number;
   endoffset: number;
 };
 
 export function ErrorMsg(err : SyntaxError) : string {
-  return "syntax error at line " + err.line;
+  return "syntax error";
+}
+
+function atStartOfAssignment(stream: stream.TokenStream, next: common.Symbol) : boolean {
+  if (common.debugSyntax) {
+    common.debugLog("lookahead StartOfAssignment, next:", ptables.symbolName(next.symbol));
+  }
+  return lookahead(stream, next, 3, 43);
+}
+
+function lookahead(ts: stream.TokenStream, next: common.Symbol, start: number, end: number) : boolean {
+  let stream = ts.copy();
+  let state = start;
+  let stack: common.StackEntry[] = [{ sym: new common.Symbol(ptables.noToken, 0, 0), state: state, value: {} }];
+
+  while (state !== end) {
+    let action = ptables.tmAction[state];
+    if (action < -2) {
+      // Lookahead is needed.
+      if (next.symbol === ptables.noToken) {
+        next = stream.next(stack, end);
+      }
+      action = lalr(action, next.symbol);
+    }
+
+    if (action >= 0) {
+      // Reduce.
+      let rule = action;
+      let ln = ptables.tmRuleLen[rule];
+
+      let entry: common.StackEntry = { sym: new common.Symbol(ptables.tmRuleSymbol[rule], 0, 0), state: 0, value: {} };
+      stack.length -= ln;
+      if (common.debugSyntax) {
+        common.debugLog("lookahead reduced to:", ptables.symbolName(entry.sym.symbol));
+      }
+      state = gotoState(stack[stack.length - 1].state, entry.sym.symbol);
+      entry.state = state;
+      stack.push(entry);
+
+    } else if (action === -1) {
+      // Shift.
+      if (next.symbol === ptables.noToken) {
+        next = stream.next(stack, end);
+      }
+      state = gotoState(state, next.symbol);
+      stack.push({
+        sym:   next,
+        state: state,
+        value: {},
+      });
+      if (common.debugSyntax) {
+        common.debugLog("lookahead shift:", ptables.symbolName(next.symbol), "(", stream.text(next), ")");
+      }
+      if (state !== -1 && next.symbol !== ptables.eoiToken) {
+        // Note: the shifted symbol is still in use.
+        next = new common.Symbol(ptables.noToken, next.offset, next.endoffset);
+      }
+    }
+
+    if (action === -2 || state === -1) {
+      break;
+    }
+  }
+
+  if (common.debugSyntax) {
+    common.debugLog("lookahead done: ", state === end);
+  }
+  return state === end;
 }
 
 function lalr(action: number, next: number): number {
@@ -123,24 +189,23 @@ export class Parser {
   }
 
   parseFile(stream: stream.TokenStream) : { err? : SyntaxError } {
-    let parseRes = this.doParse(0, 25, stream);
+    let parseRes = this.doParse(0, 44, stream);
     return { err : parseRes.err };
   }
 
   parseName(stream: stream.TokenStream) : { res? : string, err? : SyntaxError } {
-    let parseRes = this.doParse(1, 26, stream);
+    let parseRes = this.doParse(1, 45, stream);
     return { res : parseRes.res as string, err : parseRes.err };
   }
 
   parseNum(stream: stream.TokenStream) : { res? : number, err? : SyntaxError } {
-    let parseRes = this.doParse(2, 24, stream);
+    let parseRes = this.doParse(2, 42, stream);
     return { res : parseRes.res as number, err : parseRes.err };
   }
 
   private doParse(start: number, end: number, stream: stream.TokenStream) : { res? : any,  err?: SyntaxError } {
     let state = start;
     let lastErr: SyntaxError = {
-      line: 0,
       offset: 0,
       endoffset: 0
     };
@@ -218,7 +283,6 @@ export class Parser {
             this._next = stream.next(stack, end);
           }
           lastErr = {
-            line:      stream.line(),
             offset:    this._next.offset,
             endoffset: this._next.endoffset
           };
@@ -249,6 +313,15 @@ export class Parser {
   }
 
   private applyRule(rule: number, lhs: common.StackEntry, stack: common.StackEntry[], stream: stream.TokenStream) : void {
+    switch (rule) {
+      case 26:
+        if (atStartOfAssignment(stream, this._next)) {
+          lhs.sym.symbol = 17 as number; /* lookahead_StartOfAssignment */
+        } else {
+          lhs.sym.symbol = 18 as number; /* lookahead_notStartOfAssignment */
+        }
+        return;
+    }
     let nt = ptables.tmRuleType[rule];
     if (nt !== 0) {
       this._listener(nt, lhs.sym.offset, lhs.sym.endoffset);

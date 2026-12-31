@@ -11,7 +11,15 @@ export const eoiToken = TokenType.EOI;
 let tmNonterminals: string[] = [
   "File",
   "Stmt_optlist",
+  "Ref_list_Comma_separated",
   "Stmt",
+  "Target_list_Comma_separated",
+  "lookahead_StartOfAssignment",
+  "lookahead_notStartOfAssignment",
+  "Target",
+  "Ref",
+  "Id_list_Comma_separated",
+  "StartOfAssignment",
   "Name",
   "Value",
   "Num",
@@ -35,39 +43,56 @@ export function symbolName(sym: TokenType): string {
 }
 
 export const tmAction : number[] = [
-  2, -1, -1, -3, 5, 8, -1, 1, -1, 4, -1, -11, -1, 6, 7, 11, -19, -1, 3, -1, 9,
-  10, -1, -1, -2, -2, -2,
+  2, -1, -1, -1, -3, 17, 20, 15, -1, -1, 1, -1, -1, 16, -1, 7, -1, 9, 12, -1,
+  4, 13, 14, -1, -1, -1, 6, -11, -1, 18, 19, 8, 3, 23, -19, -1, 5, -1, 21, 22,
+  -1, -1, -2, -2, -2, -2,
 ];
 export const tmLalr : number[] = [
-  4, -1, 11, -1, 0, 0, -1, -2, 5, -1, 9, -1, 10, 13, -1, -2, 7, -1, 10, 12,
+  11, -1, 0, 0, 4, 26, -1, -2, 5, -1, 9, -1, 10, 25, -1, -2, 7, -1, 10, 24,
   -1, -2,
 ];
 
 export const tmGoto : number[] = [
-  0, 4, 4, 4, 4, 8, 16, 18, 20, 24, 30, 32, 34, 36, 38, 40, 44, 50, 58, 64,
-  66, 68,
+  0, 4, 4, 4, 4, 18, 26, 30, 38, 44, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68,
+  72, 76, 78, 80, 90, 96, 104, 110, 112, 114,
 ];
 
 export const tmFromTo : number[] = [
-  22, 25, 23, 26, 1, 4, 3, 4, 2, 5, 10, 5, 11, 5, 19, 5, 8, 10, 16, 19, 6, 9,
-  12, 18, 10, 11, 11, 11, 19, 11, 17, 20, 3, 6, 0, 22, 0, 3, 3, 7, 1, 23, 3,
-  8, 10, 12, 11, 15, 19, 21, 2, 24, 10, 13, 11, 13, 19, 13, 10, 14, 11, 14,
-  19, 14, 11, 16, 11, 17,
+  40, 44, 41, 45, 1, 5, 3, 7, 11, 5, 12, 5, 14, 22, 24, 5, 25, 5, 2, 6, 23, 6,
+  27, 6, 37, 6, 8, 13, 16, 23, 8, 14, 16, 24, 19, 25, 34, 37, 9, 15, 19, 26,
+  28, 36, 23, 27, 27, 27, 37, 27, 35, 38, 4, 9, 0, 40, 0, 4, 12, 19, 4, 10,
+  11, 16, 4, 11, 4, 12, 11, 17, 24, 31, 12, 20, 25, 32, 3, 8, 3, 43, 1, 41,
+  11, 18, 12, 21, 24, 18, 25, 21, 23, 28, 27, 33, 37, 39, 2, 42, 23, 29, 27,
+  29, 37, 29, 23, 30, 27, 30, 37, 30, 27, 34, 27, 35,
 ];
 
 export const tmRuleLen : number[] = [
-  1, 2, 0, 4, 2, 1, 1, 1, 1, 3, 3, 1, 1, 0,
+  1, 2, 0, 3, 1, 5, 3, 2, 3, 1, 0, 0, 1, 1, 3, 1, 2, 1, 1, 1, 1, 3, 3, 1, 1,
+  0, 0,
 ];
 
 export const tmRuleSymbol : number[] = [
-  12, 13, 13, 14, 14, 15, 16, 16, 17, 18, 19, 19, 20, 20,
+  12, 13, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24,
+  24, 25, 26, 27, 27, 28, 28, 18,
 ];
 export const tmRuleType : listener.NodeType[] = [
   listener.NodeType.File, // File : Stmt_optlist
   0, // Stmt_optlist : Stmt_optlist Stmt
   0, // Stmt_optlist :
-  listener.NodeType.Stmt, // Stmt : Name '=' Value ';'
+  0, // Ref_list_Comma_separated : Ref_list_Comma_separated ',' Ref
+  0, // Ref_list_Comma_separated : Ref
+  listener.NodeType.Stmt, // Stmt : lookahead_StartOfAssignment Target_list_Comma_separated '=' Value ';'
+  listener.NodeType.Stmt, // Stmt : lookahead_notStartOfAssignment Ref_list_Comma_separated ';'
   listener.NodeType.Problem, // Stmt : error ';'
+  0, // Target_list_Comma_separated : Target_list_Comma_separated ',' Target
+  0, // Target_list_Comma_separated : Target
+  0, // lookahead_StartOfAssignment :
+  0, // lookahead_notStartOfAssignment :
+  listener.NodeType.Target, // Target : Name
+  listener.NodeType.Ref, // Ref : Name
+  0, // Id_list_Comma_separated : Id_list_Comma_separated ',' id
+  0, // Id_list_Comma_separated : id
+  0, // StartOfAssignment : Id_list_Comma_separated '='
   0, // Name : id
   0, // Value : Num
   0, // Value : List

@@ -2,6 +2,7 @@
 
 export enum NodeType {
   NoType,
+  EmptyObject,
   JSONArray,
   JSONMember,
   JSONObject,

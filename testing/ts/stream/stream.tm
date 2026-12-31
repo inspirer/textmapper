@@ -1,5 +1,6 @@
 # Settings such as "size = [1, 2];", for features that the other TypeScript parsers do not use: a
-# token stream that reports comments and other tokens, and inputs that return values.
+# token stream that reports comments and other tokens, inputs that return values, and a parser that
+# does not track lines.
 #
 # There are no semantic actions in TypeScript. A nonterminal gets the value of its first symbol.
 
@@ -7,6 +8,7 @@ language stream(ts);
 
 eventBased = true
 tokenStream = true
+tokenLine = false
 
 :: lexer
 
@@ -36,10 +38,21 @@ invalid_token:
 File -> File :
     Stmt* ;
 
+# Only the '=' after the names tells whether they get a new value.
 Stmt -> Stmt :
-    Name '=' Value ';'
+    (?= StartOfAssignment) (Target separator ',')+ '=' Value ';'
+  | (?= !StartOfAssignment) (Ref separator ',')+ ';'
   | error ';' -> Problem
 ;
+
+Target -> Target :
+    Name ;
+
+Ref -> Ref :
+    Name ;
+
+StartOfAssignment :
+    (id separator ',')+ '=' ;
 
 Name {string} :
     id ;

@@ -5,6 +5,7 @@ import * as listener from './listener';
 export type Selector = (nt : listener.NodeType) => boolean;
 
 export const Any : Selector = (nt : listener.NodeType) => true;
+export const EmptyObject : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.EmptyObject;
 export const JSONArray : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.JSONArray;
 export const JSONMember : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.JSONMember;
 export const JSONObject : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.JSONObject;

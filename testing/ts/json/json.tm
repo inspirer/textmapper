@@ -58,13 +58,17 @@ JSONValue -> JSONValue :
   | 'true'
   | 'false'
   | JSONObject
+  | EmptyObject
   | JSONArray
   | JSONString
   | JSONNumber
 ;
 
+EmptyObject -> EmptyObject :
+    (?= EmptyObject) '{' '}' ;
+
 JSONObject -> JSONObject :
-    '{' JSONMemberList? '}' ;
+    (?= !EmptyObject) '{' JSONMemberList? '}' ;
 
 JSONMember -> JSONMember :
     JSONString ':' JSONValue

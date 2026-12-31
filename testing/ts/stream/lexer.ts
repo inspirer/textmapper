@@ -46,8 +46,6 @@ export class Lexer {
   _offset: number;       // character offset
   _scanOffset: number;   // scanning offset
   _tokenOffset: number;  // last token byte offset
-  _line: number;         // current line number (1-based)
-  _tokenLine: number;    // last token line
   _value: any;
 
 
@@ -58,8 +56,6 @@ export class Lexer {
     this._offset = 0;
     this._scanOffset = 0;
     this._tokenOffset = 0;
-    this._line = 1;
-    this._tokenLine = 1;
 
     if (source.startsWith(bomSeq)) {
       this._offset += bomSeq.length;
@@ -70,14 +66,6 @@ export class Lexer {
   // rewind can be used in lexer actions to accept a portion of a scanned token, or to include
   // more text into it.
   private rewind(offset: number) {
-    if (offset < this._offset) {
-      this._line -= (this._source.substring(offset, this._offset).match(/\n/g) || []).length;
-    } else {
-      if (offset > this._source.length) {
-        offset = this._source.length;
-      }
-      this._line += (this._source.substring(this._offset, offset).match(/\n/g) || []).length;
-    }
 
     // Scan the next character.
     this._scanOffset = offset;
@@ -104,7 +92,6 @@ export class Lexer {
   // The token text can be retrieved later by calling the text() method.
   next(): TokenType {
     restart: while(true) {
-      this._tokenLine = this._line;
       this._tokenOffset = this._offset;
 
       let state = 0;
@@ -120,9 +107,6 @@ export class Lexer {
         }
         state = lt.tmLexerAction[state * lt.tmNumClasses + ch];
         if (state > lt.tmFirstRule) {
-          if (this._ch === '\n'.charCodeAt(0)) {
-            this._line++;
-          }
           // Scan the next character.
           // Note: the following code is inlined to avoid performance implications.
           this._offset = this._scanOffset;
@@ -178,11 +162,6 @@ export class Lexer {
     return { start: this._tokenOffset, end: this._offset};
   }
 
-    // line returns the line number of the last token returned by next() (1-based).
-  line(): number {
-    return this._tokenLine;
-  }
-
   // text returns the substring of the input corresponding to the last token.
   text(): string {
     return this._source.substring(this._tokenOffset, this._offset);
@@ -200,18 +179,7 @@ export class Lexer {
 
   // Copy forks the lexer in its current state.
   copy(): Lexer {
-    // Create a new instance of Lexer with the same source
-    const copy = new Lexer(this._source);
-
-    // Copy all essential state properties
-    copy._ch = this._ch;
-    copy._offset = this._offset;
-    copy._tokenOffset = this._tokenOffset;
-    copy._line = this._line;
-    copy._tokenLine = this._tokenLine;
-    copy._scanOffset = this._scanOffset;
-    copy._value = this._value;
-
-    return copy;
+    // Note: the constructor would scan the first character again.
+    return Object.assign(Object.create(Lexer.prototype), this);
   }
 };

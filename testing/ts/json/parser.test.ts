@@ -5,10 +5,15 @@ import { Parser, SyntaxError } from './parser';
 
 // Inputs mark all nodes of the tested type with guillemets.
 const tests: [NodeType, string[]][] = [
+  [NodeType.EmptyObject, [
+    '«{}»',
+    '«{ /* comment */ }»',
+    '{"aa": «{}» }',
+  ]],
   [NodeType.JSONObject, [
     '«{ "a" : "b" }»',
     '«{ "a" : ["b"] }»',
-    '«{ "a" : «{}» }»',
+    '«{ "a" : {} }»',
     '«{ "a" : «{"q":true}» }»',
   ]],
   [NodeType.JSONArray, [

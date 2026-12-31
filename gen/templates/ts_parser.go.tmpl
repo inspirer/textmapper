@@ -499,9 +499,9 @@ export class Parser {
 {{ range $rule.Cases }}
 {{- $sym := index $.Syms (sum $.NumTokens (index $.Parser.Inputs .Predicate.Input).Nonterm) -}}
         if ({{if .Predicate.Negated}}!{{end}}at{{$sym.Name}}({{template "lexerArg" $}}, this._next{{if $.NeedsSession}}, s{{end}})) {
-          lhs.sym.symbol = {{.Target}}; /* {{(index $.Syms .Target).Name}} */
+          lhs.sym.symbol = {{.Target}} as number; /* {{(index $.Syms .Target).Name}} */
         } else {{end}}{
-          lhs.sym.symbol = {{.DefaultTarget}}; /* {{(index $.Syms .DefaultTarget).Name}} */
+          lhs.sym.symbol = {{.DefaultTarget}} as number; /* {{(index $.Syms .DefaultTarget).Name}} */
         }
         return;
 {{ end -}}
@@ -523,21 +523,23 @@ export class Parser {
 
 {{- define "lookahead" -}}
 {{ if and .Parser.Tables.Lookaheads (.Options.IsEnabled "lookaheadNext") (not .Options.TokenStream) -}}
-function lookaheadNext(lexer: Lexer) : {{template "commonPkg"}}.Symbol {
-  restart: while(true) {
+function lookaheadNext(lexer: {{template "lexerPkg"}}.Lexer) : {{template "commonPkg"}}.Symbol {
+  restart: while (true) {
     let tok = lexer.next();
     switch (tok) {
 {{ if .ReportTokens true -}}
-    case {{range $ind, $tok := .ReportTokens true}}{{if ne $ind 0}}, {{end}}{{template "tokenTypeRef" $}}.{{.ID}}{{end}}:
+{{ range .ReportTokens true -}}
+    case {{template "tokenType" $}}.{{.ID}}:
+{{ end -}}
       continue restart;
 {{ end -}}
 {{ if not .ReportsInvalidToken -}}
-    case {{template "tokenTypeRef" .}}.{{(index .Syms .Lexer.InvalidToken).ID}}:
-      continue restart
+    case {{template "tokenType" $}}.{{(index .Syms .Lexer.InvalidToken).ID}}:
+      continue restart;
 {{ end -}}
     }
     let { start, end } = lexer.pos();
-    return {  symbol: tok, offset: start, endoffset:end };
+    return new {{template "commonPkg"}}.Symbol(tok, start, end);
   }
 }
 
@@ -589,12 +591,14 @@ function at{{$sym.Name}}({{template "lexerParam" $}}, next: {{template "commonPk
 {{- define "lookaheadFunc" -}}
 {{ if .Parser.Tables.Lookaheads -}}
 {{$stateType := bits_per_element .Parser.Tables.FromTo -}}
-function lookahead({{ if .Options.TokenStream }}ts: TokenStream{{else}}l: Lexer{{end}}, next: {{template "commonPkg"}}.Symbol, start: number, end: number{{if $.NeedsSession}}, s: Session{{end}}) : boolean {
+function lookahead({{ if .Options.TokenStream }}ts: {{template "streamPkg"}}.TokenStream{{else}}l: {{template "lexerPkg"}}.Lexer{{end}}, next: {{template "commonPkg"}}.Symbol, start: number, end: number{{if $.NeedsSession}}, s: Session{{end}}) : boolean {
 {{ if .Options.TokenStream -}}
   let stream = ts.copy();
 {{ else -}}
   let lexer = l.copy();
 {{ end -}}
+  let state = start;
+  let stack: {{template "commonPkg"}}.StackEntry[] = [{ sym: new {{template "commonPkg"}}.Symbol(ptables.noToken, 0, 0), state: state{{ if .Parser.HasAssocValues }}, value: {}{{end}} }];
 {{ if .Options.RecursiveLookaheads -}}
   // Use memoization for recursive lookaheads.
   if (next.symbol === ptables.noToken) {
@@ -605,8 +609,6 @@ function lookahead({{ if .Options.TokenStream }}ts: TokenStream{{else}}l: Lexer{
     return s.cache.get(key);
   }
 {{ end -}}
-  let state = start;
-  let stack = [ { state: state } ];
 
   while (state !== end) {
     let action = ptables.tmAction[state];
@@ -640,8 +642,8 @@ function lookahead({{ if .Options.TokenStream }}ts: TokenStream{{else}}l: Lexer{
       let rule = action;
       let ln = ptables.tmRuleLen[rule];
 
-      let entry: {{template "commonPkg"}}.StackEntry = { sym : { symbol : ptables.tmRuleSymbol[rule] } };
-      stack = stack.slice(0, stack.length - ln);
+      let entry: {{template "commonPkg"}}.StackEntry = { sym: new {{template "commonPkg"}}.Symbol(ptables.tmRuleSymbol[rule], 0, 0), state: 0{{ if .Parser.HasAssocValues }}, value: {}{{end}} };
+      stack.length -= ln;
 {{ if .Options.RecursiveLookaheads -}}
       let sym = lookaheadRule({{template "lexerArg" .}}, next, rule, s);
 
@@ -650,7 +652,7 @@ function lookahead({{ if .Options.TokenStream }}ts: TokenStream{{else}}l: Lexer{
       }
 {{ end -}}
       if ({{template "commonPkg"}}.debugSyntax) {
-        {{template "commonPkg"}}.debugLog("lookahead reduced to:", symbolName(entry.sym.symbol));
+        {{template "commonPkg"}}.debugLog("lookahead reduced to:", ptables.symbolName(entry.sym.symbol));
       }
       state = gotoState(stack[stack.length - 1].state, entry.sym.symbol);
       entry.state = state;
@@ -669,13 +671,16 @@ function lookahead({{ if .Options.TokenStream }}ts: TokenStream{{else}}l: Lexer{
       stack.push({
         sym:   next,
         state: state,
-        {{ if .Parser.HasAssocValues }}, value: {}{{end}}
+{{ if .Parser.HasAssocValues -}}
+        value: {},
+{{ end -}}
       });
       if ({{template "commonPkg"}}.debugSyntax) {
         {{template "commonPkg"}}.debugLog("lookahead shift:", ptables.symbolName(next.symbol), "(", {{if .Options.TokenStream}}stream.text(next){{else}}lexer.text(){{end}}, ")");
       }
-      if (state != -1 && next.symbol != ptables.eoiToken) {
-        next.symbol = noToken;
+      if (state !== -1 && next.symbol !== ptables.eoiToken) {
+        // Note: the shifted symbol is still in use.
+        next = new {{template "commonPkg"}}.Symbol(ptables.noToken, next.offset, next.endoffset);
       }
     }
 

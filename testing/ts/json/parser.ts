@@ -25,6 +25,85 @@ export function ErrorMsg(err : SyntaxError) : string {
   return "syntax error at line " + err.line;
 }
 
+function lookaheadNext(lexer: lexer.Lexer) : common.Symbol {
+  restart: while (true) {
+    let tok = lexer.next();
+    switch (tok) {
+    case TokenType.MULTILINECOMMENT:
+    case TokenType.INVALID_TOKEN:
+      continue restart;
+    }
+    let { start, end } = lexer.pos();
+    return new common.Symbol(tok, start, end);
+  }
+}
+
+function atEmptyObject(lexer: lexer.Lexer, next: common.Symbol) : boolean {
+  if (common.debugSyntax) {
+    common.debugLog("lookahead EmptyObject, next:", ptables.symbolName(next.symbol));
+  }
+  return lookahead(lexer, next, 1, 34);
+}
+
+function lookahead(l: lexer.Lexer, next: common.Symbol, start: number, end: number) : boolean {
+  let lexer = l.copy();
+  let state = start;
+  let stack: common.StackEntry[] = [{ sym: new common.Symbol(ptables.noToken, 0, 0), state: state }];
+
+  while (state !== end) {
+    let action = ptables.tmAction[state];
+    if (action < -2) {
+      // Lookahead is needed.
+      if (next.symbol === ptables.noToken) {
+        next = lookaheadNext(lexer);
+      }
+      action = lalr(action, next.symbol);
+    }
+
+    if (action >= 0) {
+      // Reduce.
+      let rule = action;
+      let ln = ptables.tmRuleLen[rule];
+
+      let entry: common.StackEntry = { sym: new common.Symbol(ptables.tmRuleSymbol[rule], 0, 0), state: 0 };
+      stack.length -= ln;
+      if (common.debugSyntax) {
+        common.debugLog("lookahead reduced to:", ptables.symbolName(entry.sym.symbol));
+      }
+      state = gotoState(stack[stack.length - 1].state, entry.sym.symbol);
+      entry.state = state;
+      stack.push(entry);
+
+    } else if (action === -1) {
+      // Shift.
+      if (next.symbol === ptables.noToken) {
+        next = lookaheadNext(lexer);
+      }
+      state = gotoState(state, next.symbol);
+      stack.push({
+        sym:   next,
+        state: state,
+      });
+      if (common.debugSyntax) {
+        common.debugLog("lookahead shift:", ptables.symbolName(next.symbol), "(", lexer.text(), ")");
+      }
+      if (state !== -1 && next.symbol !== ptables.eoiToken) {
+        // Note: the shifted symbol is still in use.
+        next = new common.Symbol(ptables.noToken, next.offset, next.endoffset);
+      }
+    }
+
+    if (action === -2 || state === -1) {
+      break;
+    }
+  }
+
+  if (common.debugSyntax) {
+    common.debugLog("lookahead done: ", state === end);
+  }
+  return state === end;
+}
+
 function lalr(action: number, next: number): number {
   let a = -action - 3;
   for (; ptables.tmLalr[a] >= 0; a += 2) {
@@ -143,7 +222,7 @@ export class Parser {
   }
 
   parse(lexer: lexer.Lexer) : { err? : SyntaxError } {
-    return this.doParse(0, 28, lexer);
+    return this.doParse(0, 35, lexer);
   }
 
   private doParse(start: number, end: number, lexer: lexer.Lexer) : {  err?: SyntaxError } {
@@ -275,6 +354,15 @@ export class Parser {
   }
 
   private applyRule(rule: number, lhs: common.StackEntry, stack: common.StackEntry[], lexer: lexer.Lexer) : void {
+    switch (rule) {
+      case 23:
+        if (atEmptyObject(lexer, this._next)) {
+          lhs.sym.symbol = 20 as number; /* lookahead_EmptyObject */
+        } else {
+          lhs.sym.symbol = 22 as number; /* lookahead_notEmptyObject */
+        }
+        return;
+    }
     let nt = ptables.tmRuleType[rule];
     if (nt !== 0) {
       this._listener(nt, lhs.sym.offset, lhs.sym.endoffset);
