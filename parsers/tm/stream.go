@@ -99,8 +99,7 @@ func (s *TokenStream) line() int {
 
 // next transforms the lexer stream into a stream of symbols for the parser.
 //
-// Note: "stack" and "endState" are nil and -1 respectively during lookaheads
-// and error recovery.
+// Note: "stack" and "endState" are nil and -1 respectively during error recovery.
 func (s *TokenStream) next(stack []stackEntry, endState int16) symbol {
 restart:
 	tok := s.lexer.Next()

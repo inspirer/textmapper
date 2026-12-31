@@ -28,8 +28,7 @@ func TestStateValues(t *testing.T) {
 }
 
 func TestTokenStreamNilStack(t *testing.T) {
-	// lookahead() calls stream.next(ctx, nil, end) with a non-negative endState when entered
-	// without a buffered token; stream.next must not panic when probing the parser stack.
+	// There is no stack during error recovery; stream.next must not panic when probing it.
 	ctx := t.Context()
 	cases := []struct {
 		dialect Dialect

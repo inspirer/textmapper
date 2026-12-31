@@ -56,25 +56,80 @@ func TestTokenStream(t *testing.T) {
 		}},
 	}
 	for _, tc := range tests {
-		path := filepath.Join(t.TempDir(), "s.tm")
-		if err := os.WriteFile(path, []byte(fmt.Sprintf(streamGrammar, tc.lang, tc.opts, tc.typ)), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		w := &mapWriter{content: make(map[string]string)}
-		if _, err := gen.GenerateFile(context.Background(), path, w, gen.Options{}); err != nil {
-			t.Fatalf("%v: %v", tc.lang, err)
-		}
-		var all strings.Builder
-		for _, content := range w.content {
-			all.WriteString(content)
-		}
-		if strings.Contains(all.String(), "line() ") {
+		code := generate(t, fmt.Sprintf(streamGrammar, tc.lang, tc.opts, tc.typ))
+		if strings.Contains(code, "line() ") {
 			t.Errorf("%v: the token stream returns a line that the lexer does not know", tc.lang)
 		}
 		for _, want := range tc.want {
-			if !strings.Contains(all.String(), want) {
+			if !strings.Contains(code, want) {
 				t.Errorf("%v: the generated code does not contain %q", tc.lang, want)
 			}
 		}
 	}
+}
+
+const nestedLookaheadsGrammar = `language s(%v);
+
+%v
+eventBased = true
+tokenStream = true
+recursiveLookaheads = true
+
+:: lexer
+
+WS: /[ \t\r\n]+/ (space)
+Id: /[a-z]+/
+'(': /\(/
+')': /\)/
+'=': /=/
+'=>': /=>/
+invalid_token:
+
+:: parser
+
+input -> Input :
+    Expr ;
+
+Expr -> Expr :
+    Id
+  | (?= StartOfArrow) '(' Id '=' Expr ')' '=>' Expr
+  | (?= !StartOfArrow) '(' Expr ')'
+;
+
+StartOfArrow :
+    '(' Id '=' Expr ')' '=>' ;
+`
+
+func TestTokenStreamStack(t *testing.T) {
+	tests := []struct {
+		lang, opts    string
+		next, noStack string
+	}{
+		{"go", `package = "example.com/s"`, "stream.next(", "stream.next(nil"},
+	}
+	for _, tc := range tests {
+		code := generate(t, fmt.Sprintf(nestedLookaheadsGrammar, tc.lang, tc.opts))
+		// The stack is missing during error recovery only, which this parser does not have.
+		if !strings.Contains(code, tc.next) || strings.Contains(code, tc.noStack) {
+			t.Errorf("%v: the token stream does not get the stack", tc.lang)
+		}
+	}
+}
+
+// generate returns the content of all files generated for a grammar.
+func generate(t *testing.T, grammar string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "s.tm")
+	if err := os.WriteFile(path, []byte(grammar), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := &mapWriter{content: make(map[string]string)}
+	if _, err := gen.GenerateFile(context.Background(), path, w, gen.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, content := range w.content {
+		all.WriteString(content)
+	}
+	return all.String()
 }

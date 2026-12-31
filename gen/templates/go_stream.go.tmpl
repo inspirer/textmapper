@@ -205,8 +205,7 @@ func (s *TokenStream) line() int {
 {{ if .Options.IsEnabled "streamNext" -}}
 // next transforms the lexer stream into a stream of symbols for the parser.
 //
-// Note: "stack" and "endState" are nil and -1 respectively during lookaheads
-// and error recovery.
+// Note: "stack" and "endState" are nil and -1 respectively during error recovery.
 func (s *TokenStream) next({{if and $.Options.Cancellable $.Options.CancellableFetch}}ctx "context".Context, {{end}}stack []stackEntry, endState int{{$stateType}}) symbol {
 restart:
 	tok := s.lexer.Next()

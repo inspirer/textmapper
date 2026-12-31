@@ -342,7 +342,7 @@ func lookahead(ctx context.Context, ts *TokenStream, next symbol, start, end int
 	stream := ts.Copy()
 	// Use memoization for recursive lookaheads.
 	if next.symbol == noToken {
-		next = stream.next(ctx, nil /*stack*/, end)
+		next = stream.next(ctx, []stackEntry{{state: start}}, end)
 	}
 	// Note: the key is never zero because end states are non-zero.
 	key := uint64(next.offset) + uint64(end)<<40

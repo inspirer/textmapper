@@ -16,8 +16,7 @@ func (s *TokenStream) line() int {
 // This function also takes care of semicolons by implementing the "Automatic
 // Semicolon Insertion" rules.
 //
-// Note: "stack" can be nil (during error recovery or lookahead entry), and
-// "endState" is -1 during error recovery.
+// Note: "stack" and "endState" are nil and -1 respectively during error recovery.
 func (s *TokenStream) next(ctx context.Context, stack []stackEntry, endState int16) symbol {
 	if s.delayed.symbol != noToken {
 		ret := s.delayed
