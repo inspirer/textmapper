@@ -101,7 +101,7 @@ class Lexer {
 };
 
 inline std::ostream& operator<<(std::ostream& os, const Lexer& lexer) {
-  return os << "{{.Options.Namespace}}::Lexer at line " << lexer.LastTokenLine() << " location "
+  return os << "{{.Options.Namespace}}::Lexer{{if .Options.TokenLine}} at line " << lexer.LastTokenLine() << "{{end}} location "
             << lexer.LastTokenLocation() << " last token was \""
             << lexer.Text() << "\"";
 }

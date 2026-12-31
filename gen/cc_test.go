@@ -61,3 +61,28 @@ input:
 		}
 	}
 }
+
+func TestCCWithoutTokenLine(t *testing.T) {
+	const grammar = `language noline(cc);
+
+namespace = "noline"
+tokenLine = false
+
+:: lexer
+
+WS: /[ \t\r\n]+/ (space)
+Id: /[a-z]+/
+error:
+
+:: parser
+
+input : Id | error ;
+`
+	code := generate(t, grammar)
+	if !strings.Contains(code, `return os << "noline::Lexer location "`) {
+		t.Errorf("the generated lexer cannot be printed")
+	}
+	if strings.Contains(code, "LastTokenLine") {
+		t.Errorf("the generated code uses the current line, which the lexer does not know")
+	}
+}
