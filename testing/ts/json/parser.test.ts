@@ -43,6 +43,11 @@ const tests: [NodeType, string[]][] = [
   [NodeType.SyntaxProblem, [
     '{ «"a" "b"» }',
     '{ «"a": 1 2», "b": 3, «"c" 4» }',
+    '[«1 2», 3, «:»]',
+    '{ "a": { «"b" 1» }, "c": 2, "d": [«3 4»] }',
+    // Errors inside brackets do not affect what is around them.
+    '[{ «"a" 1 ]», «2» }, 3]',
+    '{ "a": [«1 2 }», 3], "b": [{ «4 ] :», "c": 5 }] }',
   ]],
 ];
 

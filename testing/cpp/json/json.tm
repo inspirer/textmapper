@@ -86,7 +86,7 @@ JSONValue<A> {int} -> JSONValue :
 EmptyObject -> EmptyObject : (?= EmptyObject) '{' '}' { @$.begin = @1.begin; } ;
 
 JSONObject -> JSONObject/Foo :
-    (?= !EmptyObject) '{' JSONMemberList? '}' { @$.begin = @1.begin; } ;
+    (?= !EmptyObject) '{' .recoveryScope JSONMemberList? '}' { @$.begin = @1.begin; } ;
 
 JSONMember {int} -> JSONMember/Foo :
     JSONString ':'[b] { LOG(INFO) << @b.begin; } JSONValue<~A> { $$ = a; }
@@ -99,9 +99,14 @@ JSONMemberList {bool}:
 ;
 
 JSONArray -> JSONArray/Foo :
-    .bar '[' JSONElementListopt ']' ;
+    .bar '[' .recoveryScope JSONElementListopt ']' ;
 
 JSONElementList :
+    JSONElement
+  | JSONElementList ',' JSONElement
+;
+
+JSONElement :
     JSONValue<+A>
-  | JSONElementList ',' JSONValue<+A>
+  | error -> SyntaxProblem
 ;

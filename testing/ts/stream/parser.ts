@@ -35,8 +35,8 @@ type Session = {
 function lookaheadRule(stream: stream.TokenStream, next: common.Symbol, rule: number, s: Session) : number {
   let sym : number = 0;
   switch (rule) {
-  case 26:
-        if (lookahead(stream, next, 3, 43, s)) {
+  case 28:
+        if (lookahead(stream, next, 3, 45, s)) {
       sym = 17; /* lookahead_StartOfAssignment */
     } else {
       sym = 18; /* lookahead_notStartOfAssignment */
@@ -50,7 +50,7 @@ function atStartOfAssignment(stream: stream.TokenStream, next: common.Symbol, s:
   if (common.debugSyntax) {
     common.debugLog("lookahead StartOfAssignment, next:", ptables.symbolName(next.symbol));
   }
-  return lookahead(stream, next, 3, 43, s);
+  return lookahead(stream, next, 3, 45, s);
 }
 
 function lookahead(ts: stream.TokenStream, next: common.Symbol, start: number, end: number, s: Session) : boolean {
@@ -234,17 +234,17 @@ export class Parser {
   }
 
   parseFile(stream: stream.TokenStream) : { err? : SyntaxError } {
-    let parseRes = this.doParse(0, 44, stream);
+    let parseRes = this.doParse(0, 46, stream);
     return { err : parseRes.err };
   }
 
   parseName(stream: stream.TokenStream) : { res? : string, err? : SyntaxError } {
-    let parseRes = this.doParse(1, 45, stream);
+    let parseRes = this.doParse(1, 47, stream);
     return { res : parseRes.res as string, err : parseRes.err };
   }
 
   parseNum(stream: stream.TokenStream) : { res? : number, err? : SyntaxError } {
-    let parseRes = this.doParse(2, 42, stream);
+    let parseRes = this.doParse(2, 44, stream);
     return { res : parseRes.res as number, err : parseRes.err };
   }
 
@@ -360,7 +360,7 @@ export class Parser {
 
   private applyRule(rule: number, lhs: common.StackEntry, stack: common.StackEntry[], stream: stream.TokenStream, s: Session) : void {
     switch (rule) {
-      case 26:
+      case 28:
         if (atStartOfAssignment(stream, this._next, s)) {
           lhs.sym.symbol = 17 as number; /* lookahead_StartOfAssignment */
         } else {
@@ -385,6 +385,9 @@ export class Parser {
         continue;
       }
       recoverPos.push(size);
+      if (ptables.recoveryScopeState === stack[size - 1].state) {
+        break;
+      }
     }
     if (recoverPos.length === 0) {
       return null;

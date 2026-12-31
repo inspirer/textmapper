@@ -22,15 +22,26 @@ inline auto GetLocationEnd(const std::optional<Lexer::Location>& loc) {
 inline auto GetLocationStart(const Lexer::Location& loc) { return loc.begin; }
 
 inline auto GetLocationEnd(const Lexer::Location& loc) { return loc.end; }
-[[maybe_unused]] constexpr int8_t fooState = 27;
-bool Parser::IsInfooState() const { return state_ == 27; }
+static const std::unordered_set<int8_t>& recoveryScopeStates() {
+  static const auto* kSet = new std::unordered_set<int8_t>({
+      2,
+      21,
+  });
+  return *kSet;
+}
+bool Parser::IsInrecoveryScopeState() const {
+  return recoveryScopeStates().count(state_) != 0;
+}
+
+[[maybe_unused]] constexpr int8_t fooState = 29;
+bool Parser::IsInfooState() const { return state_ == 29; }
 
 static const std::unordered_set<int8_t>& barStates() {
   static const auto* kSet = new std::unordered_set<int8_t>({
       0,
       2,
-      20,
-      32,
+      22,
+      34,
   });
   return *kSet;
 }
@@ -48,6 +59,7 @@ constexpr inline absl::string_view tmNonterminals[] = {
     "JSONMemberList",
     "JSONArray",
     "JSONElementList",
+    "JSONElement",
     "JSONElementListopt",
     "JSONMember$1",
 };
@@ -70,51 +82,53 @@ std::string symbolName(int32_t sym) {
 }
 
 constexpr int32_t tmDefGoto[] = {
-    44, 40, 9, 10, 11, 12, 13, 26, 27, 14, 16, 17, 32,
+    46, 42, 16, 10, 11, 12, 13, 28, 29, 14, 17, 18, 19, 34,
 };
 
 constexpr int32_t tmGoto[] = {
-    -47, -47, 3, 6, -47, 4, -47, 9, -47, 7, -47, -47, -47,
+    -49, -49, 36, 4, -49, 3, -49, 7, -49, 15, -49, 29, -49, -49,
 };
 
 constexpr int32_t tmDefAct[] = {
-    -1, 20, -1, 17, 18, 10, 11, 12, 13, 0,  15, -1, 14, -1, 16, 29,
-    -1, -1, -1, -1, -1, 28, 19, 22, -1, 25, 26, -1, 30, 33, 21, -1,
+    -1, 20, -1, 17, 18, 10, 11, 12, 13, 0,  15, -1, 14, -1, 16, 32, 31,
+    -1, 29, -1, -1, -1, -1, 28, 19, 22, -1, 25, 26, -1, 30, 35, 21, -1,
     -1, 27, 8,  9,  1,  2,  3,  4,  24, 6,  5,  7,  -1, -1, -1,
 };
 
 constexpr int32_t tmActionBase = -20;
 
 constexpr int32_t tmAction[] = {
-    14,  -20, -2,  -20, -20, -20, -20, -20, -20, -20, -20, 15,
-    -20, 19,  -20, -20, -1,  -4,  5,   8,   14,  -20, -20, -20,
-    16,  -20, -20, 17,  -20, -20, -20, 24,  30,  -20, -20, -20,
-    -20, -20, -20, -20, -20, -20, -20, -20, 33,  -20, -20,
+    30,  -20, -2,  -20, -20, -20, -20, -20, -20, -20, -20, 5,   -20,
+    6,   -20, -20, -20, -1,  -20, -4,  18,  8,   14,  -20, -20, -20,
+    16,  -20, -20, 17,  -20, -20, -20, 24,  46,  -20, -20, -20, -20,
+    -20, -20, -20, -20, -20, -20, -20, 23,  -20, -20,
 };
 
-constexpr int32_t tmTableLen = 49;
+constexpr int32_t tmTableLen = 65;
 
 constexpr int8_t tmTable[] = {
-    34, -23, -4,  32,  31,  15,  -22, 45,  -24, -5,  -6, -25, -7,
-    -8, -9,  -10, 34,  -20, -4,  -26, -32, -21, -31, 28, -33, -5,
-    -6, -27, -7,  -8,  -9,  -10, 34,  -48, -4,  -26, 42, 0,   41,
-    43, 33,  -36, -37, -27, -38, -39, -40, 0,   -41,
+    36, -25, -4,  34, 33,  47,  -24, -22, -23, -5,  -6,  -27, -7,
+    -8, -9,  -10, 36, -17, -4,  -28, -34, -26, -33, -50, -35, -5,
+    -6, -29, -7,  -8, -9,  -10, 36,  -17, -4,  -28, 9,   44,  43,
+    0,  35,  -5,  -6, -29, -7,  -8,  -9,  -10, 36,  45,  -4,  30,
+    0,  0,   0,   0,  0,   -38, -39, 0,   -40, -41, -42, 0,   -43,
 };
 
 constexpr int8_t tmCheck[] = {
-    2, 5,  4,  5,  5,  2,  7,  1,  3,  11, 12, 3,  14, 15, 16, 17, 2,
-    2, 4,  11, 3,  2,  6,  20, 7,  11, 12, 19, 14, 15, 16, 17, 2,  0,
-    4, 11, 32, -1, 32, 32, 31, 11, 12, 19, 14, 15, 16, -1, 18,
+    2,  5,  4,  5,  5,  1,  7,  2,  2,  11, 12, 3,  14, 15, 16, 17, 2,
+    19, 4,  11, 3,  3,  6,  0,  7,  11, 12, 19, 14, 15, 16, 17, 2,  19,
+    4,  11, 0,  34, 34, -1, 33, 11, 12, 19, 14, 15, 16, 17, 2,  34, 4,
+    22, -1, -1, -1, -1, -1, 11, 12, -1, 14, 15, 16, -1, 18,
 };
 
 constexpr int8_t tmRuleLen[] = {
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 3, 0, 4, 3, 0, 4, 1, 1, 3, 3, 1, 3, 1, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    3, 0, 4, 3, 0, 4, 1, 1, 3, 3, 1, 3, 1, 1, 1, 0, 0, 0,
 };
 
 constexpr int32_t tmRuleSymbol[] = {
-    20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22,
-    22, 23, 24, 25, 25, 26, 27, 27, 28, 28, 29, 30, 30, 31, 31, 32, 26,
+    20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22, 22,
+    23, 24, 25, 25, 26, 27, 27, 28, 28, 29, 30, 30, 31, 31, 32, 32, 33, 26,
 };
 
 constexpr uint32_t tmRuleType[] = {
@@ -142,11 +156,12 @@ constexpr uint32_t tmRuleType[] = {
     0,                           // lookahead_EmptyObject :
     static_cast<uint32_t>(NodeType::JSONObject) +
         (static_cast<uint32_t>(NodeFlags::Foo)
-         << 16),  // JSONObject : lookahead_notEmptyObject '{' JSONMemberList
-                  // '}'
+         << 16),  // JSONObject : lookahead_notEmptyObject '{' .recoveryScope
+                  // JSONMemberList '}'
     static_cast<uint32_t>(NodeType::JSONObject) +
         (static_cast<uint32_t>(NodeFlags::Foo)
-         << 16),  // JSONObject : lookahead_notEmptyObject '{' '}'
+         << 16),  // JSONObject : lookahead_notEmptyObject '{' .recoveryScope
+                  // '}'
     0,            // lookahead_notEmptyObject :
     static_cast<uint32_t>(NodeType::JSONMember) +
         (static_cast<uint32_t>(NodeFlags::Foo)
@@ -156,12 +171,14 @@ constexpr uint32_t tmRuleType[] = {
     0,  // JSONMemberList : JSONMemberList .foo ',' JSONMember
     static_cast<uint32_t>(NodeType::JSONArray) +
         (static_cast<uint32_t>(NodeFlags::Foo)
-         << 16),  // JSONArray : .bar '[' JSONElementListopt ']'
-    0,            // JSONElementList : JSONValue_A
-    0,            // JSONElementList : JSONElementList ',' JSONValue_A
-    0,            // JSONElementListopt : JSONElementList
-    0,            // JSONElementListopt :
-    0,            // JSONMember$1 :
+         << 16),  // JSONArray : .bar '[' .recoveryScope JSONElementListopt ']'
+    0,            // JSONElementList : JSONElement
+    0,            // JSONElementList : JSONElementList ',' JSONElement
+    0,            // JSONElement : JSONValue_A
+    static_cast<uint32_t>(NodeType::SyntaxProblem),  // JSONElement : error
+    0,  // JSONElementListopt : JSONElementList
+    0,  // JSONElementListopt :
+    0,  // JSONMember$1 :
 };
 
 // set(first JSONValue_A) = LBRACE, LBRACK, JSONSTRING, JSONNUMBER, KW_NULL,
@@ -183,9 +200,9 @@ const std::unordered_set<Token>& Parser::LiteralsTokens() {
   return *set;
 }
 
-// set(follow ERROR) = RBRACE, COMMA
-[[maybe_unused]] constexpr Token afterErr[] = {static_cast<Token>(3),
-                                               static_cast<Token>(7)};
+// set(follow ERROR) = RBRACE, RBRACK, COMMA
+[[maybe_unused]] constexpr Token afterErr[] = {
+    static_cast<Token>(3), static_cast<Token>(5), static_cast<Token>(7)};
 
 absl::Span<const Token> Parser::afterErrTokenArr() {
   return absl::MakeConstSpan(afterErr);
@@ -193,7 +210,7 @@ absl::Span<const Token> Parser::afterErrTokenArr() {
 
 const std::unordered_set<Token>& Parser::afterErrTokens() {
   static const auto* set = new std::unordered_set<Token>(
-      {static_cast<Token>(3), static_cast<Token>(7)});
+      {static_cast<Token>(3), static_cast<Token>(5), static_cast<Token>(7)});
   return *set;
 }
 
@@ -310,7 +327,7 @@ ABSL_MUST_USE_RESULT bool AtEmptyObject(Lexer& lexer, int32_t next) {
   if (debugSyntax) {
     LOG(INFO) << "lookahead EmptyObject; next: " << symbolName(next);
   }
-  return lookahead(lexer, next, 1, 45);
+  return lookahead(lexer, next, 1, 47);
 }
 
 void Parser::reportIgnoredToken(symbol sym) {
@@ -423,6 +440,9 @@ bool Parser::recoverFromError(Lexer& lexer, std::vector<stackEntry>& stack) {
       continue;
     }
     recover_pos.push_back(size);
+    if (recoveryScopeStates().count(stack[size - 1].state) != 0) {
+      break;
+    }
   }
   if (recover_pos.empty()) {
     return false;
@@ -577,7 +597,7 @@ absl::Status Parser::Action19__ReduceOf_EmptyObject__AtLine_86_Column_55(
   }
   return absl::OkStatus();
 }
-absl::Status Parser::Action21__ReduceOf_JSONObject__AtLine_89_Column_47(
+absl::Status Parser::Action21__ReduceOf_JSONObject__AtLine_89_Column_62(
     [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
 #line 89 "cpp/json/json.tm"
   {
@@ -585,7 +605,7 @@ absl::Status Parser::Action21__ReduceOf_JSONObject__AtLine_89_Column_47(
   }
   return absl::OkStatus();
 }
-absl::Status Parser::Action22__ReduceOf_JSONObject__AtLine_89_Column_47(
+absl::Status Parser::Action22__ReduceOf_JSONObject__AtLine_89_Column_62(
     [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
 #line 89 "cpp/json/json.tm"
   {
@@ -611,7 +631,7 @@ absl::Status Parser::Action26__ReduceOf_JSONMemberList__AtLine_97_Column_17(
   }
   return absl::OkStatus();
 }
-absl::Status Parser::Action33__ReduceOf_JSONMember$1__AtLine_92_Column_23(
+absl::Status Parser::Action35__ReduceOf_JSONMember$1__AtLine_92_Column_23(
     [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs) {
 #line 92 "cpp/json/json.tm"
   {
@@ -771,15 +791,16 @@ absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
       action_result =
           Action19__ReduceOf_EmptyObject__AtLine_86_Column_55(lhs, rhs);
     } break;
-    case 21:  // JSONObject : lookahead_notEmptyObject '{' JSONMemberList '}'
+    case 21:  // JSONObject : lookahead_notEmptyObject '{' .recoveryScope
+              // JSONMemberList '}'
     {
       action_result =
-          Action21__ReduceOf_JSONObject__AtLine_89_Column_47(lhs, rhs);
+          Action21__ReduceOf_JSONObject__AtLine_89_Column_62(lhs, rhs);
     } break;
-    case 22:  // JSONObject : lookahead_notEmptyObject '{' '}'
+    case 22:  // JSONObject : lookahead_notEmptyObject '{' .recoveryScope '}'
     {
       action_result =
-          Action22__ReduceOf_JSONObject__AtLine_89_Column_47(lhs, rhs);
+          Action22__ReduceOf_JSONObject__AtLine_89_Column_62(lhs, rhs);
     } break;
     case 24:  // JSONMember : JSONString ':' JSONMember$1 JSONValue
     {
@@ -799,13 +820,13 @@ absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
       action_result =
           Action26__ReduceOf_JSONMemberList__AtLine_97_Column_17(lhs, rhs);
     } break;
-    case 33:  // JSONMember$1 :
+    case 35:  // JSONMember$1 :
     {
       action_result =
-          Action33__ReduceOf_JSONMember$1__AtLine_92_Column_23(lhs, rhs);
+          Action35__ReduceOf_JSONMember$1__AtLine_92_Column_23(lhs, rhs);
     } break;
 
-    case 34:
+    case 36:
       if (AtEmptyObject(lexer, next_symbol_.symbol)) {
         lhs.sym.symbol = 24; /* lookahead_EmptyObject */
       } else {

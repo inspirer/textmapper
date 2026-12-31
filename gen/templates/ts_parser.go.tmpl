@@ -806,11 +806,11 @@ function gotoState(state: number, symbol: number) : number {
 {{ range .Parser.Tables.Markers -}}
 {{ if eq (lower .Name) "recoveryscope" -}}
 {{ if eq (len .States) 1 -}}
-      if ({{.Name}}State === stack[size - 1].state) {
+      if (ptables.{{.Name}}State === stack[size - 1].state) {
         break;
       }
 {{ else -}}
-      if ({{.Name}}States[stack[size - 1].state]) {
+      if (ptables.{{.Name}}States.has(stack[size - 1].state)) {
         break;
       }
 {{ end -}}

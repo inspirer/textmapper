@@ -68,7 +68,7 @@ EmptyObject -> EmptyObject :
     (?= EmptyObject) '{' '}' ;
 
 JSONObject -> JSONObject :
-    (?= !EmptyObject) '{' JSONMemberList? '}' ;
+    (?= !EmptyObject) '{' .recoveryScope JSONMemberList? '}' ;
 
 JSONMember -> JSONMember :
     JSONString ':' JSONValue
@@ -81,9 +81,14 @@ JSONMemberList :
 ;
 
 JSONArray -> JSONArray :
-    '[' JSONElementListopt ']' ;
+    '[' .recoveryScope JSONElementListopt ']' ;
 
 JSONElementList :
+    JSONElement
+  | JSONElementList ',' JSONElement
+;
+
+JSONElement :
     JSONValue
-  | JSONElementList ',' JSONValue
+  | error -> SyntaxProblem
 ;

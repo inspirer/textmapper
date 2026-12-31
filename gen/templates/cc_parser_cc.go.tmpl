@@ -654,7 +654,7 @@ bool Parser::recoverFromError({{template "LexerClass"}}& lexer, std::vector<stac
       break;
     }
 {{ else -}}
-    if ({{.Name}}States.find(stack[size-1].state) != {{.Name}}States.end()) {
+    if ({{.Name}}States().count(stack[size-1].state) != 0) {
       break;
     }
 {{ end -}}

@@ -8,6 +8,11 @@ export const startTokenBufferSize = 16;
 export const noToken = TokenType.UNAVAILABLE;
 export const eoiToken = TokenType.EOI;
 
+export const recoveryScopeStates = new Set<number>([
+  2,
+  20,
+]);
+
 let tmNonterminals: string[] = [
   "JSONText",
   "JSONValue",
@@ -19,6 +24,7 @@ let tmNonterminals: string[] = [
   "JSONMemberList",
   "JSONArray",
   "JSONElementList",
+  "JSONElement",
   "JSONElementListopt",
 ];
 
@@ -37,38 +43,40 @@ export function symbolName(sym: TokenType): string {
 }
 
 export const tmAction : number[] = [
-  -3, 10, -19, 7, 8, 1, 2, 3, 0, 5, -1, 4, -1, 6, 19, -37, -1, -1, -1, -43,
-  18, 9, 12, -1, 15, 16, -1, 20, -59, 11, -1, 14, 17, -1, -2, -2,
+  -3, 10, -19, 7, 8, 1, 2, 3, 0, 5, -1, 4, -1, 6, 22, 21, -39, 19, -1, -1, -1,
+  -45, 18, 9, 12, -1, 15, 16, -1, 20, -63, 11, -1, 14, 17, -1, -2, -2,
 ];
 export const tmLalr : number[] = [
-  4, -1, 10, -1, 11, -1, 13, -1, 14, -1, 15, -1, 2, 23, -1, -2, 4, -1, 10, -1,
-  11, -1, 13, -1, 14, -1, 15, -1, 2, 23, 5, 22, -1, -2, 7, -1, 5, 21, -1, -2,
-  4, -1, 10, -1, 11, -1, 13, -1, 14, -1, 15, -1, 2, 23, -1, -2, 4, -1, 10, -1,
-  11, -1, 13, -1, 14, -1, 15, -1, 2, 23, -1, -2,
+  4, -1, 10, -1, 11, -1, 13, -1, 14, -1, 15, -1, 2, 25, -1, -2, 4, -1, 10, -1,
+  11, -1, 13, -1, 14, -1, 15, -1, 16, -1, 2, 25, 5, 24, -1, -2, 7, -1, 5, 23,
+  -1, -2, 4, -1, 10, -1, 11, -1, 13, -1, 14, -1, 15, -1, 16, -1, 2, 25, -1,
+  -2, 4, -1, 10, -1, 11, -1, 13, -1, 14, -1, 15, -1, 2, 25, -1, -2,
 ];
 
 export const tmGoto : number[] = [
-  0, 2, 2, 6, 12, 20, 22, 24, 28, 28, 28, 40, 48, 48, 56, 64, 72, 76, 78, 86,
-  96, 106, 114, 122, 126, 128, 136, 138, 140,
+  0, 2, 2, 6, 12, 20, 22, 24, 28, 28, 28, 40, 48, 48, 56, 64, 72, 80, 82, 90,
+  100, 110, 118, 126, 130, 132, 140, 142, 146, 148,
 ];
 
 export const tmFromTo : number[] = [
-  33, 35, 10, 17, 12, 18, 17, 21, 18, 22, 26, 29, 0, 2, 2, 2, 19, 2, 28, 2,
-  16, 20, 23, 28, 15, 19, 26, 30, 0, 3, 2, 3, 18, 23, 19, 3, 28, 3, 30, 23, 0,
-  4, 2, 4, 19, 4, 28, 4, 0, 5, 2, 5, 19, 5, 28, 5, 0, 6, 2, 6, 19, 6, 28, 6,
-  0, 7, 2, 7, 19, 7, 28, 7, 18, 24, 30, 24, 0, 33, 0, 8, 2, 14, 19, 27, 28,
-  31, 0, 9, 1, 34, 2, 9, 19, 9, 28, 9, 0, 10, 1, 10, 2, 10, 19, 10, 28, 10, 0,
-  11, 2, 11, 19, 11, 28, 11, 0, 12, 2, 12, 19, 12, 28, 12, 18, 25, 30, 32, 18,
-  26, 0, 13, 2, 13, 19, 13, 28, 13, 2, 15, 2, 16,
+  35, 37, 10, 19, 12, 20, 19, 23, 20, 24, 28, 31, 0, 2, 2, 2, 21, 2, 30, 2,
+  18, 22, 25, 30, 16, 21, 28, 32, 0, 3, 2, 3, 20, 25, 21, 3, 30, 3, 32, 25, 0,
+  4, 2, 4, 21, 4, 30, 4, 0, 5, 2, 5, 21, 5, 30, 5, 0, 6, 2, 6, 21, 6, 30, 6,
+  0, 7, 2, 7, 21, 7, 30, 7, 2, 14, 20, 26, 21, 14, 32, 26, 0, 35, 0, 8, 2, 15,
+  21, 15, 30, 33, 0, 9, 1, 36, 2, 9, 21, 9, 30, 9, 0, 10, 1, 10, 2, 10, 21,
+  10, 30, 10, 0, 11, 2, 11, 21, 11, 30, 11, 0, 12, 2, 12, 21, 12, 30, 12, 20,
+  27, 32, 34, 20, 28, 0, 13, 2, 13, 21, 13, 30, 13, 2, 16, 2, 17, 21, 29, 2,
+  18,
 ];
 
 export const tmRuleLen : number[] = [
-  1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 0, 4, 3, 0, 3, 1, 1, 3, 3, 1, 3, 1, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 0, 4, 3, 0, 3, 1, 1, 3, 3, 1, 3, 1, 1, 1, 0,
+  0,
 ];
 
 export const tmRuleSymbol : number[] = [
   17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 20, 21, 21, 22, 23, 23, 24, 24, 25,
-  26, 26, 27, 27, 22,
+  26, 26, 27, 27, 28, 28, 22,
 ];
 export const tmRuleType : listener.NodeType[] = [
   listener.NodeType.JSONText, // JSONText : JSONValue
@@ -82,16 +90,18 @@ export const tmRuleType : listener.NodeType[] = [
   listener.NodeType.JSONValue, // JSONValue : JSONNumber
   listener.NodeType.EmptyObject, // EmptyObject : lookahead_EmptyObject '{' '}'
   0, // lookahead_EmptyObject :
-  listener.NodeType.JSONObject, // JSONObject : lookahead_notEmptyObject '{' JSONMemberList '}'
-  listener.NodeType.JSONObject, // JSONObject : lookahead_notEmptyObject '{' '}'
+  listener.NodeType.JSONObject, // JSONObject : lookahead_notEmptyObject '{' .recoveryScope JSONMemberList '}'
+  listener.NodeType.JSONObject, // JSONObject : lookahead_notEmptyObject '{' .recoveryScope '}'
   0, // lookahead_notEmptyObject :
   listener.NodeType.JSONMember, // JSONMember : JSONString ':' JSONValue
   listener.NodeType.SyntaxProblem, // JSONMember : error
   0, // JSONMemberList : JSONMember
   0, // JSONMemberList : JSONMemberList ',' JSONMember
-  listener.NodeType.JSONArray, // JSONArray : '[' JSONElementListopt ']'
-  0, // JSONElementList : JSONValue
-  0, // JSONElementList : JSONElementList ',' JSONValue
+  listener.NodeType.JSONArray, // JSONArray : '[' .recoveryScope JSONElementListopt ']'
+  0, // JSONElementList : JSONElement
+  0, // JSONElementList : JSONElementList ',' JSONElement
+  0, // JSONElement : JSONValue
+  listener.NodeType.SyntaxProblem, // JSONElement : error
   0, // JSONElementListopt : JSONElementList
   0, // JSONElementListopt :
 ];
@@ -99,7 +109,7 @@ export const tmRuleType : listener.NodeType[] = [
 export const Literals : TokenType[] = [
   2, 4, 10, 11, 13, 14, 15,
 ];
-// set(follow ERROR) = RBRACE, COMMA
+// set(follow ERROR) = RBRACE, RBRACK, COMMA
 export const afterErr : TokenType[] = [
-  3, 7,
+  3, 5, 7,
 ];

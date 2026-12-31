@@ -8,6 +8,8 @@ export const startTokenBufferSize = 16;
 export const noToken = TokenType.UNAVAILABLE;
 export const eoiToken = TokenType.EOI;
 
+export const recoveryScopeState = 27;
+
 let tmNonterminals: string[] = [
   "File",
   "Stmt_optlist",
@@ -23,9 +25,10 @@ let tmNonterminals: string[] = [
   "Name",
   "Value",
   "Num",
+  "Item_list_Comma_separated",
+  "Item_list_Comma_separatedopt",
   "List",
-  "Value_list_Comma_separated",
-  "Value_list_Comma_separatedopt",
+  "Item",
 ];
 
 export function symbolName(sym: TokenType): string {
@@ -44,36 +47,37 @@ export function symbolName(sym: TokenType): string {
 
 export const tmAction : number[] = [
   2, -1, -1, -1, -3, 17, 20, 15, -1, -1, 1, -1, -1, 16, -1, 7, -1, 9, 12, -1,
-  4, 13, 14, -1, -1, -1, 6, -11, -1, 18, 19, 8, 3, 23, -19, -1, 5, -1, 21, 22,
-  -1, -1, -2, -2, -2, -2,
+  4, 13, 14, -1, -1, -1, 6, -11, -1, 18, 19, 8, 3, 27, 26, -21, -1, 22, 5, -1,
+  25, 21, -1, -1, -2, -2, -2, -2,
 ];
 export const tmLalr : number[] = [
-  11, -1, 0, 0, 4, 26, -1, -2, 5, -1, 9, -1, 10, 25, -1, -2, 7, -1, 10, 24,
-  -1, -2,
+  11, -1, 0, 0, 4, 28, -1, -2, 5, -1, 9, -1, 11, -1, 10, 24, -1, -2, 7, -1,
+  10, 23, -1, -2,
 ];
 
 export const tmGoto : number[] = [
-  0, 4, 4, 4, 4, 18, 26, 30, 38, 44, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68,
-  72, 76, 78, 80, 90, 96, 104, 110, 112, 114,
+  0, 4, 4, 4, 4, 18, 26, 30, 38, 44, 50, 52, 58, 60, 62, 64, 66, 68, 70, 72,
+  76, 80, 82, 84, 94, 100, 108, 110, 112, 118, 122,
 ];
 
 export const tmFromTo : number[] = [
-  40, 44, 41, 45, 1, 5, 3, 7, 11, 5, 12, 5, 14, 22, 24, 5, 25, 5, 2, 6, 23, 6,
-  27, 6, 37, 6, 8, 13, 16, 23, 8, 14, 16, 24, 19, 25, 34, 37, 9, 15, 19, 26,
-  28, 36, 23, 27, 27, 27, 37, 27, 35, 38, 4, 9, 0, 40, 0, 4, 12, 19, 4, 10,
-  11, 16, 4, 11, 4, 12, 11, 17, 24, 31, 12, 20, 25, 32, 3, 8, 3, 43, 1, 41,
-  11, 18, 12, 21, 24, 18, 25, 21, 23, 28, 27, 33, 37, 39, 2, 42, 23, 29, 27,
-  29, 37, 29, 23, 30, 27, 30, 37, 30, 27, 34, 27, 35,
+  42, 46, 43, 47, 1, 5, 3, 7, 11, 5, 12, 5, 14, 22, 24, 5, 25, 5, 2, 6, 23, 6,
+  27, 6, 39, 6, 8, 13, 16, 23, 8, 14, 16, 24, 19, 25, 35, 39, 9, 15, 19, 26,
+  28, 38, 23, 27, 27, 27, 39, 27, 36, 40, 4, 9, 27, 33, 39, 33, 0, 42, 0, 4,
+  12, 19, 4, 10, 11, 16, 4, 11, 4, 12, 11, 17, 24, 31, 12, 20, 25, 32, 3, 8,
+  3, 45, 1, 43, 11, 18, 12, 21, 24, 18, 25, 21, 23, 28, 27, 34, 39, 34, 2, 44,
+  23, 29, 27, 29, 39, 29, 27, 35, 27, 36, 23, 30, 27, 30, 39, 30, 27, 37, 39,
+  41,
 ];
 
 export const tmRuleLen : number[] = [
-  1, 2, 0, 3, 1, 5, 3, 2, 3, 1, 0, 0, 1, 1, 3, 1, 2, 1, 1, 1, 1, 3, 3, 1, 1,
-  0, 0,
+  1, 2, 0, 3, 1, 5, 3, 2, 3, 1, 0, 0, 1, 1, 3, 1, 2, 1, 1, 1, 1, 3, 1, 1, 0,
+  3, 1, 1, 0,
 ];
 
 export const tmRuleSymbol : number[] = [
   12, 13, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 19, 20, 21, 21, 22, 23, 24,
-  24, 25, 26, 27, 27, 28, 28, 18,
+  24, 25, 26, 26, 27, 27, 28, 29, 29, 18,
 ];
 export const tmRuleType : listener.NodeType[] = [
   listener.NodeType.File, // File : Stmt_optlist
@@ -97,13 +101,15 @@ export const tmRuleType : listener.NodeType[] = [
   0, // Value : Num
   0, // Value : List
   listener.NodeType.Num, // Num : num
-  listener.NodeType.List, // List : '[' Value_list_Comma_separatedopt ']'
-  0, // Value_list_Comma_separated : Value_list_Comma_separated ',' Value
-  0, // Value_list_Comma_separated : Value
-  0, // Value_list_Comma_separatedopt : Value_list_Comma_separated
-  0, // Value_list_Comma_separatedopt :
+  0, // Item_list_Comma_separated : Item_list_Comma_separated ',' Item
+  0, // Item_list_Comma_separated : Item
+  0, // Item_list_Comma_separatedopt : Item_list_Comma_separated
+  0, // Item_list_Comma_separatedopt :
+  listener.NodeType.List, // List : '[' .recoveryScope Item_list_Comma_separatedopt ']'
+  0, // Item : Value
+  listener.NodeType.Problem, // Item : error
 ];
-// set(follow ERROR) = SEMICOLON
+// set(follow ERROR) = COMMA, SEMICOLON, RBRACK
 export const afterErr : TokenType[] = [
-  8,
+  7, 8, 10,
 ];

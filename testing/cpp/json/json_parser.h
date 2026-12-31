@@ -102,7 +102,9 @@ class Parser final {
     pending_symbols_.reserve(startTokenBufferSize);
   }
 
-  absl::Status Parse(Lexer& lexer) { return Parse(0, 46, lexer); }
+  absl::Status Parse(Lexer& lexer) { return Parse(0, 48, lexer); }
+
+  bool IsInrecoveryScopeState() const;
 
   bool IsInfooState() const;
 
@@ -130,15 +132,15 @@ class Parser final {
       [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
   absl::Status Action19__ReduceOf_EmptyObject__AtLine_86_Column_55(
       [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
-  absl::Status Action21__ReduceOf_JSONObject__AtLine_89_Column_47(
+  absl::Status Action21__ReduceOf_JSONObject__AtLine_89_Column_62(
       [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
-  absl::Status Action22__ReduceOf_JSONObject__AtLine_89_Column_47(
+  absl::Status Action22__ReduceOf_JSONObject__AtLine_89_Column_62(
       [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
   absl::Status Action24__ReduceOf_JSONMember__AtLine_92_Column_64(
       [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
   absl::Status Action26__ReduceOf_JSONMemberList__AtLine_97_Column_17(
       [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
-  absl::Status Action33__ReduceOf_JSONMember$1__AtLine_92_Column_23(
+  absl::Status Action35__ReduceOf_JSONMember$1__AtLine_92_Column_23(
       [[maybe_unused]] stackEntry& lhs, [[maybe_unused]] const stackEntry* rhs);
 
   absl::Status applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,

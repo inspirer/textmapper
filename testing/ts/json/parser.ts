@@ -42,7 +42,7 @@ function atEmptyObject(lexer: lexer.Lexer, next: common.Symbol) : boolean {
   if (common.debugSyntax) {
     common.debugLog("lookahead EmptyObject, next:", ptables.symbolName(next.symbol));
   }
-  return lookahead(lexer, next, 1, 34);
+  return lookahead(lexer, next, 1, 36);
 }
 
 function lookahead(l: lexer.Lexer, next: common.Symbol, start: number, end: number) : boolean {
@@ -222,7 +222,7 @@ export class Parser {
   }
 
   parse(lexer: lexer.Lexer) : { err? : SyntaxError } {
-    return this.doParse(0, 35, lexer);
+    return this.doParse(0, 37, lexer);
   }
 
   private doParse(start: number, end: number, lexer: lexer.Lexer) : {  err?: SyntaxError } {
@@ -355,7 +355,7 @@ export class Parser {
 
   private applyRule(rule: number, lhs: common.StackEntry, stack: common.StackEntry[], lexer: lexer.Lexer) : void {
     switch (rule) {
-      case 23:
+      case 25:
         if (atEmptyObject(lexer, this._next)) {
           lhs.sym.symbol = 20 as number; /* lookahead_EmptyObject */
         } else {
@@ -380,6 +380,9 @@ export class Parser {
         continue;
       }
       recoverPos.push(size);
+      if (ptables.recoveryScopeStates.has(stack[size - 1].state)) {
+        break;
+      }
     }
     if (recoverPos.length === 0) {
       return null;

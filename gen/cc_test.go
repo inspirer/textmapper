@@ -2,6 +2,7 @@ package gen_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,5 +85,42 @@ input : Id | error ;
 	}
 	if strings.Contains(code, "LastTokenLine") {
 		t.Errorf("the generated code uses the current line, which the lexer does not know")
+	}
+}
+
+func TestCCRecoveryScope(t *testing.T) {
+	const grammar = `language scope(cc);
+
+namespace = "scope"
+
+:: lexer
+
+Id: /[a-z]+/
+'{': /\{/
+'}': /\}/
+'(': /\(/
+')': /\)/
+';': /;/
+error:
+
+:: parser
+
+input:
+    '{' .recoveryScope (Elem ';')+ '}'
+  | '(' %v (Elem ';')+ ')'
+;
+
+Elem: Id | input | error ;
+`
+	for _, tc := range []struct{ marker, decl, use string }{
+		{"", "constexpr int8_t recoveryScopeState = ", "if (recoveryScopeState == stack[size-1].state) {"},
+		{".recoveryScope", "std::unordered_set<int8_t>& recoveryScopeStates() {", "if (recoveryScopeStates().count(stack[size-1].state) != 0) {"},
+	} {
+		code := generate(t, fmt.Sprintf(grammar, tc.marker))
+		for _, want := range []string{tc.decl, tc.use} {
+			if !strings.Contains(code, want) {
+				t.Errorf("the generated code does not contain %q", want)
+			}
+		}
 	}
 }

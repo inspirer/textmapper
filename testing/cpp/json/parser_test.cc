@@ -92,6 +92,11 @@ TEST(ParserTest, NodeTypes) {
       {NodeType::SyntaxProblem,
        {
            R"({ «"a" "b"» })",
+           R"([«1 2», 3, «:»])",
+           R"({ "a": { «"b" 1» }, "c": 2, "d": [«3 4»] })",
+           // Errors inside brackets do not affect what is around them.
+           R"([{ «"a" 1 ]», «2» }, 3])",
+           R"({ "a": [«1 2 }», 3], "b": [{ «4 ] :», "c": 5 }] })",
        }},
   };
   std::unordered_set<NodeType> seen;

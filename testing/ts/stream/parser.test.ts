@@ -50,7 +50,9 @@ const tests: [NodeType, string[]][] = [
   ]],
   [NodeType.Problem, [
     'a = 1; «b 2;» c = 3; «= ;»',
-    '«a = [1, 2;» b = 3;',
+    '«a = 1, 2;» b = 3;',
+    // Errors inside brackets do not affect what is around them.
+    'a = [«1 2; b = 3»]; c = [1, [«= ;», 2]];',
     'a = 1; «$ 2;»',
   ]],
 ];

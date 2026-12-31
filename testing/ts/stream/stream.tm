@@ -67,4 +67,9 @@ Num {number} -> Num :
     num ;
 
 List -> List :
-    '[' (Value separator ',')* ']' ;
+    '[' .recoveryScope (Item separator ',')* ']' ;
+
+Item :
+    Value
+  | error -> Problem
+;

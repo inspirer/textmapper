@@ -15,13 +15,13 @@ export const eoiToken = {{template "tokenType" $}}.EOI;
 {{- range .Parser.Tables.Markers}}
 {{- if and (ne .Name "lr0") (ne .Name "greedy")}}
 {{if eq (len .States) 1}}
-const {{.Name}}State = {{index .States 0}};
+export const {{.Name}}State = {{index .States 0}};
 {{- else}}
-let {{.Name}}States = {
+export const {{.Name}}States = new Set<number>([
 {{- range .States}}
-  {{.}}: true,
+  {{.}},
 {{- end}}
-};
+]);
 {{- end}}
 {{- end}}
 {{- end}}
