@@ -482,7 +482,7 @@ To keep a grammar restricted to a simpler subset (for instance, for portability 
 disableSyntax = ["Lookahead", "Templates", "NestedChoice", "Arrow"]
 ```
 
-Supported names include `Templates`, `NestedChoice`, `Optional`, `List`, `Set`, `Lookahead`, `Arrow`, `StateMarker`, `Command`, `Conditional`, `Prec`, `Assign`, and `Append`.
+Supported names include `Templates`, `NestedChoice`, `Optional`, `List`, `Set`, `Lookahead`, `Arrow`, `StateMarker`, `Command`, `Conditional`, `Prec`, `Shift`, `Reduce`, `Assign`, and `Append`.
 
 ## Semantic actions
 
@@ -618,12 +618,14 @@ BracesContent :
 StartOfCast : '(' Type ')' set(first Primary) ;
 ```
 
-Use `%generate` to export a computed token set into generated code (for use in custom lexers, token streams, or tests), and to reuse named sets inside other `set(...)` expressions:
+Use `%generate` to export a computed token set into generated code (for use in custom lexers, token streams, or tests), and to reuse named sets inside other `set(...)` expressions or `%shift`/`%reduce` markers:
 
 ```
 %generate Literals = set(first JSONValue);
 %generate NonLiterals = set(~(Literals | eoi));
 ```
+
+Named sets may reference other sets declared later in the file and can even be self-referential (for example, `%generate list = set(list | ',');`). Token sets are resolved across all `%input` entry points.
 
 In Go, generated sets are emitted as typed arrays (for example, `var Literals = [...]token.Type{ ... }`). The name `afterErr` is reserved: when error recovery is enabled, Textmapper automatically generates `afterErr = set(follow error)`.
 
@@ -668,6 +670,27 @@ Trace for `int i = 5 + 3;`:
 | `input` | | `<success>` |
 
 If no shift or reduce applies, the parser triggers an **Error** action (reporting a syntax error and optionally running error recovery). If a production uses a parser-powered lookahead, the parser runs the lookahead sub-parser to choose the next transition.
+
+### IELR(1) mode (`ielr = true`)
+
+By default, Textmapper generates LALR(1) tables, merging all parser contexts that share an LR(0) core into a single state. That keeps tables small, but mixing contexts has two edge cases on grammars that are valid LR(1) but not LALR(1):
+
+* **Spurious reduce/reduce conflicts**: two rules only conflict because LALR(1) forgets which prefix led into the state:
+
+  ```
+  S : 'a' E 'a' | 'b' E 'b' | 'a' F 'b' | 'b' F 'a' ;
+  E : 'e' ;
+  F : 'e' ;
+  ```
+
+* **Silent rejection of valid inputs**: when a rule wins over a shift via precedence or `%reduce`, LALR(1) applies that reduction even in contexts where the rule cannot legally reduce (for example, `S : 'a' A 'a' | 'b' A 'b' ; A : 'a' %reduce 'a' | 'a' 'a' ;` rejects `baab`).
+
+Setting `ielr = true` enables IELR(1): Textmapper splits only the states where different contexts require different actions. The generated parser accepts all canonical LR(1) grammars at a tiny fraction of canonical LR(1) state count (for example, the Rust grammar goes from 4,841 to 4,843 states compared to 88,052 in canonical LR(1)).
+
+Two limits apply:
+
+* Context splitting can grow exponentially on pathological grammars; Textmapper reports an error if more than 65,536 pre-merge state copies are needed.
+* Contexts are compared by single-token lookahead. With `lalr(2)` and up, states are split only when `lalr(k)` cannot resolve a conflict without splitting.
 
 ### Table compression and Bison export
 
@@ -714,18 +737,20 @@ For `if a==1 if b==2 3 else 4`, the parser cannot tell whether `else 4` belongs 
 
 Textmapper offers several tools to resolve or inspect conflicts:
 
-1. **Operator precedence (`%left`, `%right`, `%nonassoc`, `%prec`)**: resolves shift/reduce conflicts cleanly (next section).
-2. **Parser-powered lookaheads (`(?= ...)`)**: disambiguates constructs requiring arbitrary lookahead.
-3. **`.greedy` state marker**: resolves shift/reduce and reduce/reduce conflicts locally by keeping only marked items in a state.
-4. **Grammar templates (`%flag`, `%lookahead flag`)**: splits nonterminals statically to exclude ambiguous productions in specific contexts.
-5. **Expected conflict counts (`%expect`, `%expect-rr`)**: assert an exact number of shift/reduce or reduce/reduce conflicts (for Bison compatibility):
+1. **Per-rule `%shift` and `%reduce` markers**: resolve shift/reduce conflicts for specific lookahead tokens or token sets without touching operator precedence.
+2. **Operator precedence (`%left`, `%right`, `%nonassoc`, `%prec`)**: resolves expression operator ambiguities cleanly.
+3. **IELR(1) (`ielr = true`)**: splits LALR states where contexts differ, eliminating spurious reduce/reduce conflicts and context-merging bugs in LR(1) grammars.
+4. **Parser-powered lookaheads (`(?= ...)`)**: disambiguates constructs requiring arbitrary lookahead.
+5. **`.greedy` state marker**: resolves shift/reduce and reduce/reduce conflicts locally by keeping only marked items in a state.
+6. **Grammar templates (`%flag`, `%lookahead flag`)**: splits nonterminals statically to exclude ambiguous productions in specific contexts.
+7. **Expected conflict counts (`%expect`, `%expect-rr`)**: assert an exact number of shift/reduce or reduce/reduce conflicts (for Bison compatibility):
 
    ```
    %expect 2;
    %expect-rr 0;
    ```
 
-6. **Experimental LALR(k) (`:: parser lalr(k)`)**: when targeting Go with `optimizeTables = false`, you can declare `:: parser lalr(2)` (up to `lalr(8)`) to resolve reduce/reduce conflicts automatically using up to *k* lookahead tokens.
+8. **Experimental LALR(k) (`:: parser lalr(k)`)**: when targeting Go with `optimizeTables = false`, you can declare `:: parser lalr(2)` (up to `lalr(8)`) to resolve reduce/reduce conflicts automatically using up to *k* lookahead tokens.
 
 To inspect parser states, lookahead sets, and conflicts in detail, run `textmapper debug -tables -conflicts` or pass `-verbose` to `textmapper generate`.
 
@@ -788,26 +813,48 @@ expr :
 
 Without `%prec UMINUS`, the unary rule would inherit the precedence of `'-'`, its last terminal. No conflict would be reported, but `-1 * 2` would silently parse as `-(1 * 2)` instead of `(-1) * 2`.
 
+## Per-rule conflict resolution (`%shift` and `%reduce`)
+
+Operator precedence works well for expressions, but using dummy lowest-precedence tokens (like `%prec resolveShift`) for non-operator conflicts pollutes the precedence table and can silently resolve conflicts on unrelated tokens.
+
+Instead, attach `%shift` or `%reduce` directly to a rule to resolve shift/reduce conflicts **only** for the listed lookahead tokens, leaving conflicts on every other token reported as errors.
+
 ### Resolving Dangling Else
 
-In the Dangling Else conflict, we want `'else'` to bind to the inner `if`, which means we must **shift** `'else'` instead of reducing rule 1 (`'if' pred expr`). Give rule 1 a lower precedence than `'else'` using a dummy terminal:
+To make `'else'` bind to the inner `if`, shift `'else'` instead of reducing the short `if` rule:
 
 ```
-:: lexer
-resolveShift:
-
-:: parser
-%left resolveShift;
-%left 'else';
-
 expr : num | id | pred | ifexpr ;
 pred : id '==' num ;
 
 ifexpr :
-    'if' pred expr %prec resolveShift   # lower precedence than 'else' -> shift 'else'
+    'if' pred expr %shift 'else'
   | 'if' pred expr 'else' expr
 ;
 ```
+
+No dummy tokens or precedence directives are needed, and any conflict on a token other than `'else'` is still caught at compile time.
+
+### Targets and validation rules
+
+`%shift` and `%reduce` each take one argument: a single terminal, a named token set declared with `%generate`, or an inline `set(...)` expression:
+
+```
+expr :
+    'if' pred expr %shift 'else'
+  | primary %shift set('(' | '[' | '.')
+  | item %shift OperandStart %reduce ';'
+;
+```
+
+Key rules and compile-time checks:
+
+* **Placement**: allowed on top-level rules only (not inside parenthesized groups). Markers must follow all symbols of the rule (and precede any `->` arrow); they can be combined with `%prec` and semantic actions.
+* **Priority**: `%shift` and `%reduce` take precedence over `%prec` and operator precedence directives.
+* **One of each**: a rule can have at most one `%shift` and one `%reduce`. Both may appear on the same rule as long as their token sets do not overlap.
+* **No effect on `eoi` or `(space)`**: like `%prec`, neither marker ever resolves conflicts on `eoi` or `(space)` tokens. Passing an empty set, or one containing only `eoi` and `(space)` tokens, is a compile-time error.
+* **Unused-marker check**: a `%shift` or `%reduce` marker that does not resolve at least one conflict (across all expanded or templated copies of its rule) fails compilation, preventing stale markers from masking future conflicts.
+* **Bison export**: Bison has no equivalent, so `writeBison = true` preserves `%shift` and `%reduce` as comments in `.y` output.
 
 ## Grammar templates
 
@@ -1200,6 +1247,7 @@ These options are accepted across targets (target restrictions are noted where a
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `genParser` | `bool` | `true` | Generate parser code. Set to `false` for lexer-only generation. |
+| `ielr` | `bool` | `false` | Enable IELR(1) state splitting so all LR(1) grammars are accepted. |
 | `optimizeTables` | `bool` | `false` | Emit displacement-compressed O(1) action/goto tables. |
 | `minimizeDFA` | `bool` | `false` | Merge equivalent LR states to shrink tables. |
 | `defaultReduce` | `bool` | `false` | Use Bison-style default reductions in non-LR(0) states (with `optimizeTables = true`). |
@@ -1285,10 +1333,10 @@ Go does not forward values automatically: a rule without an action leaves the le
 |---|---|---|---|
 | `package` | `string` | `""` | Full Go import path of the target package (e.g. `"github.com/org/pkg"`). Required for multi-package imports (`token`, `selector`, `ast`). |
 | `cancellable` | `bool` | `false` | Add a `context.Context` parameter to `Parse` and check periodically for cancellation. |
-| `cancellableFetch` | `bool` | `false` | Also pass `ctx` into `fetchNext` / `TokenStream.next` (requires `cancellable = true`). |
+| `cancellableFetch` | `bool` | `false` | Also pass `ctx` into `fetchNext` / `TokenStream.next`, including during lookaheads (requires `cancellable = true`). |
 | `eventFields` | `bool` | `false` | Enforce AST field roles and generate typed AST structs (`ast/ast.go`, `ast/factory.go`) when paired with `eventAST = true`. |
 
-**Common customization blocks**: `stateVars`, `initStateVars`, `sharedStateVars`, `onBeforeNext`, `onAfterNext`, `onBeforeLexer`, `onAfterLexer`, `streamStateVars`, `initStreamStateVars`, `onBeforeStream`, `onAfterStream`, `parserVars`, `initParserVars`, `onAfterShift`, `onAfterParser`, `customReportNext`, `node_id`.
+**Common customization blocks**: `stateVars`, `initStateVars`, `sharedStateVars`, `onBeforeNext`, `onAfterNext`, `onBeforeLexer`, `onAfterLexer`, `streamStateVars`, `initStreamStateVars`, `onBeforeStream`, `onAfterStream`, `parserVars`, `initParserVars`, `onAfterShift`, `onAfterParser`, `onLookaheadKey`, `onAfterLookahead`, `customReportNext`, `node_id`.
 
 ---
 

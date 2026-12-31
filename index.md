@@ -15,7 +15,7 @@ Textmapper generates code for **Go**, **C++**, **TypeScript**, and **Rust**. Go,
 Bottom-up parsing handles left recursion, large expression grammars, and subtle syntactic ambiguities cleanly. People often reach for top-down tools anyway because classic LALR generators leave too much manual plumbing behind. Textmapper fills that gap:
 
 * **Declarative grammars**: EBNF extensions (`?`, `+`, `*`, separators), parameterized grammar templates (`%flag`, `%lookahead flag`), computed token sets (`set(...)`), and `extend` rules keep grammars concise and readable.
-* **Practical disambiguation**: operator precedence and `.greedy` state markers resolve conflicts right in the grammar, parser-powered lookaheads (`(?= ...)`) handle constructs that plain LALR(1) cannot, and any remaining conflicts are reported at compile time.
+* **Practical disambiguation**: per-rule `%shift`/`%reduce` markers, operator precedence, `.greedy` state markers, optional IELR(1) (`ielr = true`), and parser-powered lookaheads (`(?= ...)`) handle constructs that plain LALR(1) cannot, with compile-time conflict reporting.
 * **Built-in error recovery**: `error` productions and `.recoveryScope` markers produce clean partial trees on broken input, which is essential for IDEs and linters.
 * **Clean AST generation**: annotate rules with arrow notation (`->`) and `%inject` to stream post-order AST events without embedding target-language code, or write Bison-style semantic actions when you want full control.
 * **Fast, compact output**: displacement table compression (`optimizeTables`), LR state minimization (`minimizeDFA`), and lexer accelerators that skip over runs of characters keep tables small and throughput high.
