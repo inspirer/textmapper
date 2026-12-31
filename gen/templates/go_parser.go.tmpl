@@ -441,14 +441,14 @@ func (p *Parser) parse({{if $.Options.Cancellable}}ctx "context".Context, {{end}
 					sym:   p.next,
 					state: state,
 {{ if .Parser.HasAssocValues -}}
-					value: {{template "lexerArg" .}}.Value(),
+					value: {{if .Options.TokenStream}}stream.value(){{else}}lexer.Value(){{end}},
 {{ end -}}
 				})
 				if debugSyntax {
 					"fmt".Printf("shift: %v (%s)\n", symbolName(p.next.symbol), {{if .Options.TokenStream}}stream.text(p.next){{else}}lexer.Text(){{end}})
 				}
 {{ block "onAfterShift" .}}{{end -}}
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
 				{{if .Options.TokenStream}}stream{{else}}p{{end}}.flush({{if $.Options.Cancellable}}ctx, {{end}}p.next)
 {{ end -}}
 				if p.next.symbol != eoiToken {
@@ -483,7 +483,7 @@ func (p *Parser) parse({{if $.Options.Cancellable}}ctx "context".Context, {{end}
 					Endoffset: p.next.endoffset,
 				}
 				if !p.eh(lastErr) {
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
 					{{if .Options.TokenStream}}stream{{else}}p{{end}}.flush({{if $.Options.Cancellable}}ctx, {{end}}p.next)
 {{ end -}}
 					return {{if .Parser.HasInputAssocValues}}nil, {{end}}lastErr
@@ -493,7 +493,7 @@ func (p *Parser) parse({{if $.Options.Cancellable}}ctx "context".Context, {{end}
 			p.recovering = 4
 			stack = p.recoverFromError({{if $.Options.Cancellable}}ctx, {{end}}{{template "lexerArg" .}}, stack, end)
 			if stack == nil {
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
 				{{if .Options.TokenStream}}stream{{else}}p{{end}}.flush({{if $.Options.Cancellable}}ctx, {{end}}p.next)
 {{ end -}}
 				return {{if .Parser.HasInputAssocValues}}nil, {{end}}lastErr
@@ -629,7 +629,7 @@ func (p *Parser) skipBrokenCode({{if $.Options.Cancellable}}ctx "context".Contex
 		if debugSyntax {
 			"fmt".Printf("skipped while recovering: %v (%s)\n", symbolName(p.next.symbol), {{if .Options.TokenStream}}stream.text(p.next){{else}}lexer.Text(){{end}})
 		}
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
 		{{if .Options.TokenStream}}stream{{else}}p{{end}}.flush({{if $.Options.Cancellable}}ctx, {{end}}p.next)
 {{ end -}}
 {{ template "reportConsumedNext" . -}}
@@ -752,7 +752,7 @@ func (p *Parser) recoverFromError({{if $.Options.Cancellable}}ctx "context".Cont
 			}
 			"fmt".Println("recovered")
 		}
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
 		{{if .Options.TokenStream}}stream{{else}}p{{end}}.flush({{if $.Options.Cancellable}}ctx, {{end}}symbol{errSymbol, s, e})
 {{ end -}}
 		stack = append(stack[:matchingPos], stackEntry{

@@ -9,6 +9,7 @@ package {{short_pkg .Options.Package}}
 {{ template "streamReportIgnored" . -}}
 {{ template "streamFlush" . -}}
 {{ template "streamText" . -}}
+{{ template "streamValue" . -}}
 {{ template "streamLine" . -}}
 {{ template "streamNext" . -}}
 {{ define "customReportNext"}}{{end -}}
@@ -114,13 +115,13 @@ func (s *TokenStream) reportIgnored({{if $.Options.Cancellable}}ctx "context".Co
 
 
 {{- define "streamFlush" -}}
-{{ if and (.ReportTokens true) (.Options.IsEnabled "streamFlush") -}}
+{{ if and .NeedsFlush (.Options.IsEnabled "streamFlush") -}}
 {{ if not (has_custom_template "customReportNext") -}}
 // flush is called for every "shifted" token to report it together with any pending tokens
 // to the listener. The common case (nothing pending and a token nobody listens to) is
 // handled inline; flushSlow does the actual reporting.
 func (s *TokenStream) flush({{if $.Options.Cancellable}}ctx "context".Context, {{end}}sym symbol) {
-	if len(s.pending) == 0 && (uint32(sym.symbol) >= uint32(len(tmReportedTokens)) || !tmReportedTokens[sym.symbol]) {
+	if {{if .ReportTokens true}}len(s.pending) == 0 && ({{end}}uint32(sym.symbol) >= uint32(len(tmReportedTokens)) || !tmReportedTokens[sym.symbol]{{if .ReportTokens true}}){{end}} {
 		return
 	}
 	s.flushSlow({{if $.Options.Cancellable}}ctx, {{end}}sym)
@@ -135,6 +136,7 @@ func (s *TokenStream) flush({{if $.Options.Cancellable}}ctx "context".Context, {
 	if s.listener == nil {
 		return
 	}
+{{ if .ReportTokens true -}}
 	if len(s.pending) > 0 {
 		for i, tok := range s.pending {
 			if tok.endoffset > sym.endoffset {
@@ -148,6 +150,7 @@ func (s *TokenStream) flush({{if $.Options.Cancellable}}ctx "context".Context, {
 		s.pending = s.pending[:0]
 	flushed:
 	}
+{{ end -}}
 {{ block "reportConsumedNext" . -}}
 {{ if .ReportTokens false -}}
 			switch {{template "tokenType" .}}(sym.symbol) {
@@ -178,8 +181,18 @@ func (s *TokenStream) text(sym symbol) string {
 {{ end -}}
 {{ end -}}
 
+{{- define "streamValue" -}}
+{{ if and .Parser.HasAssocValues (.Options.IsEnabled "streamValue") -}}
+// value returns the value of the last token returned by next().
+func (s *TokenStream) value() any {
+	return s.lexer.Value()
+}
+
+{{ end -}}
+{{ end -}}
+
 {{- define "streamLine" -}}
-{{ if .Options.IsEnabled "streamLine" -}}
+{{ if and .Options.TokenLine (.Options.IsEnabled "streamLine") -}}
 func (s *TokenStream) line() int {
 	return s.lexer.tokenLine
 }

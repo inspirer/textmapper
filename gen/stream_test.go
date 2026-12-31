@@ -11,13 +11,14 @@ import (
 	"github.com/inspirer/textmapper/gen"
 )
 
-// Token streams have to report injected tokens even if none of them are (space) tokens, and the values
-// of tokens come from the lexer behind the stream.
+// Token streams have to report injected tokens even if none of them are (space) tokens. The values of
+// tokens and the current line come from the lexer behind the stream.
 const streamGrammar = `language s(%v);
 
 %v
 eventBased = true
 tokenStream = true
+tokenLine = false
 
 :: lexer
 
@@ -39,6 +40,14 @@ func TestTokenStream(t *testing.T) {
 		lang, opts, typ string
 		want            []string
 	}{
+		{"go", `package = "example.com/s"`, "int", []string{
+			"value: stream.value(),",
+			"func (s *TokenStream) value() any {",
+			"stream.flush(p.next)",
+			"if uint32(sym.symbol) >= uint32(len(tmReportedTokens)) || !tmReportedTokens[sym.symbol] {",
+			"\ttoken.NUM: true,\n",
+			"\tcase token.NUM:\n\t\ts.listener(Num, sym.offset, sym.endoffset)\n",
+		}},
 		{"ts", ``, "number", []string{
 			"value: stream.value(),",
 			"value() : any {",
@@ -58,6 +67,9 @@ func TestTokenStream(t *testing.T) {
 		var all strings.Builder
 		for _, content := range w.content {
 			all.WriteString(content)
+		}
+		if strings.Contains(all.String(), "line() ") {
+			t.Errorf("%v: the token stream returns a line that the lexer does not know", tc.lang)
 		}
 		for _, want := range tc.want {
 			if !strings.Contains(all.String(), want) {
