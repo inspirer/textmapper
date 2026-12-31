@@ -28,6 +28,9 @@ Id: /[a-z]+/
 input:
     (.mark Id ';')+
   | .mark ';' ;
+
+%generate Full = set(first input);
+%generate Empty = set(first input & WS);
 `
 	path := filepath.Join(t.TempDir(), "multi.tm")
 	if err := os.WriteFile(path, []byte(grammar), 0o644); err != nil {
@@ -56,6 +59,8 @@ input:
 		"static const std::unordered_set<int8_t>& markStates()",
 		"new std::unordered_set<int8_t>(",
 		"return markStates().count(state_) != 0;",
+		"constexpr Token Full[] = {static_cast<Token>(4), static_cast<Token>(5)};\n",
+		"constexpr absl::Span<const Token> Empty = {};\n",
 	} {
 		if !strings.Contains(parserCC, want) {
 			t.Errorf("parser.cc does not contain %q", want)

@@ -217,12 +217,13 @@ constexpr NodeType tmRuleType[] = {
 {{ end -}}
 {{ range .Sets -}}
 // {{.Expr}} = {{.ValueString $}}
+{{ if .Terminals -}}
 [[maybe_unused]] constexpr Token {{.Name}}[] = {
-{{- if gt (len .Terminals) 0 -}}
-{{ range $i, $term := .Terminals }}{{if gt $i 0}}, {{end}}static_cast<Token>({{$term}}){{end}}
-{{- end -}}
+{{- range $i, $term := .Terminals }}{{if gt $i 0}}, {{end}}static_cast<Token>({{$term}}){{end -}}
 };
-
+{{ else -}}
+[[maybe_unused]] constexpr absl::Span<const Token> {{.Name}} = {};
+{{ end }}
 absl::Span<const Token> Parser::{{.Name}}TokenArr() {
   return absl::MakeConstSpan({{.Name}});
 }
