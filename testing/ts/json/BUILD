@@ -31,6 +31,7 @@ ts_project(
         ":json_ts_lib",
         "//ts:node_modules/@types/jest",
         "//ts:node_modules/@types/node",
+        "//ts/markup",
     ],
 )
 

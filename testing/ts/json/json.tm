@@ -67,7 +67,9 @@ JSONObject -> JSONObject :
     '{' JSONMemberList? '}' ;
 
 JSONMember -> JSONMember :
-    JSONString ':' JSONValue ;
+    JSONString ':' JSONValue
+  | error -> SyntaxProblem
+;
 
 JSONMemberList :
     JSONMember

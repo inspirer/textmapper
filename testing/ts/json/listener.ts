@@ -7,6 +7,7 @@ export enum NodeType {
   JSONObject,
   JSONText,
   JSONValue,
+  SyntaxProblem,
   MultiLineComment,
   InvalidToken,
   JSONString,

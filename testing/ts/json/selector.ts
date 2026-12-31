@@ -10,6 +10,7 @@ export const JSONMember : Selector = (nt : listener.NodeType) : boolean => nt ==
 export const JSONObject : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.JSONObject;
 export const JSONText : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.JSONText;
 export const JSONValue : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.JSONValue;
+export const SyntaxProblem : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.SyntaxProblem;
 export const MultiLineComment : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.MultiLineComment;
 export const InvalidToken : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.InvalidToken;
 export const JSONString : Selector = (nt : listener.NodeType) : boolean => nt === listener.NodeType.JSONString;

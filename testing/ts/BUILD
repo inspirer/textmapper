@@ -16,7 +16,7 @@ ts_config(
 copy_to_bin(
     name = "tsconfig_bin",
     srcs = ["tsconfig.json"],
-    visibility = ["//ts/json:__subpackages__"],
+    visibility = ["//ts:__subpackages__"],
 )
 
 copy_to_bin(

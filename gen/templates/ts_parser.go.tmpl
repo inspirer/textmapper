@@ -126,6 +126,12 @@ export class Parser {
     this._listener = listener;
 {{ end -}}
     this._next = new {{template "commonPkg"}}.Symbol({{template "tokenType" $}}.UNAVAILABLE, 0, 0);
+{{ if .Parser.IsRecovering -}}
+{{ if not .Options.TokenStream -}}
+    this._endState = -1;
+{{ end -}}
+    this._recovering = 0;
+{{ end -}}
 {{ if and (.ReportTokens true) (not .Options.TokenStream) -}}
     this._pending = [];
 {{ end -}}
@@ -772,7 +778,6 @@ function gotoState(state: number, symbol: number) : number {
 {{ if .Options.IsEnabled "recoverFromError" -}}
 {{$stateType := bits_per_element .Parser.Tables.FromTo -}}
   recoverFromError({{template "lexerParam" .}}, stack: {{template "commonPkg"}}.StackEntry[], endState: number) : ({{template "commonPkg"}}.StackEntry[] | null) {
-    let recoverSyms: number[] = [];
     let recoverPos: number[] = [];
 
     if ({{template "commonPkg"}}.debugSyntax) {
@@ -801,14 +806,8 @@ function gotoState(state: number, symbol: number) : number {
       return null;
     }
 
-    for (let i = 0; i < ptables.afterErr.length; i++) {
-      let v = ptables.afterErr[i];
-      recoverSyms[v / 8] |= (1 << (v % 8));
-    }
-
-    let canRecover = (symbol: number) : boolean => {
-      return (recoverSyms[symbol / 8] & (1 << (symbol % 8))) != 0;
-    }
+    let recoverSyms = new Set<number>(ptables.afterErr);
+    let canRecover = (symbol: number) : boolean => recoverSyms.has(symbol);
     if (this._next.symbol === ptables.noToken) {
 {{ if .Options.TokenStream -}}
       this._next = stream.next(stack, endState);
@@ -855,7 +854,7 @@ function gotoState(state: number, symbol: number) : number {
         if (this._next.symbol === ptables.eoiToken) {
           return null;
         }
-        recoverSyms[this._next.symbol / 8] &= ~(1 << (this._next.symbol % 8));
+        recoverSyms.delete(this._next.symbol);
         continue;
       }
 
@@ -888,10 +887,13 @@ function gotoState(state: number, symbol: number) : number {
       {{if .Options.TokenStream}}stream{{else}}this{{end}}.flush(new {{template "commonPkg"}}.Symbol(errSymbol, s, e));
 {{ end -}}
 
+      stack.length = matchingPos;
       stack.push({
         sym: new {{template "commonPkg"}}.Symbol(errSymbol, s, e),
         state: gotoState(stack[matchingPos - 1].state, errSymbol),
-        {{ if .Parser.HasAssocValues }}, value: {}{{end}}
+{{ if .Parser.HasAssocValues -}}
+        value: {},
+{{ end -}}
       });
       return stack;
     }

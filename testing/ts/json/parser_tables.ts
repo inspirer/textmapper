@@ -34,34 +34,34 @@ export function symbolName(sym: TokenType): string {
 }
 
 export const tmAction : number[] = [
-  -1, -1, -3, 6, 7, 1, 2, 3, 0, 4, 5, 9, -1, 11, -1, 14, -21, -1, -1, 8, -1,
-  -1, 13, 10, 12, 15, -1, -2,
+  -1, -1, -3, 6, 7, 1, 2, 3, 0, 4, 5, 9, -1, 11, 12, -1, 15, -21, -1, -1, 8,
+  -1, -1, 14, 10, 13, 16, -1, -2,
 ];
 export const tmLalr : number[] = [
-  2, -1, 4, -1, 10, -1, 11, -1, 13, -1, 14, -1, 15, -1, 5, 17, -1, -2, 7, -1,
-  5, 16, -1, -2,
+  2, -1, 4, -1, 10, -1, 11, -1, 13, -1, 14, -1, 15, -1, 5, 18, -1, -2, 7, -1,
+  5, 17, -1, -2,
 ];
 
 export const tmGoto : number[] = [
-  0, 2, 2, 10, 14, 22, 24, 26, 30, 30, 30, 42, 50, 50, 58, 66, 74, 74, 76, 84,
-  92, 96, 98, 106, 108, 110,
+  0, 2, 2, 10, 14, 22, 24, 26, 30, 30, 30, 42, 50, 50, 58, 66, 74, 78, 80, 88,
+  96, 100, 102, 110, 112, 114,
 ];
 
 export const tmFromTo : number[] = [
-  26, 27, 0, 1, 2, 1, 18, 1, 21, 1, 1, 11, 14, 19, 0, 2, 2, 2, 18, 2, 21, 2,
-  17, 22, 12, 18, 14, 20, 16, 21, 0, 3, 1, 12, 2, 3, 18, 3, 20, 12, 21, 3, 0,
-  4, 2, 4, 18, 4, 21, 4, 0, 5, 2, 5, 18, 5, 21, 5, 0, 6, 2, 6, 18, 6, 21, 6,
-  0, 7, 2, 7, 18, 7, 21, 7, 0, 26, 0, 8, 2, 15, 18, 23, 21, 25, 0, 9, 2, 9,
-  18, 9, 21, 9, 1, 13, 20, 24, 1, 14, 0, 10, 2, 10, 18, 10, 21, 10, 2, 16, 2,
-  17,
+  27, 28, 0, 1, 2, 1, 19, 1, 22, 1, 1, 11, 15, 20, 0, 2, 2, 2, 19, 2, 22, 2,
+  18, 23, 12, 19, 15, 21, 17, 22, 0, 3, 1, 12, 2, 3, 19, 3, 21, 12, 22, 3, 0,
+  4, 2, 4, 19, 4, 22, 4, 0, 5, 2, 5, 19, 5, 22, 5, 0, 6, 2, 6, 19, 6, 22, 6,
+  0, 7, 2, 7, 19, 7, 22, 7, 1, 13, 21, 13, 0, 27, 0, 8, 2, 16, 19, 24, 22, 26,
+  0, 9, 2, 9, 19, 9, 22, 9, 1, 14, 21, 25, 1, 15, 0, 10, 2, 10, 19, 10, 22,
+  10, 2, 17, 2, 18,
 ];
 
 export const tmRuleLen : number[] = [
-  1, 1, 1, 1, 1, 1, 1, 1, 3, 2, 3, 1, 3, 3, 1, 3, 1, 0,
+  1, 1, 1, 1, 1, 1, 1, 1, 3, 2, 3, 1, 1, 3, 3, 1, 3, 1, 0,
 ];
 
 export const tmRuleSymbol : number[] = [
-  17, 18, 18, 18, 18, 18, 18, 18, 19, 19, 20, 21, 21, 22, 23, 23, 24, 24,
+  17, 18, 18, 18, 18, 18, 18, 18, 19, 19, 20, 20, 21, 21, 22, 23, 23, 24, 24,
 ];
 export const tmRuleType : listener.NodeType[] = [
   listener.NodeType.JSONText, // JSONText : JSONValue
@@ -75,6 +75,7 @@ export const tmRuleType : listener.NodeType[] = [
   listener.NodeType.JSONObject, // JSONObject : '{' JSONMemberList '}'
   listener.NodeType.JSONObject, // JSONObject : '{' '}'
   listener.NodeType.JSONMember, // JSONMember : JSONString ':' JSONValue
+  listener.NodeType.SyntaxProblem, // JSONMember : error
   0, // JSONMemberList : JSONMember
   0, // JSONMemberList : JSONMemberList ',' JSONMember
   listener.NodeType.JSONArray, // JSONArray : '[' JSONElementListopt ']'
@@ -87,5 +88,7 @@ export const tmRuleType : listener.NodeType[] = [
 export const Literals : TokenType[] = [
   2, 4, 10, 11, 13, 14, 15,
 ];
-// set(follow ERROR) = 
-export const afterErr : TokenType[] = [];
+// set(follow ERROR) = RBRACE, COMMA
+export const afterErr : TokenType[] = [
+  3, 7,
+];

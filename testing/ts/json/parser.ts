@@ -7,6 +7,14 @@ import * as listener from './listener';
 import * as ptables from './parser_tables';
 
 
+// ErrorHandler is called every time a parser is unable to process some part of the input.
+// This handler can return false to abort the parser.
+export type ErrorHandler = (err: SyntaxError) => boolean;
+
+// StopOnFirstError is an error handler that forces the parser to stop on and return the first
+// error.
+export const StopOnFirstError : ErrorHandler = (err : SyntaxError) : boolean => false;
+
 export type SyntaxError = {
   line: number;
   offset: number;
@@ -42,6 +50,54 @@ function fixTrailingWS(lhs: common.StackEntry, rhs: common.StackEntry[]) : void 
   }
 }
 
+  const errSymbol = 16
+
+// reduceAll simulates all pending reductions and returns true if the parser
+// can consume the next token in the `stack+[state]` parsing stack. This
+// function also returns the state of the parser after the reductions have been
+// applied (but before symbol is shifted).
+function reduceAll(stack: common.StackEntry[], state: number, symbol: number, endState: number) : [number, boolean] {
+  if (symbol === ptables.noToken) {
+    throw new Error("a valid next token is expected");
+  }
+  if (state < 0) {
+    return [0, false];
+  }
+
+  let stack2: number[] = [state];
+  let size = stack.length;
+
+  while (state !== endState) {
+    let action = ptables.tmAction[state];
+    if (action < -2) {
+      action = lalr(action, symbol);
+    }
+
+    if (action >= 0) {
+      // Reduce.
+      let rule = action;
+      let ln = ptables.tmRuleLen[rule];
+      let symbol = ptables.tmRuleSymbol[rule];
+
+      if (ln > 0) {
+        if (ln < stack2.length) {
+          state = stack2[stack2.length - ln - 1];
+          stack2 = stack2.slice(0, stack2.length - ln);
+        } else {
+          size -= ln - stack2.length;
+          state = stack[size - 1].state;
+          stack2 = [];
+        }
+      }
+      state = gotoState(state, symbol);
+      stack2.push(state);
+    } else {
+      return [state, action === -1 && gotoState(state, symbol) >= 0];
+    }
+  }
+  return [state, symbol === ptables.eoiToken];
+}
+
 function gotoState(state: number, symbol: number) : number {
   let min = ptables.tmGoto[symbol];
   let max = ptables.tmGoto[symbol + 1];
@@ -70,25 +126,38 @@ function gotoState(state: number, symbol: number) : number {
 
 // Parser is a table-driven LALR parser for json.
 export class Parser {
+  _eh: ErrorHandler;
   _listener: listener.Listener;
   _next: common.Symbol;
+  _endState: number;
+  _recovering: number;
   // Tokens to be reported with the next shift. Only non-empty when next.symbol != noToken.
   _pending: common.Symbol[];
-  constructor(listener: listener.Listener) {
+  constructor(eh: ErrorHandler, listener: listener.Listener) {
+    this._eh = eh;
     this._listener = listener;
     this._next = new common.Symbol(TokenType.UNAVAILABLE, 0, 0);
+    this._endState = -1;
+    this._recovering = 0;
     this._pending = [];
   }
 
   parse(lexer: lexer.Lexer) : { err? : SyntaxError } {
-    return this.doParse(0, 27, lexer);
+    return this.doParse(0, 28, lexer);
   }
 
   private doParse(start: number, end: number, lexer: lexer.Lexer) : {  err?: SyntaxError } {
     this._pending = [];
     let state = start;
+    let lastErr: SyntaxError = {
+      line: 0,
+      offset: 0,
+      endoffset: 0
+    };
+    this._recovering = 0;
 
     let stack: common.StackEntry[] | null = [{sym: new common.Symbol(TokenType.UNAVAILABLE, 0, 0), state: state }];
+    this._endState = end;
     this.fetchNext(lexer, stack);
 
     while (state !== end) {
@@ -150,24 +219,36 @@ export class Parser {
       }
             this._next.symbol = ptables.noToken;
           }
+          if (this._recovering > 0) {
+            this._recovering--;
+          }
         }
       }
 
       if (action === -2 || state === -1) {
-        break;
-      }
-    }
+        if (this._recovering === 0) {
+          if (this._next.symbol === ptables.noToken) {
+            this.fetchNext(lexer, stack);
+          }
+          lastErr = {
+            line:      lexer.line(),
+            offset:    this._next.offset,
+            endoffset: this._next.endoffset
+          };
+          if (!this._eh(lastErr)) {
+            this.flush(this._next);
+            return { err : lastErr };
+          }
+        }
 
-    if (state !== end) {
-      if (this._next.symbol === ptables.noToken) {
-        this.fetchNext(lexer, stack);
+        this._recovering = 4;
+        stack = this.recoverFromError(lexer, stack, end)
+        if (stack === null || stack === undefined) {
+          this.flush(this._next)
+          return { err : lastErr };
+        }
+        state = stack[stack.length - 1].state;
       }
-      let err : SyntaxError = {
-        line:      lexer.line(),
-        offset:    this._next.offset,
-        endoffset: this._next.endoffset
-      }
-      return { err: err };
     }
 
 
@@ -198,6 +279,120 @@ export class Parser {
     if (nt !== 0) {
       this._listener(nt, lhs.sym.offset, lhs.sym.endoffset);
     }
+  }
+
+  recoverFromError(lexer: lexer.Lexer, stack: common.StackEntry[], endState: number) : (common.StackEntry[] | null) {
+    let recoverPos: number[] = [];
+
+    if (common.debugSyntax) {
+      common.debugLog("broke at", ptables.symbolName(this._next.symbol));
+    }
+    for (let size = stack.length; size > 0; size--) {
+      if (gotoState(stack[size - 1].state, errSymbol) === -1) {
+        continue;
+      }
+      recoverPos.push(size);
+    }
+    if (recoverPos.length === 0) {
+      return null;
+    }
+
+    let recoverSyms = new Set<number>(ptables.afterErr);
+    let canRecover = (symbol: number) : boolean => recoverSyms.has(symbol);
+    if (this._next.symbol === ptables.noToken) {
+      this.fetchNext(lexer, stack);
+    }
+    // By default, insert 'error' in front of the next token.
+    let s = this._next.offset;
+    let e = s;
+    let pending = this._pending;
+    for (let i = 0; i < pending.length; i++) {
+      let tok = pending[i];
+      // Try to cover all nearby invalid tokens.
+      if (tok.symbol === TokenType.INVALID_TOKEN) {
+        if (s > tok.offset) {
+          s = tok.offset;
+        }
+        e = tok.endoffset;
+      }
+    }
+    while (true) {
+      let endoffset = this.skipBrokenCode(lexer, stack, canRecover);
+      if (endoffset > e) {
+        e = endoffset;
+      }
+
+      let matchingPos: number = 0;
+      if (common.debugSyntax) {
+        common.debugLog("trying to recover on", ptables.symbolName(this._next.symbol));
+      }
+
+      for (let i = 0; i < recoverPos.length; i++) {
+        let pos = recoverPos[i];
+        let [unused, res] = reduceAll(stack.slice(0, pos), gotoState(stack[pos - 1].state, errSymbol), this._next.symbol, endState);
+        if (res) {
+          matchingPos = pos;
+          break;
+        }
+      }
+      if (matchingPos === 0) {
+        if (this._next.symbol === ptables.eoiToken) {
+          return null;
+        }
+        recoverSyms.delete(this._next.symbol);
+        continue;
+      }
+
+      if (matchingPos < stack.length) {
+        if (s === e) {
+          // Avoid producing syntax problems covering trailing whitespace.
+          e = stack[stack.length - 1].sym.endoffset;
+        }
+        s = stack[matchingPos].sym.offset;
+      }
+      if (s !== e) {
+        // Try to cover all trailing invalid tokens.
+        let pending = this._pending;
+        for (let i = 0; i < pending.length; i++) {
+          let tok = pending[i];
+          if (tok.symbol === TokenType.INVALID_TOKEN && tok.endoffset > e) {
+            e = tok.endoffset;
+          }
+        }
+      }
+      if (common.debugSyntax) {
+        for (let i = stack.length - 1; i >= matchingPos; i--) {
+          common.debugLog("dropped from stack: ", ptables.symbolName(stack[i].sym.symbol));
+        }
+        common.debugLog("recovered");
+      }
+      this.flush(new common.Symbol(errSymbol, s, e));
+
+      stack.length = matchingPos;
+      stack.push({
+        sym: new common.Symbol(errSymbol, s, e),
+        state: gotoState(stack[matchingPos - 1].state, errSymbol),
+      });
+      return stack;
+    }
+  }
+
+  skipBrokenCode(lexer: lexer.Lexer, stack: common.StackEntry[], canRecover: (symbol: number) => boolean) : number {
+    let e: number = 0;
+    while (this._next.symbol != ptables.eoiToken && !canRecover(this._next.symbol)) {
+      if (common.debugSyntax) {
+        common.debugLog("skipped while recovering:", ptables.symbolName(this._next.symbol), "(", lexer.text(), ")");
+      }
+      this.flush(this._next);
+      switch (this._next.symbol) {
+        case TokenType.JSONSTRING:
+          this._listener(listener.NodeType.JSONString, this._next.offset, this._next.endoffset);
+          break;
+      }
+      e = this._next.endoffset;
+      this.fetchNext(lexer, stack);
+    }
+    return e;
   }
 
   reportIgnoredToken(tok: common.Symbol) : void {
