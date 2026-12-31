@@ -27,6 +27,7 @@ export class TokenStream {
   {{- template "streamReportIgnored" . -}}
   {{- template "streamFlush" . -}}
   {{- template "streamText" . -}}
+  {{- template "streamValue" . -}}
   {{- template "streamLine" . -}}
   {{- template "streamPending" . -}}
   {{- template "streamNext" . -}}
@@ -100,13 +101,14 @@ export class TokenStream {
 
 
 {{- define "streamFlush" -}}
-{{ if and (.ReportTokens true) (.Options.IsEnabled "streamFlush") -}}
+{{ if and .NeedsFlush (.Options.IsEnabled "streamFlush") -}}
   // flush is called for every "shifted" token to report it together with any pending tokens
   // to the listener.
   flush(sym: {{template "commonPkg"}}.Symbol) : void {
     if (this._listener === null || this._listener === undefined) {
       return;
     }
+{{ if .ReportTokens true -}}
     let flushed = false;
     if (this._pending.length > 0) {
       for (let i = 0; i < this._pending.length; i++) {
@@ -124,6 +126,7 @@ export class TokenStream {
         this._pending = [];
       }
     }
+{{ end -}}
 {{ block "reportConsumedNext" . -}}
 {{ if .ReportTokens false -}}
     switch (sym.symbol) {
@@ -155,8 +158,18 @@ export class TokenStream {
 {{ end -}}
 {{ end -}}
 
+{{- define "streamValue" -}}
+{{ if and .Parser.HasAssocValues (.Options.IsEnabled "streamValue") -}}
+  // value returns the value of the last token returned by next().
+  value() : any {
+    return this._lexer.value();
+  }
+
+{{ end -}}
+{{ end -}}
+
 {{- define "streamLine" -}}
-{{ if .Options.IsEnabled "streamLine" -}}
+{{ if and .Options.TokenLine (.Options.IsEnabled "streamLine") -}}
   line() : number {
     return this._lexer.line();
   }
@@ -165,7 +178,7 @@ export class TokenStream {
 {{ end -}}
 
 {{- define "streamPending" -}}
-{{ if .Options.IsEnabled "streamPending" -}}
+{{ if and (.ReportTokens true) (.Options.IsEnabled "streamPending") -}}
   pending() : {{template "commonPkg"}}.Symbol[] {
     return this._pending;
   }
@@ -178,9 +191,8 @@ export class TokenStream {
 {{ if .Options.IsEnabled "streamNext" -}}
   // next transforms the lexer stream into a stream of symbols for the parser.
   //
-  // Note: "stack" and "endState" are nil and -1 respectively during lookaheads
-  // and error recovery.
-  next(stack: {{template "commonPkg"}}.StackEntry[], endState: number) : {{template "commonPkg"}}.Symbol {
+  // Note: "stack" and "endState" are null and -1 respectively during error recovery.
+  next(stack: {{template "commonPkg"}}.StackEntry[] | null, endState: number) : {{template "commonPkg"}}.Symbol {
     restart: while (true) {
       let tok = this._lexer.next();
       switch (tok) {

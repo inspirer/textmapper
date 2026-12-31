@@ -151,6 +151,16 @@ func (g *Grammar) ReportTokens(space bool) []Symbol {
 	return ret
 }
 
+// NeedsFlush returns true if the parser has to call flush() for all shifted and skipped tokens. Token
+// streams report all injected tokens there. Other parsers report only the (space) ones, which come
+// before the shifted token.
+func (g *Grammar) NeedsFlush() bool {
+	if g.Options.TokenStream {
+		return len(g.Parser.MappedTokens) > 0
+	}
+	return len(g.ReportTokens(true)) > 0
+}
+
 func (g *Grammar) ReportsInvalidToken() bool {
 	for _, t := range g.Parser.MappedTokens {
 		if g.Syms[t.Token].Name == "invalid_token" {

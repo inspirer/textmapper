@@ -144,13 +144,13 @@ export class Parser {
 {{ range $index, $inp := .Parser.Inputs -}}
 {{ if $inp.Synthetic }}{{continue}}{{end -}}
 {{ $nt := index $.Parser.Nonterms $inp.Nonterm -}}
-  parse{{if $.Parser.HasMultipleUserInputs}}{{$.NontermID $inp.Nonterm}}{{end}}({{template "lexerParam" $}}) : { {{if eq $nt.Type ""}}err? : SyntaxError{{else}}res? : {{$nt.Type}}, err? : SyntaxError){{end}} } {
+  parse{{if $.Parser.HasMultipleUserInputs}}{{$.NontermID $inp.Nonterm}}{{end}}({{template "lexerParam" $}}) : { {{if eq $nt.Type ""}}err? : SyntaxError{{else}}res? : {{$nt.Type}}, err? : SyntaxError{{end}} } {
 {{ if $.Parser.HasInputAssocValues -}}
     let parseRes = this.doParse({{$index}}, {{index $.Parser.Tables.FinalStates $index}}, {{template "lexerArg" $}});
 {{ if ne $nt.Type "" -}}
     return { res : parseRes.res as {{$nt.Type}}, err : parseRes.err };
 {{ else -}}
-    return parseRes.err;
+    return { err : parseRes.err };
 {{ end -}}
 {{ else -}}
     return this.doParse({{$index}}, {{index $.Parser.Tables.FinalStates $index}}, {{template "lexerArg" $}});
@@ -297,7 +297,7 @@ export class Parser {
           if ({{template "commonPkg"}}.debugSyntax) {
             {{template "commonPkg"}}.debugLog("lookahead shift:", ptables.symbolName(this._next.symbol), "(", {{if .Options.TokenStream}}stream.text(this._next){{else}}lexer.text(){{end}}, ")");
           }
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
           {{if .Options.TokenStream}}stream{{else}}this{{end}}.flush(this._next);
 {{ end -}}
           if (this._next.symbol !== ptables.eoiToken) {
@@ -332,7 +332,7 @@ export class Parser {
             endoffset: this._next.endoffset
           };
           if (!this._eh(lastErr)) {
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
             {{if .Options.TokenStream}}stream{{else}}this{{end}}.flush(this._next);
 {{ end -}}
             return { err : lastErr };
@@ -342,7 +342,7 @@ export class Parser {
         this._recovering = 4;
         stack = this.recoverFromError({{template "lexerArg" .}}, stack, end)
         if (stack === null || stack === undefined) {
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
           {{if .Options.TokenStream}}stream{{else}}this{{end}}.flush(this._next)
 {{ end -}}
           return { err : lastErr };
@@ -358,7 +358,7 @@ export class Parser {
     if (state !== end) {
       if (this._next.symbol === ptables.noToken) {
 {{ if .Options.TokenStream -}}
-        this.next = stream.next(stack, end);
+        this._next = stream.next(stack, end);
 {{ else -}}
         this.fetchNext(lexer, stack);
 {{ end -}}
@@ -883,7 +883,7 @@ function gotoState(state: number, symbol: number) : number {
         }
         {{template "commonPkg"}}.debugLog("recovered");
       }
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
       {{if .Options.TokenStream}}stream{{else}}this{{end}}.flush(new {{template "commonPkg"}}.Symbol(errSymbol, s, e));
 {{ end -}}
 
@@ -910,7 +910,7 @@ function gotoState(state: number, symbol: number) : number {
       if ({{template "commonPkg"}}.debugSyntax) {
         {{template "commonPkg"}}.debugLog("skipped while recovering:", ptables.symbolName(this._next.symbol), "(", {{if .Options.TokenStream}}stream.text(this._next){{else}}lexer.text(){{end}}, ")");
       }
-{{ if .ReportTokens true -}}
+{{ if .NeedsFlush -}}
       {{if .Options.TokenStream}}stream{{else}}this{{end}}.flush(this._next);
 {{ end -}}
 {{ template "reportConsumedNext" . -}}

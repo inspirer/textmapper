@@ -8,7 +8,8 @@ buildifier cpp/json/BUILD cpp/json_flex/BUILD cpp/markup/BUILD ./BUILD
 
 # TypeScript
 go run ../cmd/textmapper generate -o ts/json/ ts/json/json.tm
-buildifier ts/BUILD ts/json/BUILD ts/markup/BUILD
+go run ../cmd/textmapper generate -o ts/stream/ ts/stream/stream.tm
+buildifier ts/BUILD ts/json/BUILD ts/markup/BUILD ts/stream/BUILD
 
 # Rust
 go run ../cmd/textmapper generate -o rust/json/src/ rust/json/json.tm

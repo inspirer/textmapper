@@ -21,6 +21,7 @@ var grammars = []struct {
 	{"../parsers/tm/textmapper.tm", ""},
 	{"../parsers/js/js.tm", ""},
 	{"../testing/ts/json/json.tm", ""},
+	{"../testing/ts/stream/stream.tm", ""},
 	{"../testing/rust/json/json.tm", "src"},
 	{"../testing/rust/calc/calc.tm", "src"},
 	{"../testing/rust/rust/rust.tm", "src"},
