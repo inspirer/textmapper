@@ -30,8 +30,12 @@ input : Id+ ;
 	if _, err := gen.GenerateFile(context.Background(), path, w, gen.Options{}); err != nil {
 		t.Fatal(err)
 	}
-	const want = "if (this._offset === this._tokenOffset) {"
-	if !strings.Contains(w.content["lexer.ts"], want) {
-		t.Errorf("lexer.ts does not contain %q", want)
+	for _, want := range []string{
+		"if (this._offset === this._tokenOffset) {",
+		"return tok;",
+	} {
+		if !strings.Contains(w.content["lexer.ts"], want) {
+			t.Errorf("lexer.ts does not contain %q", want)
+		}
 	}
 }

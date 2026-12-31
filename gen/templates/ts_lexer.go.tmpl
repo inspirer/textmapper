@@ -418,8 +418,8 @@ export class Lexer {
         }
 {{ end -}}
 {{ block "onAfterNext" .}}{{end -}}
-{{ if .Lexer.Tables.Backtrack -}}
         return tok;
+{{ if .Lexer.Tables.Backtrack -}}
       }
 {{ end -}}
 {{ if or $spaceRules .Lexer.RuleToken -}}
