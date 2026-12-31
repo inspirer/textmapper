@@ -46,6 +46,7 @@ var testFiles = []string{
 	"shift_reduce.tmerr",
 	"shift_reduce_tokens.tmerr",
 	"shift_reduce_unused.tmerr",
+	"nested_lookaheads.tmerr",
 }
 
 func TestErrors(t *testing.T) {
@@ -1377,6 +1378,54 @@ expr : 'x'
 				}
 			}
 		})
+	}
+}
+
+func TestNestedLookaheads(t *testing.T) {
+	const input = `language test(%v);
+recursiveLookaheads = %v
+:: lexer
+a: /a/
+b: /b/
+c: /c/
+d: /d/
+:: parser
+input : (?= outer) a b c | (?= !outer) a b ;
+outer : a (?= inner) b c | a (?= !inner) b d ;
+inner : %v ;
+`
+	const nested = "test.tm:9:9: lookahead for outer needs a nested lookahead for inner after a, "
+	const goOnly = "which is supported when targeting Go only"
+	const endless = "test.tm:10:11: lookahead for inner needs its own result at the same position, so it never ends"
+	for _, tc := range []struct {
+		target    string
+		recursive bool
+		want      string
+	}{
+		{"go", true, "<nil>"},
+		{"go", false, nested + "set recursiveLookaheads = true"},
+		// C++ and TypeScript parsers do not compile with this option, and Rust ignores it.
+		{"cc", true, nested + goOnly},
+		{"cc", false, nested + goOnly},
+		{"ts", true, nested + goOnly},
+		{"ts", false, nested + goOnly},
+		{"rust", true, nested + goOnly},
+		{"rust", false, nested + goOnly},
+	} {
+		_, err := Compile(t.Context(), "test.tm", fmt.Sprintf(input, tc.target, tc.recursive, "b c"), Params{})
+		if got := fmt.Sprint(err); got != tc.want {
+			t.Errorf("Compile(%v, recursiveLookaheads = %v) = %v, want: %v", tc.target, tc.recursive, got, tc.want)
+		}
+
+		// The option does not help if a lookahead needs itself.
+		_, err = Compile(t.Context(), "test.tm", fmt.Sprintf(input, tc.target, tc.recursive, "(?= inner) b c | (?= !inner) b d"), Params{})
+		want := endless
+		if tc.want != "<nil>" {
+			want = tc.want + " (and 1 more error(s))"
+		}
+		if got := fmt.Sprint(err); got != want {
+			t.Errorf("Compile(%v, recursiveLookaheads = %v) = %v, want: %v", tc.target, tc.recursive, got, want)
+		}
 	}
 }
 

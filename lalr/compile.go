@@ -35,8 +35,9 @@ func Compile(grammar *Grammar, opts Options) (*Tables, error) {
 
 func compile(grammar *Grammar, opts Options) *compiler {
 	c := &compiler{
-		grammar:   grammar,
-		lookahead: max(opts.Lookahead, 1),
+		grammar:       grammar,
+		lookahead:     max(opts.Lookahead, 1),
+		defaultReduce: opts.Optimize && opts.DefaultReduce,
 		out: &Tables{
 			DefaultEnc: &DefaultEnc{},
 		},
@@ -72,6 +73,7 @@ func compile(grammar *Grammar, opts Options) *compiler {
 	}
 	c.addLookaheadRules()
 	c.reportConflicts(opts.Verbose, opts.DebugConflicts)
+	c.findNestedLookaheads()
 
 	if opts.Debug {
 		c.exportDebugInfo()
@@ -88,11 +90,12 @@ func compile(grammar *Grammar, opts Options) *compiler {
 }
 
 type compiler struct {
-	grammar   *Grammar
-	lookahead int
-	out       *Tables
-	s         status.Status
-	conflicts []*Conflict // to be reported if the number of conflicts does not match the expectations
+	grammar       *Grammar
+	lookahead     int
+	defaultReduce bool // replace errors with the most common reduction of the state
+	out           *Tables
+	s             status.Status
+	conflicts     []*Conflict // to be reported if the number of conflicts does not match the expectations
 
 	index   []int // the rule start in "right"
 	right   []int // all rules flattened into one slice, each position in this slice is an LR(0) item

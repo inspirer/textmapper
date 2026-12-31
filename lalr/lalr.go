@@ -114,6 +114,14 @@ type Lookahead struct {
 	Origin      status.SourceNode
 }
 
+// offset returns the position of the lookahead in the grammar, if it is known.
+func (l Lookahead) offset() int {
+	if l.Origin == nil {
+		return 0
+	}
+	return l.Origin.SourceRange().Offset
+}
+
 // Accepts checks if the lookahead accepts a given input.
 func (l Lookahead) Accepts(input int32) (negated, ok bool) {
 	for _, p := range l.Predicates {
@@ -155,6 +163,9 @@ type Tables struct {
 
 	// Rules that have a shift/reduce conflict on one of their Shift (or Reduce) terminals.
 	UsedShift, UsedReduce container.BitSet
+
+	// Lookaheads that need other lookaheads, once per nonterminal.
+	NestedLookaheads []NestedLookahead
 }
 
 // DefaultEnc is a compact representation of the parser tables.
@@ -251,6 +262,15 @@ type LookaheadRule struct {
 type LookaheadCase struct {
 	Predicate
 	Target Sym // an empty lookahead nonterminal helping guide the parser into an unambiguous state.
+}
+
+// NestedLookahead describes a lookahead that needs the result of another lookahead.
+type NestedLookahead struct {
+	Nonterminal Sym
+	Nested      Sym   // nonterminal of the other lookahead
+	Stack       []Sym // what the lookahead has parsed before it needs the other one
+	Endless     bool  // the lookahead also needs its own result at the same position
+	Origin      status.SourceNode
 }
 
 // Predicate is a lookahead expression that evaluates to true or false on the remaining input.

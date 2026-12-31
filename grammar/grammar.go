@@ -281,7 +281,7 @@ type Options struct {
 	// Parser features.
 	GenParser              bool // true by default
 	Cancellable            bool // Go-specific.
-	RecursiveLookaheads    bool
+	RecursiveLookaheads    bool // Support lookaheads that need other lookaheads. Go-specific.
 	DebugParser            bool
 	WriteBison             bool // Output the expanded grammar in a Bison-like format.
 	OptimizeTables         bool

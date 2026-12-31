@@ -3,6 +3,7 @@ package lalr
 import (
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 
@@ -240,4 +241,160 @@ func pickLookahead(input int32, lookaheads []Lookahead) (index int, negated, ok 
 		return pos, false, true
 	}
 	return neg, true, neg >= 0
+}
+
+// findNestedLookaheads finds lookaheads that need other lookaheads to reach their final states.
+func (c *compiler) findNestedLookaheads() {
+	if len(c.out.Lookaheads) == 0 {
+		return
+	}
+	// Every lookahead is reported once, where it is used first.
+	lookaheads := slices.Clone(c.grammar.Lookaheads)
+	slices.SortStableFunc(lookaheads, func(a, b Lookahead) int { return a.offset() - b.offset() })
+	seen := make(map[int32]bool)
+	for _, la := range lookaheads {
+		for _, pred := range la.Predicates {
+			if seen[pred.Input] {
+				continue
+			}
+			seen[pred.Input] = true
+			nested, stack, ok := c.nestedLookahead(int(pred.Input))
+			if !ok {
+				continue
+			}
+			c.out.NestedLookaheads = append(c.out.NestedLookaheads, NestedLookahead{
+				Nonterminal: c.grammar.Inputs[pred.Input].Nonterminal,
+				Nested:      c.grammar.Inputs[nested].Nonterminal,
+				Stack:       stack,
+				Endless:     c.isEndless(pred.Input),
+				Origin:      la.Origin,
+			})
+		}
+	}
+}
+
+// nestedLookahead returns the first lookahead that a parser for the given input can run into, and the
+// shortest stack that leads there.
+func (c *compiler) nestedLookahead(input int) (nested int32, stack []Sym, ok bool) {
+	type node struct {
+		state int
+		prev  int // index in queue
+	}
+	queue := []node{{state: input}}
+	seen := container.NewBitSet(len(c.states))
+	seen.Set(input)
+	for i := 0; i < len(queue); i++ {
+		state := queue[i].state
+		if state == c.out.FinalStates[input] {
+			continue
+		}
+		for k := -3 - c.out.Action[state]; k >= 0 && c.out.Lalr[k] >= 0; k += 2 {
+			rule := c.out.Lalr[k+1] - len(c.grammar.Rules)
+			if rule < 0 || len(c.out.Lookaheads[rule].Cases) == 0 {
+				continue
+			}
+			for n := i; n > 0; n = queue[n].prev {
+				stack = append(stack, c.states[queue[n].state].symbol)
+			}
+			slices.Reverse(stack)
+			return c.out.Lookaheads[rule].Cases[0].Input, stack, true
+		}
+		for _, next := range c.states[state].shifts {
+			sym := c.states[next].symbol
+			if seen.Get(next) || int(sym) < c.grammar.Terminals && c.action(state, sym) != -1 {
+				continue // already there, or the shift has lost a conflict
+			}
+			seen.Set(next)
+			queue = append(queue, node{state: next, prev: i})
+		}
+	}
+	return 0, nil, false
+}
+
+// isEndless reports whether a lookahead can need its own result before it consumes any tokens. All
+// other lookaheads are expected to both succeed and fail.
+func (c *compiler) isEndless(input int32) bool {
+	type link struct{ below, state int } // two adjacent states on the parser stack
+	for term := range Sym(c.grammar.Terminals) {
+		// Follow all reductions that are possible while the next token is still "term".
+		links := []link{{-1, int(input)}}
+		add := func(l link) {
+			if !slices.Contains(links, l) {
+				links = append(links, l)
+			}
+		}
+		pop := func(states []int) (ret []int) {
+			for _, l := range links {
+				if slices.Contains(states, l.state) {
+					ret = append(ret, l.below)
+				}
+			}
+			return ret
+		}
+		push := func(states []int, sym Sym) {
+			for _, state := range states {
+				add(link{state, c.gotoState(state, sym)})
+			}
+		}
+		for n := 0; n < len(links); {
+			n = len(links)
+			for _, l := range links[:n] {
+				if slices.Contains(c.out.FinalStates, l.state) {
+					continue // this lookahead is over
+				}
+				for _, rule := range c.reductions(l.state, term) {
+					top := []int{l.state}
+					if rule < len(c.grammar.Rules) {
+						for range c.out.RuleLen[rule] {
+							top = pop(top)
+						}
+						push(top, c.grammar.Rules[rule].LHS)
+						continue
+					}
+					la := c.out.Lookaheads[rule-len(c.grammar.Rules)]
+					push(top, la.DefaultTarget)
+					for _, nested := range la.Cases {
+						if nested.Input == input {
+							return true
+						}
+						push(top, nested.Target)
+						add(link{-1, int(nested.Input)})
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+// reductions returns the rules that the parser can reduce in a given state before a token. There can
+// be more than one if the choice depends on the tokens after it.
+func (c *compiler) reductions(state int, term Sym) (ret []int) {
+	var add func(action int)
+	add = func(action int) {
+		if action >= 0 {
+			ret = append(ret, action)
+		}
+		for i := -3 - action; i >= 0 && c.out.Lalr[i] >= 0; i += 2 {
+			add(c.out.Lalr[i+1])
+		}
+	}
+	add(c.action(state, term))
+	return ret
+}
+
+// action returns what the parser does in a given state before a token.
+func (c *compiler) action(state int, term Sym) int {
+	ret := c.out.Action[state]
+	if ret >= -2 {
+		return ret
+	}
+	i := -3 - ret
+	for c.out.Lalr[i] >= 0 && c.out.Lalr[i] != int(term) {
+		i += 2
+	}
+	if c.out.Lalr[i] < 0 && c.defaultReduce {
+		return ret // Optimize picks one of the reductions of this state
+	}
+	return c.out.Lalr[i+1]
 }

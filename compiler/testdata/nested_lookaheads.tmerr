@@ -1,0 +1,142 @@
+language nested_lookaheads(go);
+
+# This gives new numbers to all states.
+minimizeDFA = true
+
+:: lexer
+
+a: /a/
+b: /b/
+c: /c/
+d: /d/
+'(': /\(/
+')': /\)/
+'->': /->/
+'1': /1/
+'2': /2/
+'3': /3/
+'4': /4/
+'5': /5/
+'6': /6/
+'7': /7/
+'8': /8/
+'9': /9/
+'0': /0/
+
+:: parser
+
+input :
+    input1 | input2 | input3 | input4 | input5 | input6 | input7 | input8 | input9 | input10 | input11
+  | input12 | expr
+;
+
+inner : b c ;
+
+# This lookahead does not depend on others.
+input1 : '1' (?= inner) b c | '1' (?= !inner) b d ;
+
+# There are two nested lookaheads, and we report the one that is closer to the start.
+outer :
+    a (?= inner) b c
+  | a (?= !inner) b d
+  | d d (?= inner) b c
+  | d d (?= !inner) b d
+;
+
+input2 : '2' «(?= outer)» a b c | '2' (?= !outer) a b ;
+# err: lookahead for outer needs a nested lookahead for inner after a, set recursiveLookaheads = true
+
+# The nested lookahead comes before the first token.
+first : (?= inner) b c | (?= !inner) b d ;
+
+input3 : '3' «(?= first)» b c | '3' (?= !first) b ;
+# err: lookahead for first needs a nested lookahead for inner, set recursiveLookaheads = true
+
+# The nested lookahead is a part of another nonterminal.
+deep : list outer ;
+list : c | list c ;
+
+input4 : '4' «(?= !inner & !deep)» b d | '4' (?= !inner & deep) list a | '4' (?= inner) b c ;
+# err: lookahead for deep needs a nested lookahead for inner after list a, set recursiveLookaheads = true
+
+# These two need themselves, but only after some tokens.
+lambda : '(' expr ')' '->' ;
+
+expr :
+    a
+  | «(?= lambda)» '(' expr ')' '->' expr
+  | (?= !lambda) '(' expr ')'
+;
+# err: lookahead for lambda needs a nested lookahead for lambda after '(', set recursiveLookaheads = true
+
+pairs : pair «(?= pairs)» pair d | pair (?= !pairs) pair ;
+pair : a b ;
+# err: lookahead for pairs needs a nested lookahead for pairs after pair, set recursiveLookaheads = true
+
+# The parser never evaluates this one, but hand-written code can call its function.
+manual : d (?= inner) b c | d (?= !inner) b d ;
+
+input5 : '5' «(?= manual)» d | '5' (?= pairs) a ;
+# err: lookahead for manual needs a nested lookahead for inner after d, set recursiveLookaheads = true
+
+# There is only one alternative for each token, and nothing to decide at runtime.
+easy : a (?= inner) b | a c | d (?= !inner) ;
+
+input6 : '6' (?= easy) a b | '6' (?= !easy) a c ;
+
+# A lookahead stops as soon as it finds a match, which is always the first "a" here.
+left : a | left (?= inner) b c | left (?= !inner) b d ;
+
+input7 : '7' (?= left) a b | '7' (?= !left) a c ;
+
+# After an "a", the parser never shifts a "d" because of %reduce.
+short : a %reduce d | a d (?= inner) b c | a d (?= !inner) b d ;
+
+# This one matches before it gets to "back".
+always : %empty | always «(?= back)» a b | always (?= !back) a c ;
+# err: lookahead for back needs a nested lookahead for always, set recursiveLookaheads = true
+
+back : (?= always) a b | (?= !always) a c ;
+
+input8 : '8' (?= short) a b | '8' (?= !short) a c | '8' (?= back) b ;
+
+# These two need each other, but never before the same token.
+even : «(?= odd)» a b | (?= !odd) a c | b ;
+# err: lookahead for odd needs a nested lookahead for even, set recursiveLookaheads = true
+
+odd : «(?= even)» b c | (?= !even) b d | a ;
+# err: lookahead for even needs a nested lookahead for odd, set recursiveLookaheads = true
+
+input9 : '9' (?= even) a b | '9' (?= !even) a c | '9' (?= odd) b c | '9' (?= !odd) b d ;
+
+# The parser takes the first "a" as a part of "prefix" before it needs the next lookahead.
+shifted : prefix «(?= shifted)» a b | prefix (?= !shifted) a c | prefix d ;
+# err: lookahead for shifted needs a nested lookahead for shifted after prefix, set recursiveLookaheads = true
+
+prefix : empty opt_a ;
+opt_a : a | %empty %shift a ;
+
+input10 : '1' '0' (?= shifted) a b | '1' '0' (?= !shifted) a c ;
+
+# Because of .greedy, "word" always needs an "a" here.
+greedy : word «(?= greedy)» a b | word (?= !greedy) a c | empty .greedy d ;
+# err: lookahead for greedy needs a nested lookahead for greedy after word, set recursiveLookaheads = true
+
+word : empty | a ;
+
+input11 : '1' '1' (?= greedy) a b | '1' '1' (?= !greedy) a c ;
+
+# These lookaheads run in circles, and no option can help.
+self : «(?= self)» a b | (?= !self) a c ;
+# err: lookahead for self needs its own result at the same position, so it never ends
+
+ping : «(?= inner & !pong)» b c | (?= inner & pong) b c d | (?= !inner) b d ;
+# err: lookahead for pong needs its own result at the same position, so it never ends
+
+pong : empty «(?= ping)» b c | empty (?= !ping) b b ;
+# err: lookahead for ping needs its own result at the same position, so it never ends
+
+empty : nothing nothing ;
+nothing : %empty ;
+
+input12 : '1' '2' (?= self) a b | '1' '2' (?= !self) a c | '1' '2' (?= ping) b c | '1' '2' (?= !ping) b d ;
