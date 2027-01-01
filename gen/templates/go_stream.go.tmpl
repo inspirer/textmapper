@@ -44,7 +44,7 @@ type symbol struct {
 
 {{- define "streamInit" -}}
 {{ if .Options.IsEnabled "streamInit" -}}
-func (s *TokenStream) Init(content string, l Listener) {
+func (s *TokenStream) Init(content string{{if .Parser.Types}}, l Listener{{end}}) {
 	s.lexer.Init(content)
 {{ if .Parser.Types -}}
 	s.listener = l
@@ -82,7 +82,7 @@ func (s *TokenStream) Copy() TokenStream {
 
 
 {{- define "streamReportIgnored" -}}
-{{ if .Options.IsEnabled "streamReportIgnored" -}}
+{{ if and .Parser.Types (.Options.IsEnabled "streamReportIgnored") -}}
 func (s *TokenStream) reportIgnored({{if $.Options.Cancellable}}ctx "context".Context, {{end}}tok symbol) {
 {{ block "onBeforeIgnore" .}}{{end -}}
 	var t {{template "nodeTypeRef" $}}

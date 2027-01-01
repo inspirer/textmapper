@@ -3,7 +3,9 @@
 import * as {{template "commonPkg"}} from './common';
 import {{"{"}}{{template "tokenType" $}}} from './token';
 import * as {{template "lexerPkg"}} from './lexer';
+{{ if .Parser.Types -}}
 import * as {{template "listenerPkg"}} from './listener';
+{{ end -}}
 import * as ptables from './parser_tables';
 {{ if .Options.TokenStream }}import * as {{template "streamPkg"}} from './stream';{{ end }}
 

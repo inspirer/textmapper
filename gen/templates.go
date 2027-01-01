@@ -83,13 +83,13 @@ var languages = map[string]*language{
 			{"lexer.ts", builtin(`ts_lexer`)},
 		},
 		Types: []file{
-			{"common.ts", builtin("ts_common")},
 			{"listener.ts", builtin("ts_listener")},
 		},
 		Selector: []file{
 			{"selector.ts", builtin(`ts_selector`)},
 		},
 		Parser: []file{
+			{"common.ts", builtin("ts_common")},
 			{"parser.ts", builtin("ts_parser")},
 			{"parser_tables.ts", builtin("ts_parser_tables")},
 		},

@@ -92,7 +92,8 @@ var tmRuleSymbol = [...]int32{
 {{- int_array .Parser.Tables.RuleSymbol "\t" 79 -}}
 }
 
-{{- if .Parser.UsedFlags}}
+{{- if not .Parser.Types}}
+{{- else if .Parser.UsedFlags}}
 
 var tmRuleType = [...]uint32{
 {{- range .Parser.Rules}}

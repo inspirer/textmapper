@@ -1,7 +1,9 @@
 {{- template "header" . -}}
 
 import {{"{"}}{{template "tokenType" $}}} from './token';
+{{ if .Parser.Types -}}
 import * as {{template "listenerPkg"}} from './listener';
+{{ end -}}
 
 export const startStackSize = 256;
 {{ if .ReportTokens true -}}
@@ -101,7 +103,8 @@ export const tmRuleSymbol : number[] = [
 {{- int_array .Parser.Tables.RuleSymbol "  " 79 -}}
 ];
 
-{{- if .Parser.UsedFlags}}
+{{- if not .Parser.Types}}
+{{- else if .Parser.UsedFlags}}
 export const tmRuleType : number[] = [
 {{- range .Parser.Rules}}
 {{- if ne .Type -1 }}

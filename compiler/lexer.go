@@ -63,7 +63,7 @@ func (c *lexerCompiler) compile(file ast.File) {
 	c.addDefaultAction(out.InvalidToken)
 	c.addDefaultAction(eoi)
 
-	if p, ok := file.Parser(); ok {
+	if p, ok := file.Parser(); ok && c.opts.EventBased {
 		// Some (space) tokens may be injected into the AST by the parser. We should
 		// return them from the lexer despite their space attribute.
 		for _, part := range p.GrammarPart() {

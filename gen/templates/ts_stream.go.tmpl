@@ -2,7 +2,9 @@
 
 import * as {{template "commonPkg"}} from './common';
 import * as {{template "lexerPkg"}} from './lexer';
+{{ if .Parser.Types -}}
 import * as {{template "listenerPkg"}} from './listener';
+{{ end -}}
 
 {{ block "onBeforeStream" .}}{{end}}
 {{ template "streamType" . -}}
@@ -38,7 +40,7 @@ export class TokenStream {
 
 {{- define "streamInit" -}}
 {{ if .Options.IsEnabled "streamInit" -}}
-  constructor(content: string, l: {{template "listenerTypeRef"}}) {
+  constructor(content: string{{if .Parser.Types}}, l: {{template "listenerTypeRef"}}{{end}}) {
     this._lexer = new {{template "lexerPkg"}}.Lexer(content);
 {{ if .Parser.Types -}}
     this._listener = l;
@@ -74,7 +76,7 @@ export class TokenStream {
 
 
 {{- define "streamReportIgnored" -}}
-{{ if .Options.IsEnabled "streamReportIgnored" -}}
+{{ if and .Parser.Types (.Options.IsEnabled "streamReportIgnored") -}}
   private reportIgnored(tok: {{template "commonPkg"}}.Symbol) : void {
 {{ block "onBeforeIgnore" .}}{{end -}}
     let t: {{template "nodeTypeRef" $}};
