@@ -17,6 +17,8 @@ Grammars customize the parser with these templates:
   createLocationFromRHS  the location of a nonterminal from its right-hand side
   tokenValueTrait        the conversion of token text into the values of typed terminals
   customReportNext       extra match arms (written without indentation) that report shifted tokens
+  onLookaheadKey         changes to the cache key of a lookahead (such as "key |= 1 << 63;"), for
+                         lexers that return different tokens for the same offset
   fetchImpl, onAfterFetchNext, lookaheadFetch, onAfterShift, returnParserErr, onBeforeIgnore,
   onBeforeParser, onAfterParser
                          hooks in the middle of the generated code, as in the C++ templates
@@ -29,6 +31,9 @@ re-indented, but it is not formatted otherwise.
 {{ template "header" . -}}
 #![allow(dead_code)]
 
+{{ if .NeedsSession -}}
+use std::collections::HashMap;
+{{ end -}}
 use std::fmt;
 {{ if rust_has_values . -}}
 use std::marker::PhantomData;
@@ -56,6 +61,7 @@ use {{template "tokenMod" .}}::{NUM_TOKENS, Token};
 {{ template "parserSymbol" . -}}
 {{ template "stackValue" . -}}
 {{ template "stackEntry" . -}}
+{{ template "lookaheadCache" . -}}
 {{ template "parserType" . -}}
 impl{{template "plt" .}} Parser{{template "plt" .}} {
 {{ template "parserNew" . -}}
@@ -68,6 +74,7 @@ impl{{template "plt" .}} Parser{{template "plt" .}} {
 {{ template "fetchNext" . -}}
 {{ template "lookaheadMethods" . -}}
 {{ template "lookaheadFunc" . -}}
+{{ template "lookaheadRule" . -}}
 {{ template "applyRule" . -}}
 {{ template "reportRange" . -}}
 {{ if and (.ReportTokens true) (not .Options.TokenStream) -}}
@@ -252,12 +259,32 @@ pub struct StackEntry{{template "vlt" .}} {
 {{ end -}}
 {{ end -}}
 
+{{- define "lookaheadCache" -}}
+{{ if .NeedsSession -}}
+/// LookaheadCache keeps the results of lookaheads. Nested lookaheads need the same results over and
+/// over, which takes exponential time without a cache.
+#[derive(Default)]
+struct LookaheadCache {
+    /// The keys consist of the offset of the next token and the end state.
+    results: HashMap<u64, bool>,
+    /// The largest offset in results.
+    last_offset: usize,
+    /// The number of running lookaheads.
+    depth: usize,
+}
+
+{{ end -}}
+{{ end -}}
+
 {{- define "parserType" -}}
 /// Parser is a table-driven LALR parser for {{.Name}}.
 pub struct Parser{{template "plt" .}} {
     pub(crate) next: Symbol,
     stack: Vec<StackEntry{{template "vlt" .}}>,
-{{ if .Parser.Tables.Lookaheads -}}
+{{ if .NeedsSession -}}
+    la_stacks: Vec<Vec<StackEntry{{template "vlt" .}}>>, // free stacks for lookaheads
+    la_cache: LookaheadCache,
+{{ else if .Parser.Tables.Lookaheads -}}
     la_stack: Vec<StackEntry{{template "vlt" .}}>,
 {{ end -}}
 {{ if .Parser.IsRecovering -}}
@@ -288,7 +315,10 @@ pub struct Parser{{template "plt" .}} {
         Parser {
             next: Symbol::default(),
             stack: Vec::new(),
-{{ if .Parser.Tables.Lookaheads -}}
+{{ if .NeedsSession -}}
+            la_stacks: Vec::new(),
+            la_cache: LookaheadCache::default(),
+{{ else if .Parser.Tables.Lookaheads -}}
             la_stack: Vec::new(),
 {{ end -}}
 {{ if .Parser.IsRecovering -}}
@@ -370,6 +400,10 @@ impl{{template "plt" .}} Default for Parser{{template "plt" .}} {
 {{ end -}}
 {{ if .Options.TrackReduces -}}
         self.reduced_states.clear();
+{{ end -}}
+{{ if .NeedsSession -}}
+        self.la_cache.results.clear();
+        self.la_cache.last_offset = 0;
 {{ end -}}
 
         stack.push(StackEntry {
@@ -1043,8 +1077,37 @@ fn lookahead_next<'a>(lexer: &mut {{template "LexerType" .}}) -> Symbol {
 {{ else -}}
         let mut lexer = l.clone();
 {{ end -}}
+{{ if .NeedsSession -}}
+        // Use memoization for recursive lookaheads.
+        if next.symbol == NO_TOKEN {
+{{ if .Options.TokenStream -}}
+            let first = StackEntry {
+                state: start,
+                ..Default::default()
+            };
+            next = stream.next(Some(&[first]), end);
+{{ else -}}
+            next = lookahead_next(&mut lexer);
+{{ end -}}
+        }
+        let offset = next.location.begin;
+        let {{if has_custom_template "onLookaheadKey"}}mut {{end}}key = (offset as u64) | ((end as u64) << 40);
+{{ block "onLookaheadKey" .}}{{end -}}
+        let cache = &mut self.la_cache;
+        if let Some(&ret) = cache.results.get(&key) {
+            return ret;
+        }
+        if cache.depth == 0 && cache.last_offset < offset && cache.results.len() > 256 {
+            // The parser never goes back, so nobody needs these results anymore.
+            cache.results.clear();
+        }
+        cache.depth += 1;
+
+        let mut stack = self.la_stacks.pop().unwrap_or_default();
+{{ else -}}
         let mut stack = std::mem::take(&mut self.la_stack);
         stack.clear();
+{{ end -}}
         let mut state = start;
         stack.push(StackEntry {
             state,
@@ -1082,7 +1145,13 @@ fn lookahead_next<'a>(lexer: &mut {{template "LexerType" .}}) -> Symbol {
                 // Reduce.
                 let rule = action as usize;
                 let ln = TM_RULE_LEN[rule] as usize;
+{{ if .NeedsSession -}}
+                let symbol = self
+                    .lookahead_rule(&{{template "lexerArg" .}}, next, rule)
+                    .unwrap_or(TM_RULE_SYMBOL[rule]);
+{{ else -}}
                 let symbol = TM_RULE_SYMBOL[rule];
+{{ end -}}
                 stack.truncate(stack.len() - ln);
                 if DEBUG_SYNTAX {
                     eprintln!("lookahead reduced to: {}", symbol_name(symbol));
@@ -1132,11 +1201,44 @@ fn lookahead_next<'a>(lexer: &mut {{template "LexerType" .}}) -> Symbol {
         }
 
         stack.clear();
+{{ if .NeedsSession -}}
+        self.la_stacks.push(stack);
+        let cache = &mut self.la_cache;
+        cache.depth -= 1;
+        cache.results.insert(key, state == end);
+        cache.last_offset = cache.last_offset.max(offset);
+{{ else -}}
         self.la_stack = stack;
+{{ end -}}
         if DEBUG_SYNTAX {
             eprintln!("lookahead done: {}", state == end);
         }
         state == end
+    }
+
+{{ end -}}
+{{ end -}}
+
+{{- define "lookaheadRule" -}}
+{{ if .NeedsSession -}}
+    /// Returns the symbol that a rule reduces to if this depends on lookaheads.
+    fn lookahead_rule{{rust_generics . true false}}(&mut self, {{if .Options.TokenStream}}stream: &TokenStream<'a>{{else}}lexer: &{{template "LexerType" .}}{{end}}, next: Symbol, rule: usize) -> Option<i32> {
+        let symbol = match rule {
+{{ range $index, $rule := .Parser.Tables.Lookaheads -}}
+            {{sum $index (len $.Parser.Rules)}} => {
+{{ range $i, $case := $rule.Cases -}}
+{{ $sym := index $.Syms (sum $.NumTokens (index $.Parser.Inputs .Predicate.Input).Nonterm) -}}
+                {{ if $i }}} else {{ end }}if {{if .Predicate.Negated}}!{{end}}self.at_{{snake_case $sym.Name}}({{template "lexerArg" $}}, next) {
+                    {{.Target}} // {{(index $.Syms .Target).Name}}
+{{ end -}}
+                } else {
+                    {{$rule.DefaultTarget}} // {{(index $.Syms $rule.DefaultTarget).Name}}
+                }
+            }
+{{ end -}}
+            _ => return None,
+        };
+        Some(symbol)
     }
 
 {{ end -}}

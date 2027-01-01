@@ -4,6 +4,9 @@
 
 #include <cstdint>
 #include <string>
+{{ if .NeedsSession -}}
+#include <unordered_map>
+{{ end -}}
 {{ range .Parser.Tables.Markers -}}
 {{ if and (ne .Name "lr0") (ne .Name "greedy") (gt (len .States) 1) -}}
 #include <unordered_set>
@@ -45,7 +48,9 @@ inline auto GetLocationEnd(const {{ template "LocationClass" }}& loc) {
 {{ template "lalr" . -}}
 {{ template "gotoState" . -}}
 {{ if .Parser.Tables.Lookaheads -}}
+{{ template "session" . -}}
 {{ template "lookaheadNext" . -}}
+{{ template "lookaheadRule" . -}}
 {{ template "lookahead" . -}}
 {{ template "lookaheadMethods" . -}}
 {{ end -}}
@@ -337,6 +342,20 @@ int{{$stateType}}_t gotoState(int{{$stateType}}_t state, int32_t symbol) {
 
 {{ end -}}
 
+{{- define "session" -}}
+{{ if .NeedsSession -}}
+// session keeps the results of lookaheads. Nested lookaheads need the same
+// results over and over, which takes exponential time without a cache.
+struct session {
+  // Results by the offset of the next token and the end state.
+  std::unordered_map<uint64_t, bool> cache;
+  int64_t last_offset = 0;  // the largest offset in the cache
+  int depth = 0;            // the number of running lookaheads
+};
+
+{{ end -}}
+{{ end -}}
+
 {{ define "lookaheadNext" -}}
 {{ if and .Parser.Tables.Lookaheads (.Options.IsEnabled "lookaheadNext") -}}
 ABSL_MUST_USE_RESULT int32_t lookaheadNext({{template "LexerClass"}}& lexer) {
@@ -366,24 +385,59 @@ restart:
 
 {{- define "callLookaheadNext"}}{{/*(memoization)*/}}lookaheadNext(lexer){{end -}}
 
+{{- define "lookaheadRule" -}}
+{{ if .NeedsSession -}}
+{{$stateType := bits_per_element .Parser.Tables.FromTo -}}
+ABSL_MUST_USE_RESULT bool lookahead({{template "LexerClass"}}& lexer_to_copy, int32_t next,
+                                    int{{$stateType}}_t start,
+                                    int{{$stateType}}_t end, session* s);
+
+// lookaheadRule returns the symbol that a given rule reduces to if this depends
+// on lookaheads, or zero otherwise.
+ABSL_MUST_USE_RESULT int32_t lookaheadRule({{template "LexerClass"}}& lexer, int32_t next,
+                                           int32_t rule, session* s) {
+  switch (rule) {
+{{ range $index, $rule := .Parser.Tables.Lookaheads -}}
+  case {{sum $index (len $.Parser.Rules)}}:
+    {{ range $rule.Cases -}}
+    if ({{if .Predicate.Negated}}!{{end}}lookahead(lexer, next, {{.Predicate.Input}}, {{index $.Parser.Tables.FinalStates .Predicate.Input}}, s)) {
+      return {{.Target}}; /* {{(index $.Syms .Target).Name}} */
+    } else {{end}}{
+      return {{.DefaultTarget}}; /* {{(index $.Syms .DefaultTarget).Name}} */
+    }
+{{ end -}}
+  default:
+    return 0;
+  }
+}
+
+{{ end -}}
+{{ end -}}
+
 {{- define "lookahead" -}}
 {{$stateType := bits_per_element .Parser.Tables.FromTo -}}
 ABSL_MUST_USE_RESULT bool lookahead({{template "LexerClass"}}& lexer_to_copy, int32_t next,
                                     int{{$stateType}}_t start,
-                                    int{{$stateType}}_t end) {
+                                    int{{$stateType}}_t end{{if .NeedsSession}}, session* s{{end}}) {
 {{ block "setupLookaheadLexer" . -}}
   {{template "LexerClass"}} lexer = lexer_to_copy;
 {{end -}}
-{{ if .Options.RecursiveLookaheads }}
+{{ if .NeedsSession }}
   // Use memoization for recursive lookaheads.
   if (next == noToken) {
     next = {{template "callLookaheadNext" true}};
   }
-  // TODO needs translation
-  key := uint64(l.tokenOffset) + uint64(end)<<40
-  if ret, ok := s.cache[key]; ok {
-    return ret;
+  const int64_t offset = {{ block "lookaheadOffset" . }}lexer.LastTokenLocation(){{template "locStart"}}{{end}};
+  uint64_t key = static_cast<uint64_t>(offset) + (static_cast<uint64_t>(end) << 40);
+{{ block "onLookaheadKey" .}}{{end -}}
+  if (auto it = s->cache.find(key); it != s->cache.end()) {
+    return it->second;
   }
+  if (s->depth == 0 && s->last_offset < offset && s->cache.size() > 256) {
+    // The parser never goes back, so nobody needs these results anymore.
+    s->cache.clear();
+  }
+  s->depth++;
 {{end}}
   std::vector<stackEntry> stack;
   stack.reserve(64);
@@ -426,10 +480,8 @@ ABSL_MUST_USE_RESULT bool lookahead({{template "LexerClass"}}& lexer_to_copy, in
       stackEntry entry;
       entry.sym.symbol = tmRuleSymbol[rule];
       stack.resize(stack.size() - ln);
-{{ if .Options.RecursiveLookaheads -}}
-      // TODO needs translation
-      sym := lookaheadRule(lexer, next, rule, s)
-      if (sym != 0) {
+{{ if .NeedsSession -}}
+      if (int32_t sym = lookaheadRule(lexer, next, rule, s); sym != 0) {
         entry.sym.symbol = sym;
       }
 {{ end -}}
@@ -467,9 +519,12 @@ ABSL_MUST_USE_RESULT bool lookahead({{template "LexerClass"}}& lexer_to_copy, in
     }
   }
 
-{{ if .Options.RecursiveLookaheads -}}
-  // TODO needs translation
-  s.cache[key] = state == end
+{{ if .NeedsSession -}}
+  s->depth--;
+  s->cache[key] = state == end;
+  if (s->last_offset < offset) {
+    s->last_offset = offset;
+  }
 {{ end -}}
   if (debugSyntax) {
     LOG(INFO) << "lookahead done: " << ((state == end) ? "true" : "false");
@@ -765,7 +820,7 @@ absl::Status Parser::{{cc_action_func $index $act}}([[maybe_unused]] stackEntry&
 
 absl::Status Parser::applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
                                [[maybe_unused]] stackEntry* rhs,
-                               {{template "LexerClass"}}& lexer) {
+                               {{template "LexerClass"}}& lexer{{if .NeedsSession}}, session* s{{end}}) {
 {{ if or .Parser.HasActions .Parser.Tables.Lookaheads -}}
   absl::Status action_result;
   switch (rule) {
@@ -881,11 +936,7 @@ absl::Status Parser::Parse(int{{$stateType}}_t start, int{{$stateType}}_t end,
   pending_symbols_.clear();
 {{ end -}}
 {{ if .NeedsSession -}}
-  // TODO needs translation
   session s;
-{{ if .Options.RecursiveLookaheads -}}
-  s.cache = make(map[uint64]bool)
-{{ end -}}
 {{ end -}}
   state_ = start;
 {{ if .Parser.IsRecovering -}}

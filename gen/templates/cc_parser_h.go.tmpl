@@ -132,6 +132,11 @@ ABSL_MUST_USE_RESULT std::string symbolName(int32_t sym);
 ABSL_MUST_USE_RESULT Token CreateTokenFromFlex(int32_t t);
 {{ end -}}
 
+{{ if .NeedsSession -}}
+// session is the state shared by all lookaheads of a parse.
+struct session;
+
+{{ end -}}
 {{block "onBeforeParser" .}}{{end -}}
 
 class Parser final {
@@ -199,7 +204,7 @@ bool IsIn{{.Name}}State() const;
 
   absl::Status applyRule(int32_t rule, int32_t ruleLen, stackEntry& lhs,
                          [[maybe_unused]] stackEntry* rhs,
-                         {{template "LexerClass"}}& lexer);
+                         {{template "LexerClass"}}& lexer{{if .NeedsSession}}, session* s{{end}});
   absl::Status Parse(
     int{{$stateType}}_t start, int{{$stateType}}_t end, {{template "LexerClass"}}& lexer);
 

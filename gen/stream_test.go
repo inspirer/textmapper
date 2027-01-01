@@ -106,12 +106,28 @@ func TestTokenStreamStack(t *testing.T) {
 		next, noStack string
 	}{
 		{"go", `package = "example.com/s"`, "stream.next(", "stream.next(nil"},
+		{"ts", ``, "stream.next(", "stream.next(null"},
+		{"rust", ``, "stream.next(Some(", "stream.next(None"},
 	}
 	for _, tc := range tests {
 		code := generate(t, fmt.Sprintf(nestedLookaheadsGrammar, tc.lang, tc.opts))
 		// The stack is missing during error recovery only, which this parser does not have.
 		if !strings.Contains(code, tc.next) || strings.Contains(code, tc.noStack) {
 			t.Errorf("%v: the token stream does not get the stack", tc.lang)
+		}
+	}
+}
+
+func TestRustLookaheadKey(t *testing.T) {
+	grammar := fmt.Sprintf(nestedLookaheadsGrammar, "rust", "")
+	for _, tc := range []struct{ grammar, want string }{
+		// Note: unused_mut is a warning in Rust.
+		{grammar, "let key = (offset as u64) | ((end as u64) << 40);\n"},
+		{grammar + "\n%%\n\n{{define \"onLookaheadKey\"}}        key |= 1 << 63;\n{{end}}\n",
+			"let mut key = (offset as u64) | ((end as u64) << 40);\n        key |= 1 << 63;\n"},
+	} {
+		if code := generate(t, tc.grammar); !strings.Contains(code, tc.want) {
+			t.Errorf("the generated code does not contain %q", tc.want)
 		}
 	}
 }

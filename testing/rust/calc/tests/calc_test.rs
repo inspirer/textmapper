@@ -53,6 +53,8 @@ fn test_run() {
         calc::run("max(1, 7, 3); min(4, -1); sqrt(16);"),
         Ok(vec![7.0, -1.0, 4.0])
     );
+    assert_eq!(calc::run("let x = 1; x = x + 2; x;"), Ok(vec![3.0]));
+    assert_eq!(calc::run("x = 1;"), Err("unknown variable x".to_string()));
     assert_eq!(calc::run("y;"), Err("unknown variable y".to_string()));
     assert_eq!(
         calc::run("max();"),
@@ -124,14 +126,27 @@ fn test_nodes() {
             NodeType::Program,
             &["«1; 2;»", "«»", " # an empty program is at the end «»"],
         ),
-        (NodeType::Stmt, &["«1;» «let x = 2;» «x;»", "«1 + §;» «2;»"]),
+        (
+            NodeType::Stmt,
+            &[
+                "«1;» «let x = 2;» «x;»",
+                "«1 + §;» «2;»",
+                "«x = 1;» # comment\n «x = x + 1;» «x + 1;»",
+                "«x = §;» «y = 1;»",
+            ],
+        ),
         (
             NodeType::Expr,
             &["««1» + ««2» * «3»»»;", "«f(«1», ««x» ^ «y»»)»;"],
         ),
         (
             NodeType::Comment,
-            &["1; «# one»\n«# two»\n2; «#three»", "f(«#a»\n1);"],
+            &[
+                "1; «# one»\n«# two»\n2; «#three»",
+                "f(«#a»\n1);",
+                // The parser sees these comments twice because of the lookahead.
+                "x «# one»\n= 1; x «# two»\n+ 1;",
+            ],
         ),
         (NodeType::InvalidToken, &["1 «$» + 2;", "«@»"]),
     ];

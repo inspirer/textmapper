@@ -9,6 +9,7 @@ language stream(ts);
 eventBased = true
 tokenStream = true
 tokenLine = false
+recursiveLookaheads = true
 
 :: lexer
 

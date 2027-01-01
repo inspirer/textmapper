@@ -2,7 +2,9 @@
 # ambiguities of the expression grammar, and semantic actions build a syntax tree that the
 # library evaluates. It covers the parts of the Rust templates that the other test grammars do
 # not: LALR tables without optimization, a token stream that reports comments, several inputs
-# (one of them without the end of input), and error recovery in a grammar with values.
+# (one of them without the end of input), error recovery in a grammar with values, and
+# recursiveLookaheads with a token stream (assignments have a lookahead only for this reason,
+# LALR(1) does not need it).
 #
 # Parsing an input without the end of input stops as soon as the input nonterminal is reduced,
 # so such an input needs an explicit end, like the semicolon of a statement.
@@ -11,6 +13,7 @@ language calc(rust);
 
 eventBased = true
 tokenStream = true
+recursiveLookaheads = true
 
 :: lexer
 
@@ -56,10 +59,16 @@ Program {Vec<Stmt<'a>>} -> Program :
 ;
 
 Stmt {Stmt<'a>} -> Stmt :
-    Expr ';'                     { $$ = Stmt::Expr($Expr); }
+    (?= !StartOfAssignment) Expr ';'
+                                 { $$ = Stmt::Expr($Expr); }
+  | (?= StartOfAssignment) Name '=' Expr ';'
+                                 { $$ = Stmt::Assign($Name, $Expr); }
   | 'let' Name '=' Expr ';'      { $$ = Stmt::Let($Name, $Expr); }
   | error ';'                    { $$ = Stmt::Error(@error); }
 ;
+
+StartOfAssignment :
+    Name '=' ;
 
 Expr {Expr<'a>} -> Expr :
     Expr '+' Expr                { $$ = Expr::binary('+', $1, $3); }

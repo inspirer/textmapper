@@ -1394,8 +1394,7 @@ input : (?= outer) a b c | (?= !outer) a b ;
 outer : a (?= inner) b c | a (?= !inner) b d ;
 inner : %v ;
 `
-	const nested = "test.tm:9:9: lookahead for outer needs a nested lookahead for inner after a, "
-	const goOnly = "which is supported when targeting Go only"
+	const nested = "test.tm:9:9: lookahead for outer needs a nested lookahead for inner after a, set recursiveLookaheads = true"
 	const endless = "test.tm:10:11: lookahead for inner needs its own result at the same position, so it never ends"
 	for _, tc := range []struct {
 		target    string
@@ -1403,14 +1402,13 @@ inner : %v ;
 		want      string
 	}{
 		{"go", true, "<nil>"},
-		{"go", false, nested + "set recursiveLookaheads = true"},
-		// C++ and TypeScript parsers do not compile with this option, and Rust ignores it.
-		{"cc", true, nested + goOnly},
-		{"cc", false, nested + goOnly},
-		{"ts", true, nested + goOnly},
-		{"ts", false, nested + goOnly},
-		{"rust", true, nested + goOnly},
-		{"rust", false, nested + goOnly},
+		{"go", false, nested},
+		{"cc", true, "<nil>"},
+		{"cc", false, nested},
+		{"ts", true, "<nil>"},
+		{"ts", false, nested},
+		{"rust", true, "<nil>"},
+		{"rust", false, nested},
 	} {
 		_, err := Compile(t.Context(), "test.tm", fmt.Sprintf(input, tc.target, tc.recursive, "b c"), Params{})
 		if got := fmt.Sprint(err); got != tc.want {

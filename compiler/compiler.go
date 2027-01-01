@@ -745,19 +745,15 @@ func generateTables(source *syntax.Model, out *grammar.Grammar, opts genOptions,
 	return s.Err()
 }
 
-// checkNestedLookaheads reports lookaheads that never end, and those that need other lookaheads when
-// the generated parser cannot run them. It would pick the same alternative every time instead.
+// checkNestedLookaheads reports lookaheads that never end, and those that need other lookaheads unless
+// recursiveLookaheads = true. Without this option, they pick the same alternative every time.
 func checkNestedLookaheads(g *lalr.Grammar, out *grammar.Grammar, s *status.Status) {
-	advice := "set recursiveLookaheads = true"
-	if out.TargetLang != "go" {
-		advice = "which is supported when targeting Go only"
-	}
 	for _, la := range out.Parser.Tables.NestedLookaheads {
 		if la.Endless {
 			s.Errorf(la.Origin, "lookahead for %v needs its own result at the same position, so it never ends", g.Symbols[la.Nonterminal])
 			continue
 		}
-		if out.TargetLang == "go" && out.Options.RecursiveLookaheads {
+		if out.Options.RecursiveLookaheads {
 			continue
 		}
 		var after strings.Builder
@@ -768,7 +764,7 @@ func checkNestedLookaheads(g *lalr.Grammar, out *grammar.Grammar, s *status.Stat
 			after.WriteByte(' ')
 			after.WriteString(g.Symbols[sym])
 		}
-		s.Errorf(la.Origin, "lookahead for %v needs a nested lookahead for %v%v, %v", g.Symbols[la.Nonterminal], g.Symbols[la.Nested], after.String(), advice)
+		s.Errorf(la.Origin, "lookahead for %v needs a nested lookahead for %v%v, set recursiveLookaheads = true", g.Symbols[la.Nonterminal], g.Symbols[la.Nested], after.String())
 	}
 }
 

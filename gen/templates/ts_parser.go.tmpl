@@ -66,10 +66,12 @@ export function ErrorMsg(err : SyntaxError) : string {
 
 {{- define "parserSession" -}}
 {{ if and .NeedsSession (.Options.IsEnabled "session") -}}
+// Session keeps the results of lookaheads. Nested lookaheads need the same results over and over,
+// which takes exponential time without a cache.
 type Session = {
-{{ if .Options.RecursiveLookaheads -}}
-  cache: Map<number, boolean>;
-{{ end -}}
+  cache: Map<number, boolean>;  // by the offset of the next token and the end state
+  lastOffset: number;  // the largest offset in the cache
+  depth: number;  // the number of running lookaheads
 };
 
 {{ end -}}
@@ -171,10 +173,7 @@ export class Parser {
     this._pending = [];
 {{ end -}}
 {{ if .NeedsSession -}}
-    let s: Session = {};
-{{ if .Options.RecursiveLookaheads -}}
-    s.cache = {};
-{{ end -}}
+    let s: Session = { cache: new Map(), lastOffset: 0, depth: 0 };
 {{ end -}}
     let state = start;
 {{ if .Parser.IsRecovering -}}
@@ -551,15 +550,14 @@ function lookaheadNext(lexer: {{template "lexerPkg"}}.Lexer) : {{template "commo
 {{- define "lookaheadNextArgs"}}{{/*(memoization)*/}}{{end -}}
 
 {{- define "lookaheadRule" -}}
-{{ if and .Parser.Tables.Lookaheads .Options.RecursiveLookaheads -}}
+{{ if .NeedsSession -}}
 function lookaheadRule({{template "lexerParam" .}}, next: {{template "commonPkg"}}.Symbol, rule: number, s: Session) : number {
   let sym : number = 0;
   switch (rule) {
 {{ range $index, $rule := .Parser.Tables.Lookaheads -}}
   case {{sum $index (len $.Parser.Rules)}}:
-    {{ range $rule.Cases }}
-    {{- $sym := index $.Syms (sum $.NumTokens (index $.Parser.Inputs .Predicate.Input).Nonterm) -}}
-    if {{if .Predicate.Negated}}!{{end}}lookahead({{template "lexerArg" $}}, next, {{.Predicate.Input}}, {{index $.Parser.Tables.FinalStates .Predicate.Input}}{{if $.NeedsSession}}, s{{end}})) {
+    {{ range $rule.Cases -}}
+    if ({{if .Predicate.Negated}}!{{end}}lookahead({{template "lexerArg" $}}, next, {{.Predicate.Input}}, {{index $.Parser.Tables.FinalStates .Predicate.Input}}{{if $.NeedsSession}}, s{{end}})) {
       sym = {{.Target}}; /* {{(index $.Syms .Target).Name}} */
     } else {{end}}{
       sym = {{.DefaultTarget}}; /* {{(index $.Syms .DefaultTarget).Name}} */
@@ -601,15 +599,24 @@ function lookahead({{ if .Options.TokenStream }}ts: {{template "streamPkg"}}.Tok
 {{ end -}}
   let state = start;
   let stack: {{template "commonPkg"}}.StackEntry[] = [{ sym: new {{template "commonPkg"}}.Symbol(ptables.noToken, 0, 0), state: state{{ if .Parser.HasAssocValues }}, value: {}{{end}} }];
-{{ if .Options.RecursiveLookaheads -}}
+{{ if .NeedsSession -}}
+
   // Use memoization for recursive lookaheads.
   if (next.symbol === ptables.noToken) {
-    next = {{ if .Options.TokenStream }}stream.next(null /*stack*/, end){{else}}lookaheadNext({{template "lexerArg" $}}{{template "lookaheadNextArgs" true}}){{end}};
+    next = {{ if .Options.TokenStream }}stream.next(stack, end){{else}}lookaheadNext({{template "lexerArg" $}}{{template "lookaheadNextArgs" true}}){{end}};
   }
-  let key = next.offset + (end << 40);
-  if (s.cache.has(key)) {
-    return s.cache.get(key);
+  const offset = next.offset;
+  let key = end * 0x100000000 + offset;
+{{ block "onLookaheadKey" .}}{{end -}}
+  const cached = s.cache.get(key);
+  if (cached !== undefined) {
+    return cached;
   }
+  if (s.depth === 0 && s.lastOffset < offset && s.cache.size > 256) {
+    // The parser never goes back, so nobody needs these results anymore.
+    s.cache.clear();
+  }
+  s.depth++;
 {{ end -}}
 
   while (state !== end) {
@@ -646,10 +653,9 @@ function lookahead({{ if .Options.TokenStream }}ts: {{template "streamPkg"}}.Tok
 
       let entry: {{template "commonPkg"}}.StackEntry = { sym: new {{template "commonPkg"}}.Symbol(ptables.tmRuleSymbol[rule], 0, 0), state: 0{{ if .Parser.HasAssocValues }}, value: {}{{end}} };
       stack.length -= ln;
-{{ if .Options.RecursiveLookaheads -}}
+{{ if .NeedsSession -}}
       let sym = lookaheadRule({{template "lexerArg" .}}, next, rule, s);
-
-      if (sym != 0) {
+      if (sym !== 0) {
         entry.sym.symbol = sym;
       }
 {{ end -}}
@@ -691,8 +697,10 @@ function lookahead({{ if .Options.TokenStream }}ts: {{template "streamPkg"}}.Tok
     }
   }
 
-{{ if .Options.RecursiveLookaheads -}}
-  s.cache[key] = state === end;
+{{ if .NeedsSession -}}
+  s.depth--;
+  s.cache.set(key, state === end);
+  s.lastOffset = Math.max(s.lastOffset, offset);
 {{ end -}}
   if ({{template "commonPkg"}}.debugSyntax) {
     {{template "commonPkg"}}.debugLog("lookahead done: ", state === end);

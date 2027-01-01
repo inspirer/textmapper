@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+use std::collections::HashMap;
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -196,10 +197,24 @@ pub struct StackEntry<'a> {
     pub value: StackValue<'a>,
 }
 
+/// LookaheadCache keeps the results of lookaheads. Nested lookaheads need the same results over and
+/// over, which takes exponential time without a cache.
+#[derive(Default)]
+struct LookaheadCache {
+    /// The keys consist of the offset of the next token and the end state.
+    results: HashMap<u64, bool>,
+    /// The largest offset in results.
+    last_offset: usize,
+    /// The number of running lookaheads.
+    depth: usize,
+}
+
 /// Parser is a table-driven LALR parser for calc.
 pub struct Parser<'a> {
     pub(crate) next: Symbol,
     stack: Vec<StackEntry<'a>>,
+    la_stacks: Vec<Vec<StackEntry<'a>>>, // free stacks for lookaheads
+    la_cache: LookaheadCache,
     pub(crate) recovering: usize,
 }
 
@@ -209,6 +224,8 @@ impl<'a> Parser<'a> {
         Parser {
             next: Symbol::default(),
             stack: Vec::new(),
+            la_stacks: Vec::new(),
+            la_cache: LookaheadCache::default(),
             recovering: 0,
         }
     }
@@ -219,7 +236,7 @@ impl<'a> Parser<'a> {
         stream: &mut TokenStream<'a>,
         listener: &mut L,
     ) -> Result<Vec<Stmt<'a>>, Error> {
-        let mut value = self.parse_impl(0, 41, stream, listener)?;
+        let mut value = self.parse_impl(0, 51, stream, listener)?;
         Ok(value.take_v0())
     }
 
@@ -229,7 +246,7 @@ impl<'a> Parser<'a> {
         stream: &mut TokenStream<'a>,
         listener: &mut L,
     ) -> Result<Expr<'a>, Error> {
-        let mut value = self.parse_impl(1, 42, stream, listener)?;
+        let mut value = self.parse_impl(1, 52, stream, listener)?;
         Ok(value.take_v2())
     }
 
@@ -239,7 +256,7 @@ impl<'a> Parser<'a> {
         stream: &mut TokenStream<'a>,
         listener: &mut L,
     ) -> Result<Stmt<'a>, Error> {
-        let mut value = self.parse_impl(2, 40, stream, listener)?;
+        let mut value = self.parse_impl(2, 49, stream, listener)?;
         Ok(value.take_v1())
     }
 
@@ -271,6 +288,8 @@ impl<'a> Parser<'a> {
         let mut state = start;
         let mut last_err = SyntaxError::default();
         self.recovering = 0;
+        self.la_cache.results.clear();
+        self.la_cache.last_offset = 0;
 
         stack.push(StackEntry {
             state,
@@ -511,13 +530,137 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn at_start_of_assignment(&mut self, stream: &TokenStream<'a>, next: Symbol) -> bool {
+        if DEBUG_SYNTAX {
+            let next = symbol_name(next.symbol);
+            eprintln!("lookahead StartOfAssignment, next: {next}");
+        }
+        self.lookahead(stream, next, 3, 50)
+    }
+
+    fn lookahead(&mut self, ts: &TokenStream<'a>, mut next: Symbol, start: i8, end: i8) -> bool {
+        let mut stream = ts.copy();
+        // Use memoization for recursive lookaheads.
+        if next.symbol == NO_TOKEN {
+            let first = StackEntry {
+                state: start,
+                ..Default::default()
+            };
+            next = stream.next(Some(&[first]), end);
+        }
+        let offset = next.location.begin;
+        let key = (offset as u64) | ((end as u64) << 40);
+        let cache = &mut self.la_cache;
+        if let Some(&ret) = cache.results.get(&key) {
+            return ret;
+        }
+        if cache.depth == 0 && cache.last_offset < offset && cache.results.len() > 256 {
+            // The parser never goes back, so nobody needs these results anymore.
+            cache.results.clear();
+        }
+        cache.depth += 1;
+
+        let mut stack = self.la_stacks.pop().unwrap_or_default();
+        let mut state = start;
+        stack.push(StackEntry {
+            state,
+            ..Default::default()
+        });
+
+        while state != end {
+            let mut action = TM_ACTION[state as usize];
+            if action < -2 {
+                // Lookahead is needed.
+                if next.symbol == NO_TOKEN {
+                    next = stream.next(Some(&stack[..]), end);
+                }
+                action = lalr(action, next.symbol);
+            }
+
+            if action >= 0 {
+                // Reduce.
+                let rule = action as usize;
+                let ln = TM_RULE_LEN[rule] as usize;
+                let symbol = self
+                    .lookahead_rule(&stream, next, rule)
+                    .unwrap_or(TM_RULE_SYMBOL[rule]);
+                stack.truncate(stack.len() - ln);
+                if DEBUG_SYNTAX {
+                    eprintln!("lookahead reduced to: {}", symbol_name(symbol));
+                }
+                state = goto_nt(stack[stack.len() - 1].state, symbol);
+                stack.push(StackEntry {
+                    sym: Symbol {
+                        symbol,
+                        ..Default::default()
+                    },
+                    state,
+                    ..Default::default()
+                });
+            } else if action == -1 {
+                // Shift.
+                if next.symbol == NO_TOKEN {
+                    next = stream.next(Some(&stack[..]), end);
+                }
+                state = goto_state(state, next.symbol);
+                stack.push(StackEntry {
+                    sym: next,
+                    state,
+                    ..Default::default()
+                });
+                if DEBUG_SYNTAX {
+                    let text = stream.text(&next);
+                    eprintln!("lookahead shift: {} ({text})", symbol_name(next.symbol));
+                }
+                if state != -1 && next.symbol != EOI_TOKEN {
+                    next.symbol = NO_TOKEN;
+                }
+            }
+
+            if action == -2 || state == -1 {
+                break;
+            }
+        }
+
+        stack.clear();
+        self.la_stacks.push(stack);
+        let cache = &mut self.la_cache;
+        cache.depth -= 1;
+        cache.results.insert(key, state == end);
+        cache.last_offset = cache.last_offset.max(offset);
+        if DEBUG_SYNTAX {
+            eprintln!("lookahead done: {}", state == end);
+        }
+        state == end
+    }
+
+    /// Returns the symbol that a rule reduces to if this depends on lookaheads.
+    fn lookahead_rule(
+        &mut self,
+        stream: &TokenStream<'a>,
+        next: Symbol,
+        rule: usize,
+    ) -> Option<i32> {
+        let symbol = match rule {
+            24 => {
+                if self.at_start_of_assignment(stream, next) {
+                    22 // lookahead_StartOfAssignment
+                } else {
+                    23 // lookahead_notStartOfAssignment
+                }
+            }
+            _ => return None,
+        };
+        Some(symbol)
+    }
+
     fn apply_rule<L: Listener>(
         &mut self,
         rule: usize,
         ln: usize,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
-        _stream: &mut TokenStream<'a>,
+        stream: &mut TokenStream<'a>,
         listener: &mut L,
     ) -> Result<(), Error> {
         let n = stack.len();
@@ -528,79 +671,91 @@ impl<'a> Parser<'a> {
             }
             1 => {
                 // Stmt_optlist : Stmt_optlist Stmt
-                self.action1_stmt_optlist_line55(lhs, stack)?;
+                self.action1_stmt_optlist_line58(lhs, stack)?;
             }
             2 => {
                 // Stmt_optlist :
-                self.action2_stmt_optlist_line55(lhs, stack)?;
+                self.action2_stmt_optlist_line58(lhs, stack)?;
             }
             3 => {
-                // Stmt : Expr ';'
-                self.action3_stmt_line59(lhs, stack)?;
+                // Stmt : lookahead_notStartOfAssignment Expr ';'
+                self.action3_stmt_line63(lhs, stack)?;
             }
             4 => {
-                // Stmt : 'let' Name '=' Expr ';'
-                self.action4_stmt_line60(lhs, stack)?;
+                // Stmt : lookahead_StartOfAssignment Name '=' Expr ';'
+                self.action4_stmt_line65(lhs, stack)?;
             }
             5 => {
-                // Stmt : error ';'
-                self.action5_stmt_line61(lhs, stack)?;
+                // Stmt : 'let' Name '=' Expr ';'
+                self.action5_stmt_line66(lhs, stack)?;
             }
             6 => {
-                // Expr : Expr '+' Expr
-                self.action6_expr_line65(lhs, stack)?;
-            }
-            7 => {
-                // Expr : Expr '-' Expr
-                self.action7_expr_line66(lhs, stack)?;
-            }
-            8 => {
-                // Expr : Expr '*' Expr
-                self.action8_expr_line67(lhs, stack)?;
-            }
-            9 => {
-                // Expr : Expr '/' Expr
-                self.action9_expr_line68(lhs, stack)?;
+                // Stmt : error ';'
+                self.action6_stmt_line67(lhs, stack)?;
             }
             10 => {
-                // Expr : Expr '^' Expr
-                self.action10_expr_line69(lhs, stack)?;
+                // Expr : Expr '+' Expr
+                self.action10_expr_line74(lhs, stack)?;
             }
             11 => {
-                // Expr : '-' Expr %prec UMINUS
-                self.action11_expr_line70(lhs, stack)?;
+                // Expr : Expr '-' Expr
+                self.action11_expr_line75(lhs, stack)?;
             }
             12 => {
-                // Expr : '(' Expr ')'
-                self.action12_expr_line71(lhs, stack)?;
+                // Expr : Expr '*' Expr
+                self.action12_expr_line76(lhs, stack)?;
             }
             13 => {
-                // Expr : Number
-                self.action13_expr_line72(lhs, stack)?;
+                // Expr : Expr '/' Expr
+                self.action13_expr_line77(lhs, stack)?;
             }
             14 => {
-                // Expr : Name
-                self.action14_expr_line73(lhs, stack)?;
+                // Expr : Expr '^' Expr
+                self.action14_expr_line78(lhs, stack)?;
             }
             15 => {
-                // Expr : Name '(' Expr_list_Comma_separatedopt ')'
-                self.action15_expr_line75(lhs, stack)?;
+                // Expr : '-' Expr %prec UMINUS
+                self.action15_expr_line79(lhs, stack)?;
             }
             16 => {
-                // Expr_list_Comma_separated : Expr_list_Comma_separated ',' Expr
-                self.action16_expr_list_comma_separated_line74(lhs, stack)?;
+                // Expr : '(' Expr ')'
+                self.action16_expr_line80(lhs, stack)?;
             }
             17 => {
-                // Expr_list_Comma_separated : Expr
-                self.action17_expr_list_comma_separated_line74(lhs, stack)?;
+                // Expr : Number
+                self.action17_expr_line81(lhs, stack)?;
             }
             18 => {
+                // Expr : Name
+                self.action18_expr_line82(lhs, stack)?;
+            }
+            19 => {
+                // Expr : Name '(' Expr_list_Comma_separatedopt ')'
+                self.action19_expr_line84(lhs, stack)?;
+            }
+            20 => {
+                // Expr_list_Comma_separated : Expr_list_Comma_separated ',' Expr
+                self.action20_expr_list_comma_separated_line83(lhs, stack)?;
+            }
+            21 => {
+                // Expr_list_Comma_separated : Expr
+                self.action21_expr_list_comma_separated_line83(lhs, stack)?;
+            }
+            22 => {
                 // Expr_list_Comma_separatedopt : Expr_list_Comma_separated
                 lhs.value = std::mem::take(&mut stack[n - ln].value);
             }
-            19 => {
+            23 => {
                 // Expr_list_Comma_separatedopt :
-                self.action19_expr_list_comma_separatedopt_line74(lhs, stack)?;
+                self.action23_expr_list_comma_separatedopt_line83(lhs, stack)?;
+            }
+            24 => {
+                if self.at_start_of_assignment(stream, self.next) {
+                    lhs.sym.symbol = 22; // lookahead_StartOfAssignment
+                } else {
+                    lhs.sym.symbol = 23; // lookahead_notStartOfAssignment
+                }
+                return Ok(());
             }
             _ => {}
         }
@@ -617,7 +772,7 @@ impl<'a> Parser<'a> {
 #[allow(clippy::just_underscores_and_digits)]
 #[allow(clippy::unnecessary_literal_unwrap)]
 impl<'a> Parser<'a> {
-    fn action1_stmt_optlist_line55(
+    fn action1_stmt_optlist_line58(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -626,7 +781,7 @@ impl<'a> Parser<'a> {
         let mut _1: Vec<Stmt<'a>> = stack[n - 2].value.take_v0();
         let mut _2: Stmt<'a> = stack[n - 1].value.take_v1();
         let mut _lhs: Vec<Stmt<'a>> = Default::default();
-        // calc.tm:55
+        // calc.tm:58
         {
             _1.push(_2);
             _lhs = _1;
@@ -635,14 +790,14 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action2_stmt_optlist_line55(
+    fn action2_stmt_optlist_line58(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
     ) -> Result<(), Error> {
         let n = stack.len();
         let mut _lhs: Vec<Stmt<'a>> = Default::default();
-        // calc.tm:55
+        // calc.tm:58
         {
             _lhs = Vec::new();
         }
@@ -650,23 +805,23 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action3_stmt_line59(
+    fn action3_stmt_line63(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
     ) -> Result<(), Error> {
         let n = stack.len();
-        let mut _1: Expr<'a> = stack[n - 2].value.take_v2();
+        let mut _2: Expr<'a> = stack[n - 2].value.take_v2();
         let mut _lhs: Stmt<'a> = Default::default();
-        // calc.tm:59
+        // calc.tm:63
         {
-            _lhs = Stmt::Expr(_1);
+            _lhs = Stmt::Expr(_2);
         }
         lhs.value = StackValue::V1(_lhs);
         Ok(())
     }
 
-    fn action4_stmt_line60(
+    fn action4_stmt_line65(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -675,7 +830,24 @@ impl<'a> Parser<'a> {
         let mut _2: &'a str = stack[n - 4].value.take_v5();
         let mut _4: Expr<'a> = stack[n - 2].value.take_v2();
         let mut _lhs: Stmt<'a> = Default::default();
-        // calc.tm:60
+        // calc.tm:65
+        {
+            _lhs = Stmt::Assign(_2, _4);
+        }
+        lhs.value = StackValue::V1(_lhs);
+        Ok(())
+    }
+
+    fn action5_stmt_line66(
+        &mut self,
+        lhs: &mut StackEntry<'a>,
+        stack: &mut [StackEntry<'a>],
+    ) -> Result<(), Error> {
+        let n = stack.len();
+        let mut _2: &'a str = stack[n - 4].value.take_v5();
+        let mut _4: Expr<'a> = stack[n - 2].value.take_v2();
+        let mut _lhs: Stmt<'a> = Default::default();
+        // calc.tm:66
         {
             _lhs = Stmt::Let(_2, _4);
         }
@@ -683,14 +855,14 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action5_stmt_line61(
+    fn action6_stmt_line67(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
     ) -> Result<(), Error> {
         let n = stack.len();
         let mut _lhs: Stmt<'a> = Default::default();
-        // calc.tm:61
+        // calc.tm:67
         {
             _lhs = Stmt::Error(stack[n - 2].sym.location);
         }
@@ -698,7 +870,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action6_expr_line65(
+    fn action10_expr_line74(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -707,7 +879,7 @@ impl<'a> Parser<'a> {
         let mut _1: Expr<'a> = stack[n - 3].value.take_v2();
         let mut _3: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:65
+        // calc.tm:74
         {
             _lhs = Expr::binary('+', _1, _3);
         }
@@ -715,7 +887,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action7_expr_line66(
+    fn action11_expr_line75(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -724,7 +896,7 @@ impl<'a> Parser<'a> {
         let mut _1: Expr<'a> = stack[n - 3].value.take_v2();
         let mut _3: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:66
+        // calc.tm:75
         {
             _lhs = Expr::binary('-', _1, _3);
         }
@@ -732,7 +904,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action8_expr_line67(
+    fn action12_expr_line76(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -741,7 +913,7 @@ impl<'a> Parser<'a> {
         let mut _1: Expr<'a> = stack[n - 3].value.take_v2();
         let mut _3: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:67
+        // calc.tm:76
         {
             _lhs = Expr::binary('*', _1, _3);
         }
@@ -749,7 +921,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action9_expr_line68(
+    fn action13_expr_line77(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -758,7 +930,7 @@ impl<'a> Parser<'a> {
         let mut _1: Expr<'a> = stack[n - 3].value.take_v2();
         let mut _3: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:68
+        // calc.tm:77
         {
             _lhs = Expr::binary('/', _1, _3);
         }
@@ -766,7 +938,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action10_expr_line69(
+    fn action14_expr_line78(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -775,7 +947,7 @@ impl<'a> Parser<'a> {
         let mut _1: Expr<'a> = stack[n - 3].value.take_v2();
         let mut _3: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:69
+        // calc.tm:78
         {
             _lhs = Expr::binary('^', _1, _3);
         }
@@ -783,7 +955,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action11_expr_line70(
+    fn action15_expr_line79(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -791,7 +963,7 @@ impl<'a> Parser<'a> {
         let n = stack.len();
         let mut _2: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:70
+        // calc.tm:79
         {
             _lhs = Expr::Neg(Box::new(_2));
         }
@@ -799,7 +971,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action12_expr_line71(
+    fn action16_expr_line80(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -807,7 +979,7 @@ impl<'a> Parser<'a> {
         let n = stack.len();
         let mut _2: Expr<'a> = stack[n - 2].value.take_v2();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:71
+        // calc.tm:80
         {
             _lhs = _2;
         }
@@ -815,7 +987,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action13_expr_line72(
+    fn action17_expr_line81(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -823,7 +995,7 @@ impl<'a> Parser<'a> {
         let n = stack.len();
         let mut _1: f64 = stack[n - 1].value.take_v4();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:72
+        // calc.tm:81
         {
             _lhs = Expr::Number(_1);
         }
@@ -831,7 +1003,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action14_expr_line73(
+    fn action18_expr_line82(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -839,7 +1011,7 @@ impl<'a> Parser<'a> {
         let n = stack.len();
         let mut _1: &'a str = stack[n - 1].value.take_v5();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:73
+        // calc.tm:82
         {
             _lhs = Expr::Var(_1);
         }
@@ -847,7 +1019,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action15_expr_line75(
+    fn action19_expr_line84(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -856,7 +1028,7 @@ impl<'a> Parser<'a> {
         let mut _1: &'a str = stack[n - 4].value.take_v5();
         let mut _3: Vec<Expr<'a>> = stack[n - 2].value.take_v3();
         let mut _lhs: Expr<'a> = Default::default();
-        // calc.tm:75
+        // calc.tm:84
         {
             _lhs = Expr::Call(_1, _3);
         }
@@ -864,7 +1036,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action16_expr_list_comma_separated_line74(
+    fn action20_expr_list_comma_separated_line83(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -873,7 +1045,7 @@ impl<'a> Parser<'a> {
         let mut _1: Vec<Expr<'a>> = stack[n - 3].value.take_v3();
         let mut _3: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Vec<Expr<'a>> = Default::default();
-        // calc.tm:74
+        // calc.tm:83
         {
             _1.push(_3);
             _lhs = _1;
@@ -882,7 +1054,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action17_expr_list_comma_separated_line74(
+    fn action21_expr_list_comma_separated_line83(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
@@ -890,7 +1062,7 @@ impl<'a> Parser<'a> {
         let n = stack.len();
         let mut _1: Expr<'a> = stack[n - 1].value.take_v2();
         let mut _lhs: Vec<Expr<'a>> = Default::default();
-        // calc.tm:74
+        // calc.tm:83
         {
             _lhs = vec![_1];
         }
@@ -898,14 +1070,14 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn action19_expr_list_comma_separatedopt_line74(
+    fn action23_expr_list_comma_separatedopt_line83(
         &mut self,
         lhs: &mut StackEntry<'a>,
         stack: &mut [StackEntry<'a>],
     ) -> Result<(), Error> {
         let n = stack.len();
         let mut _lhs: Vec<Expr<'a>> = Default::default();
-        // calc.tm:74
+        // calc.tm:83
         _lhs = Default::default();
         lhs.value = StackValue::V3(_lhs);
         Ok(())
@@ -1077,10 +1249,13 @@ pub(crate) fn goto_state(state: i8, symbol: i32) -> i8 {
     -1
 }
 
-static TM_NONTERMINALS: [&str; 6] = [
+static TM_NONTERMINALS: [&str; 9] = [
     "Program",
     "Stmt_optlist",
     "Stmt",
+    "lookahead_StartOfAssignment",
+    "lookahead_notStartOfAssignment",
+    "StartOfAssignment",
     "Expr",
     "Expr_list_Comma_separated",
     "Expr_list_Comma_separatedopt",
@@ -1129,57 +1304,65 @@ fn token_value<'a>(symbol: i32, text: &'a str) -> StackValue<'a> {
     }
 }
 
-pub(crate) static TM_ACTION: [i32; 43] = [
-    2, -1, -1, -3, 13, -19, -1, -1, -1, -1, -1, -1, 1, -41, -53, -1, -1, -1, -1, -1, -1, -1, 5, 3,
-    -73, -89, -1, 12, -95, -115, -135, -155, -175, -1, -1, 15, -1, -195, 4, -1, -2, -2, -2,
+pub(crate) static TM_ACTION: [i32; 53] = [
+    2, -1, -3, -1, -17, 17, -33, -1, -1, -1, -1, -1, -1, -1, -1, 1, -55, -67, -1, -1, -1, -1, -1,
+    -1, -1, 6, -1, -1, 9, -87, -103, -1, 16, -109, -129, -149, -169, -189, -1, -1, 3, -1, 19, -1,
+    -1, -209, 5, 4, -1, -2, -2, -2, -2,
 ];
 
-pub(crate) static TM_LALR: [i32; 208] = [
-    4, -1, 5, -1, 6, -1, 8, -1, 12, -1, 18, -1, 0, 0, -1, -2, 12, -1, 0, 14, 7, 14, 8, 14, 9, 14,
-    10, 14, 11, 14, 13, 14, 15, 14, 16, 14, -1, -2, 4, -1, 5, -1, 8, -1, 12, -1, 13, 19, -1, -2, 7,
-    11, 8, 11, 9, 11, 10, 11, 11, 11, 0, 11, 13, 11, 15, 11, 16, 11, -1, -2, 7, -1, 8, -1, 9, -1,
-    10, -1, 11, -1, 13, 17, 15, 17, -1, -2, 15, -1, 13, 18, -1, -2, 7, 6, 8, 6, 9, -1, 10, -1, 11,
-    -1, 0, 6, 13, 6, 15, 6, 16, 6, -1, -2, 7, 7, 8, 7, 9, -1, 10, -1, 11, -1, 0, 7, 13, 7, 15, 7,
-    16, 7, -1, -2, 7, 8, 8, 8, 9, 8, 10, 8, 11, -1, 0, 8, 13, 8, 15, 8, 16, 8, -1, -2, 7, 9, 8, 9,
-    9, 9, 10, 9, 11, -1, 0, 9, 13, 9, 15, 9, 16, 9, -1, -2, 7, 10, 8, 10, 9, 10, 10, 10, 11, -1, 0,
-    10, 13, 10, 15, 10, 16, 10, -1, -2, 7, -1, 8, -1, 9, -1, 10, -1, 11, -1, 13, 16, 15, 16, -1,
-    -2,
+pub(crate) static TM_LALR: [i32; 222] = [
+    6, -1, 18, -1, 5, 24, 4, 8, 8, 8, 12, 8, -1, -2, 6, -1, 18, -1, 0, 0, 5, 24, 4, 8, 8, 8, 12, 8,
+    -1, -2, 12, -1, 0, 18, 7, 18, 8, 18, 9, 18, 10, 18, 11, 18, 13, 18, 15, 18, 16, 18, -1, -2, 4,
+    -1, 5, -1, 8, -1, 12, -1, 13, 23, -1, -2, 7, 15, 8, 15, 9, 15, 10, 15, 11, 15, 0, 15, 13, 15,
+    15, 15, 16, 15, -1, -2, 7, -1, 8, -1, 9, -1, 10, -1, 11, -1, 13, 21, 15, 21, -1, -2, 15, -1,
+    13, 22, -1, -2, 7, 10, 8, 10, 9, -1, 10, -1, 11, -1, 0, 10, 13, 10, 15, 10, 16, 10, -1, -2, 7,
+    11, 8, 11, 9, -1, 10, -1, 11, -1, 0, 11, 13, 11, 15, 11, 16, 11, -1, -2, 7, 12, 8, 12, 9, 12,
+    10, 12, 11, -1, 0, 12, 13, 12, 15, 12, 16, 12, -1, -2, 7, 13, 8, 13, 9, 13, 10, 13, 11, -1, 0,
+    13, 13, 13, 15, 13, 16, 13, -1, -2, 7, 14, 8, 14, 9, 14, 10, 14, 11, -1, 0, 14, 13, 14, 15, 14,
+    16, 14, -1, -2, 7, -1, 8, -1, 9, -1, 10, -1, 11, -1, 13, 20, 15, 20, -1, -2,
 ];
 
-pub(crate) static TM_GOTO: [i32; 26] = [
-    0, 4, 4, 4, 4, 30, 58, 62, 86, 136, 160, 184, 208, 236, 240, 242, 244, 250, 250, 254, 256, 258,
-    262, 288, 290, 292,
+pub(crate) static TM_GOTO: [i32; 29] = [
+    0, 4, 4, 4, 4, 30, 62, 66, 92, 144, 170, 196, 222, 250, 254, 260, 262, 270, 270, 274, 276, 278,
+    282, 286, 290, 292, 318, 320, 322,
 ];
 
-pub(crate) static TM_FROM_TO: [i8; 292] = [
-    8, 42, 39, 41, 1, 4, 2, 4, 3, 4, 6, 4, 7, 4, 13, 4, 16, 4, 17, 4, 18, 4, 19, 4, 20, 4, 33, 4,
-    34, 4, 1, 5, 2, 5, 3, 5, 6, 5, 7, 5, 9, 21, 13, 5, 16, 5, 17, 5, 18, 5, 19, 5, 20, 5, 33, 5,
-    34, 5, 2, 9, 3, 9, 8, 16, 11, 16, 14, 16, 15, 16, 24, 16, 28, 16, 29, 16, 30, 16, 31, 16, 32,
-    16, 36, 16, 37, 16, 1, 6, 2, 6, 3, 6, 6, 6, 7, 6, 8, 17, 11, 17, 13, 6, 14, 17, 15, 17, 16, 6,
-    17, 6, 18, 6, 19, 6, 20, 6, 24, 17, 28, 17, 29, 17, 30, 17, 31, 17, 32, 17, 33, 6, 34, 6, 36,
-    17, 37, 17, 8, 18, 11, 18, 14, 18, 15, 18, 24, 18, 28, 18, 29, 18, 30, 18, 31, 18, 32, 18, 36,
-    18, 37, 18, 8, 19, 11, 19, 14, 19, 15, 19, 24, 19, 28, 19, 29, 19, 30, 19, 31, 19, 32, 19, 36,
-    19, 37, 19, 8, 20, 11, 20, 14, 20, 15, 20, 24, 20, 28, 20, 29, 20, 30, 20, 31, 20, 32, 20, 36,
-    20, 37, 20, 1, 7, 2, 7, 3, 7, 5, 13, 6, 7, 7, 7, 13, 7, 16, 7, 17, 7, 18, 7, 19, 7, 20, 7, 33,
-    7, 34, 7, 15, 27, 26, 35, 21, 33, 25, 34, 10, 22, 11, 23, 36, 38, 2, 10, 3, 10, 0, 39, 0, 3, 2,
-    40, 3, 12, 1, 8, 2, 11, 3, 11, 6, 14, 7, 15, 13, 24, 16, 28, 17, 29, 18, 30, 19, 31, 20, 32,
-    33, 36, 34, 37, 13, 25, 13, 26,
+pub(crate) static TM_FROM_TO: [i8; 322] = [
+    9, 52, 48, 51, 1, 5, 7, 5, 8, 5, 13, 5, 16, 5, 19, 5, 20, 5, 21, 5, 22, 5, 23, 5, 38, 5, 39, 5,
+    41, 5, 1, 6, 3, 14, 7, 6, 8, 6, 10, 24, 12, 26, 13, 6, 16, 6, 19, 6, 20, 6, 21, 6, 22, 6, 23,
+    6, 38, 6, 39, 6, 41, 6, 2, 10, 4, 10, 9, 19, 17, 19, 18, 19, 27, 19, 29, 19, 33, 19, 34, 19,
+    35, 19, 36, 19, 37, 19, 43, 19, 44, 19, 45, 19, 1, 7, 7, 7, 8, 7, 9, 20, 13, 7, 16, 7, 17, 20,
+    18, 20, 19, 7, 20, 7, 21, 7, 22, 7, 23, 7, 27, 20, 29, 20, 33, 20, 34, 20, 35, 20, 36, 20, 37,
+    20, 38, 7, 39, 7, 41, 7, 43, 20, 44, 20, 45, 20, 9, 21, 17, 21, 18, 21, 27, 21, 29, 21, 33, 21,
+    34, 21, 35, 21, 36, 21, 37, 21, 43, 21, 44, 21, 45, 21, 9, 22, 17, 22, 18, 22, 27, 22, 29, 22,
+    33, 22, 34, 22, 35, 22, 36, 22, 37, 22, 43, 22, 44, 22, 45, 22, 9, 23, 17, 23, 18, 23, 27, 23,
+    29, 23, 33, 23, 34, 23, 35, 23, 36, 23, 37, 23, 43, 23, 44, 23, 45, 23, 1, 8, 6, 16, 7, 8, 8,
+    8, 13, 8, 16, 8, 19, 8, 20, 8, 21, 8, 22, 8, 23, 8, 38, 8, 39, 8, 41, 8, 18, 32, 31, 42, 14,
+    28, 24, 38, 26, 39, 30, 41, 11, 25, 27, 40, 43, 46, 44, 47, 2, 11, 4, 11, 0, 48, 0, 4, 2, 49,
+    4, 15, 2, 12, 4, 12, 2, 13, 4, 13, 3, 50, 1, 9, 7, 17, 8, 18, 13, 27, 16, 29, 19, 33, 20, 34,
+    21, 35, 22, 36, 23, 37, 38, 43, 39, 44, 41, 45, 16, 30, 16, 31,
 ];
 
-pub(crate) static TM_RULE_LEN: [i8; 20] =
-    [1, 2, 0, 2, 5, 2, 3, 3, 3, 3, 3, 2, 3, 1, 1, 4, 3, 1, 1, 0];
-
-pub(crate) static TM_RULE_SYMBOL: [i32; 20] = [
-    19, 20, 20, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 23, 23, 24, 24,
+pub(crate) static TM_RULE_LEN: [i8; 25] = [
+    1, 2, 0, 3, 5, 5, 2, 0, 0, 2, 3, 3, 3, 3, 3, 2, 3, 1, 1, 4, 3, 1, 1, 0, 0,
 ];
 
-pub(crate) static TM_RULE_TYPE: [NodeType; 20] = [
+pub(crate) static TM_RULE_SYMBOL: [i32; 25] = [
+    19, 20, 20, 21, 21, 21, 21, 22, 23, 24, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 26, 26, 27, 27,
+    23,
+];
+
+pub(crate) static TM_RULE_TYPE: [NodeType; 24] = [
     NodeType::Program, // Program : Stmt_optlist
     NodeType::NoType,  // Stmt_optlist : Stmt_optlist Stmt
     NodeType::NoType,  // Stmt_optlist :
-    NodeType::Stmt,    // Stmt : Expr ';'
+    NodeType::Stmt,    // Stmt : lookahead_notStartOfAssignment Expr ';'
+    NodeType::Stmt,    // Stmt : lookahead_StartOfAssignment Name '=' Expr ';'
     NodeType::Stmt,    // Stmt : 'let' Name '=' Expr ';'
     NodeType::Stmt,    // Stmt : error ';'
+    NodeType::NoType,  // lookahead_StartOfAssignment :
+    NodeType::NoType,  // lookahead_notStartOfAssignment :
+    NodeType::NoType,  // StartOfAssignment : Name '='
     NodeType::Expr,    // Expr : Expr '+' Expr
     NodeType::Expr,    // Expr : Expr '-' Expr
     NodeType::Expr,    // Expr : Expr '*' Expr

@@ -28,6 +28,7 @@ pub enum Stmt<'a> {
     Empty,
     Expr(Expr<'a>),
     Let(&'a str, Expr<'a>),
+    Assign(&'a str, Expr<'a>),
     Error(Location),
 }
 
@@ -127,6 +128,12 @@ pub fn run(src: &str) -> Result<Vec<f64>, String> {
             Stmt::Let(name, e) => {
                 let value = e.eval(&vars)?;
                 vars.insert(*name, value);
+            }
+            Stmt::Assign(name, e) => {
+                let value = e.eval(&vars)?;
+                *vars
+                    .get_mut(name)
+                    .ok_or_else(|| format!("unknown variable {name}"))? = value;
             }
             Stmt::Empty | Stmt::Error(_) => {}
         }

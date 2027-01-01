@@ -24,17 +24,55 @@ export function ErrorMsg(err : SyntaxError) : string {
   return "syntax error";
 }
 
-function atStartOfAssignment(stream: stream.TokenStream, next: common.Symbol) : boolean {
+// Session keeps the results of lookaheads. Nested lookaheads need the same results over and over,
+// which takes exponential time without a cache.
+type Session = {
+  cache: Map<number, boolean>;  // by the offset of the next token and the end state
+  lastOffset: number;  // the largest offset in the cache
+  depth: number;  // the number of running lookaheads
+};
+
+function lookaheadRule(stream: stream.TokenStream, next: common.Symbol, rule: number, s: Session) : number {
+  let sym : number = 0;
+  switch (rule) {
+  case 26:
+        if (lookahead(stream, next, 3, 43, s)) {
+      sym = 17; /* lookahead_StartOfAssignment */
+    } else {
+      sym = 18; /* lookahead_notStartOfAssignment */
+    }
+    return sym;
+  }
+  return 0;
+}
+
+function atStartOfAssignment(stream: stream.TokenStream, next: common.Symbol, s: Session) : boolean {
   if (common.debugSyntax) {
     common.debugLog("lookahead StartOfAssignment, next:", ptables.symbolName(next.symbol));
   }
-  return lookahead(stream, next, 3, 43);
+  return lookahead(stream, next, 3, 43, s);
 }
 
-function lookahead(ts: stream.TokenStream, next: common.Symbol, start: number, end: number) : boolean {
+function lookahead(ts: stream.TokenStream, next: common.Symbol, start: number, end: number, s: Session) : boolean {
   let stream = ts.copy();
   let state = start;
   let stack: common.StackEntry[] = [{ sym: new common.Symbol(ptables.noToken, 0, 0), state: state, value: {} }];
+
+  // Use memoization for recursive lookaheads.
+  if (next.symbol === ptables.noToken) {
+    next = stream.next(stack, end);
+  }
+  const offset = next.offset;
+  let key = end * 0x100000000 + offset;
+  const cached = s.cache.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+  if (s.depth === 0 && s.lastOffset < offset && s.cache.size > 256) {
+    // The parser never goes back, so nobody needs these results anymore.
+    s.cache.clear();
+  }
+  s.depth++;
 
   while (state !== end) {
     let action = ptables.tmAction[state];
@@ -53,6 +91,10 @@ function lookahead(ts: stream.TokenStream, next: common.Symbol, start: number, e
 
       let entry: common.StackEntry = { sym: new common.Symbol(ptables.tmRuleSymbol[rule], 0, 0), state: 0, value: {} };
       stack.length -= ln;
+      let sym = lookaheadRule(stream, next, rule, s);
+      if (sym !== 0) {
+        entry.sym.symbol = sym;
+      }
       if (common.debugSyntax) {
         common.debugLog("lookahead reduced to:", ptables.symbolName(entry.sym.symbol));
       }
@@ -85,6 +127,9 @@ function lookahead(ts: stream.TokenStream, next: common.Symbol, start: number, e
     }
   }
 
+  s.depth--;
+  s.cache.set(key, state === end);
+  s.lastOffset = Math.max(s.lastOffset, offset);
   if (common.debugSyntax) {
     common.debugLog("lookahead done: ", state === end);
   }
@@ -204,6 +249,7 @@ export class Parser {
   }
 
   private doParse(start: number, end: number, stream: stream.TokenStream) : { res? : any,  err?: SyntaxError } {
+    let s: Session = { cache: new Map(), lastOffset: 0, depth: 0 };
     let state = start;
     let lastErr: SyntaxError = {
       offset: 0,
@@ -243,7 +289,7 @@ export class Parser {
           entry.sym.endoffset = rhs[ln - 1].sym.endoffset;
           entry.value = rhs[0].value;
         }
-        this.applyRule(rule, entry, stack, stream);
+        this.applyRule(rule, entry, stack, stream, s);
         stack = stack.slice(0, stack.length - rhs.length);
         if (common.debugSyntax) {
           common.debugLog("reduced to", ptables.symbolName(entry.sym.symbol));
@@ -312,10 +358,10 @@ export class Parser {
 
   }
 
-  private applyRule(rule: number, lhs: common.StackEntry, stack: common.StackEntry[], stream: stream.TokenStream) : void {
+  private applyRule(rule: number, lhs: common.StackEntry, stack: common.StackEntry[], stream: stream.TokenStream, s: Session) : void {
     switch (rule) {
       case 26:
-        if (atStartOfAssignment(stream, this._next)) {
+        if (atStartOfAssignment(stream, this._next, s)) {
           lhs.sym.symbol = 17 as number; /* lookahead_StartOfAssignment */
         } else {
           lhs.sym.symbol = 18 as number; /* lookahead_notStartOfAssignment */
